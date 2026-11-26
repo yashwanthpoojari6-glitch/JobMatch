@@ -1,0 +1,552 @@
+const JobPost = require('../models/JobPost');
+const User = require('../models/User');
+const Application = require('../models/Application');
+
+const ALLOWED_PAYOUT_FREQUENCIES = ['same_day_upi_cash', 'weekly', 'monthly'];
+const ALLOWED_SHIFT_TIMINGS = ['morning', 'afternoon', 'night', 'full_day', 'flexible'];
+const ALLOWED_PERKS = [
+  'meals_provided',
+  'travel_allowance',
+  'tools_provided',
+  'accommodation',
+  'overtime_pay',
+];
+
+// =============================================================================
+// @desc    Create a new job post
+// @route   POST /api/jobs
+// @access  Private – Employer only
+// =============================================================================
+const createJob = async (req, res) => {
+  try {
+    const {
+      requiredSkill,
+      dailyWage,
+      description,
+      location,
+      title,
+      workersNeeded,
+      jobType,
+      isUrgent,
+      allowDirectCall,
+      contactPhone,
+      payoutFrequency,
+      shiftTiming,
+      perks,
+    } = req.body;
+
+    if (!requiredSkill || dailyWage === undefined) {
+      return res.status(400).json({
+        success: false,
+        message: 'requiredSkill and dailyWage are required.',
+      });
+    }
+
+    if (
+      !location ||
+      !location.coordinates ||
+      !Array.isArray(location.coordinates) ||
+      location.coordinates.length !== 2
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'location with coordinates [longitude, latitude] is required.',
+      });
+    }
+
+    const [lng, lat] = location.coordinates;
+    if (lng < -180 || lng > 180 || lat < -90 || lat > 90) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid coordinates. Longitude must be [-180,180], latitude [-90,90].',
+      });
+    }
+
+    // Sanitize workersNeeded (min 1, max 50, default 1)
+    const sanitizedWorkersNeeded = Math.max(1, Math.min(50, Number(workersNeeded) || 1));
+    const sanitizedJobType = ['local', 'skilled'].includes(jobType) ? jobType : 'local';
+
+    let sanitizedPhone = '';
+    if (contactPhone && typeof contactPhone === 'string') {
+      const digits = contactPhone.replace(/\D/g, '').slice(-10);
+      if (digits.length > 0 && !/^[6-9]\d{9}$/.test(digits)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Contact phone must be a valid 10-digit Indian mobile number.',
+        });
+      }
+      sanitizedPhone = digits;
+    }
+
+    const sanitizedPayout = ALLOWED_PAYOUT_FREQUENCIES.includes(payoutFrequency)
+      ? payoutFrequency
+      : 'same_day_upi_cash';
+    const sanitizedShiftTiming = ALLOWED_SHIFT_TIMINGS.includes(shiftTiming)
+      ? shiftTiming
+      : 'full_day';
+    const sanitizedPerks = Array.isArray(perks)
+      ? Array.from(new Set(perks.filter((p) => ALLOWED_PERKS.includes(p))))
+      : [];
+
+    const job = await JobPost.create({
+      employer: req.user._id,
+      title: title ? title.trim() : '',
+      requiredSkill: requiredSkill.trim(),
+      dailyWage: Number(dailyWage),
+      description: description || '',
+      location: { type: 'Point', coordinates: [lng, lat] },
+      workersNeeded: sanitizedWorkersNeeded,
+      hiredCount: 0,
+      jobType: sanitizedJobType,
+      isUrgent: Boolean(isUrgent),
+      allowDirectCall: Boolean(allowDirectCall),
+      contactPhone: sanitizedPhone,
+      payoutFrequency: sanitizedPayout,
+      shiftTiming: sanitizedShiftTiming,
+      perks: sanitizedPerks,
+      status: 'open',
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Job posted successfully.',
+      data: job,
+    });
+  } catch (error) {
+    if (error.name === 'ValidationError') {
+      const messages = Object.values(error.errors).map((e) => e.message);
+      return res.status(400).json({ success: false, message: messages.join(' ') });
+    }
+    console.error('CreateJob Error:', error);
+    res.status(500).json({ success: false, message: 'Server error creating job.' });
+  }
+};
+
+// =============================================================================
+// @desc    Get open jobs near the logged-in worker's location ($geoNear)
+// @route   GET /api/jobs/nearby
+// @access  Private – Worker only
+// =============================================================================
+const getNearbyJobs = async (req, res) => {
+  try {
+    if (
+      !req.user.location ||
+      !req.user.location.coordinates ||
+      req.user.location.coordinates.length !== 2 ||
+      (Number(req.user.location.coordinates[0]) === 0 && Number(req.user.location.coordinates[1]) === 0)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Your profile does not have a saved location. Please update your location first.',
+      });
+    }
+
+    const [lng, lat] = req.user.location.coordinates;
+
+    // radiusKm takes precedence; fall back to maxDistance; cap at 100 km
+    let maxDistanceMeters;
+    if (req.query.radiusKm) {
+      maxDistanceMeters = Math.min(parseFloat(req.query.radiusKm) * 1000, 100000);
+    } else {
+      maxDistanceMeters = Math.min(parseInt(req.query.maxDistance, 10) || 20000, 100000);
+    }
+
+    const pageNum = parseInt(req.query.page, 10) || 1;
+    const limitNum = parseInt(req.query.limit, 10) || 20;
+    const skip = (pageNum - 1) * limitNum;
+    const { skill, minWage, sortBy, jobType, urgentOnly, payoutFrequency, shiftTiming, perk } = req.query;
+
+    const geoQuery = { status: 'open', flagged: false };
+    if (jobType && ['local', 'skilled'].includes(jobType)) {
+      geoQuery.jobType = jobType;
+    }
+    if (urgentOnly === 'true') {
+      geoQuery.isUrgent = true;
+    }
+
+    const pipeline = [
+      {
+        $geoNear: {
+          near: { type: 'Point', coordinates: [lng, lat] },
+          distanceField: 'distance',
+          maxDistance: maxDistanceMeters,
+          spherical: true,
+          query: geoQuery,
+        },
+      },
+    ];
+
+    if (skill && skill.trim()) {
+      pipeline.push({
+        $match: {
+          $or: [
+            { requiredSkill: { $regex: skill.trim(), $options: 'i' } },
+            { title: { $regex: skill.trim(), $options: 'i' } },
+          ],
+        },
+      });
+    }
+
+    if (minWage && Number(minWage) > 0) {
+      pipeline.push({ $match: { dailyWage: { $gte: Number(minWage) } } });
+    }
+
+    if (payoutFrequency && ALLOWED_PAYOUT_FREQUENCIES.includes(payoutFrequency)) {
+      if (payoutFrequency === 'same_day_upi_cash') {
+        pipeline.push({
+          $match: {
+            $or: [
+              { payoutFrequency: 'same_day_upi_cash' },
+              { payoutFrequency: { $exists: false } },
+              { payoutFrequency: null },
+            ],
+          },
+        });
+      } else {
+        pipeline.push({ $match: { payoutFrequency } });
+      }
+    }
+
+    if (shiftTiming && ALLOWED_SHIFT_TIMINGS.includes(shiftTiming)) {
+      if (shiftTiming === 'full_day') {
+        pipeline.push({
+          $match: {
+            $or: [
+              { shiftTiming: 'full_day' },
+              { shiftTiming: { $exists: false } },
+              { shiftTiming: null },
+            ],
+          },
+        });
+      } else {
+        pipeline.push({ $match: { shiftTiming } });
+      }
+    }
+
+    if (perk && ALLOWED_PERKS.includes(perk)) {
+      pipeline.push({ $match: { perks: perk } });
+    }
+
+    pipeline.push(
+      { $lookup: { from: 'users', localField: 'employer', foreignField: '_id', as: 'employer' } },
+      { $unwind: '$employer' },
+      { $project: { 'employer.password': 0, 'employer.workerProfile': 0, 'employer.__v': 0 } }
+    );
+
+    // Urgent jobs pinned at top of results
+    if (sortBy === 'wage') {
+      pipeline.push({ $sort: { dailyWage: -1, distance: 1 } });
+      pipeline.push({ $sort: { isUrgent: -1, dailyWage: -1, distance: 1 } });
+    } else {
+      pipeline.push({ $sort: { isUrgent: -1, distance: 1 } });
+    }
+
+    pipeline.push({
+      $facet: {
+        metadata: [{ $count: 'total' }],
+        data: [{ $skip: skip }, { $limit: limitNum }],
+      },
+    });
+
+    const [result] = await JobPost.aggregate(pipeline);
+    const total = result.metadata.length > 0 ? result.metadata[0].total : 0;
+    const rawJobs = result.data || [];
+
+    // Privacy-Safe Contact Resolution
+    const jobIds = rawJobs.map((j) => j._id);
+    const workerApps = req.user?._id
+      ? await Application.find({
+        worker: req.user._id,
+        job: { $in: jobIds },
+      }).select('job status').lean()
+      : [];
+
+    const appStatusMap = {};
+    for (const app of workerApps) {
+      if (app.job) {
+        appStatusMap[app.job.toString()] = app.status;
+      }
+    }
+
+    const sanitizedData = rawJobs.map((job) => {
+      const isDirectAllowed = Boolean(job.isUrgent && job.allowDirectCall);
+      const appStatus = appStatusMap[job._id.toString()];
+      const isEligible = appStatus === 'shortlisted' || appStatus === 'accepted';
+
+      let directContactPhone = null;
+      if (isDirectAllowed || isEligible) {
+        directContactPhone = job.contactPhone || job.employer?.phone || '';
+      }
+
+      const employerCopy = job.employer ? { ...job.employer } : undefined;
+      if (employerCopy) {
+        delete employerCopy.phone;
+      }
+
+      return {
+        ...job,
+        payoutFrequency: job.payoutFrequency || 'same_day_upi_cash',
+        shiftTiming: job.shiftTiming || 'full_day',
+        perks: Array.isArray(job.perks) ? job.perks : [],
+        employer: employerCopy,
+        directContactPhone,
+        applicationStatus: appStatus || null,
+      };
+    });
+
+    res.status(200).json({
+      success: true,
+      count: sanitizedData.length,
+      total,
+      page: pageNum,
+      pages: Math.ceil(total / limitNum),
+      maxDistanceKm: maxDistanceMeters / 1000,
+      workerCoordinates: [lng, lat],
+      data: sanitizedData,
+    });
+  } catch (error) {
+    console.error('GetNearbyJobs Error:', error);
+    res.status(500).json({ success: false, message: 'Server error fetching nearby jobs.' });
+  }
+};
+
+// =============================================================================
+// @desc    Get all jobs created by the logged-in employer
+// @route   GET /api/jobs/employer
+// @access  Private – Employer only
+// =============================================================================
+const getEmployerJobs = async (req, res) => {
+  try {
+    const { status, page, limit, jobType } = req.query;
+    const pageNum = parseInt(page, 10) || 1;
+    const limitNum = parseInt(limit, 10) || 20;
+    const skip = (pageNum - 1) * limitNum;
+
+    const filter = { employer: req.user._id };
+    if (status) filter.status = status;
+    if (jobType && ['local', 'skilled'].includes(jobType)) filter.jobType = jobType;
+
+    const total = await JobPost.countDocuments(filter);
+    const jobs = await JobPost.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limitNum);
+
+    res.status(200).json({
+      success: true,
+      count: jobs.length,
+      total,
+      page: pageNum,
+      pages: Math.ceil(total / limitNum),
+      data: jobs,
+    });
+  } catch (error) {
+    console.error('GetEmployerJobs Error:', error);
+    res.status(500).json({ success: false, message: 'Server error fetching your jobs.' });
+  }
+};
+
+// =============================================================================
+// @desc    Update job status ('open' | 'filled' | 'cancelled' | 'closed')
+// @route   PATCH /api/jobs/:id/status
+// @access  Private – Employer (owner) or Admin
+// =============================================================================
+const updateJobStatus = async (req, res) => {
+  try {
+    const { status } = req.body;
+    const allowedStatuses = ['open', 'filled', 'cancelled', 'closed'];
+
+    if (!status || !allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: `status is required and must be one of: ${allowedStatuses.join(', ')}.`,
+      });
+    }
+
+    const job = await JobPost.findById(req.params.id);
+    if (!job) return res.status(404).json({ success: false, message: 'Job not found.' });
+
+    const isOwner = job.employer.toString() === req.user._id.toString();
+    const isAdmin = req.user.role === 'admin';
+    if (!isOwner && !isAdmin) {
+      return res.status(403).json({ success: false, message: 'You are not authorized to update this job.' });
+    }
+
+    job.status = status;
+    await job.save();
+
+    res.status(200).json({
+      success: true,
+      message: `Job status updated to '${status}'.`,
+      data: job,
+    });
+  } catch (error) {
+    if (error.name === 'ValidationError') {
+      const messages = Object.values(error.errors).map((e) => e.message);
+      return res.status(400).json({ success: false, message: messages.join(' ') });
+    }
+    console.error('UpdateJobStatus Error:', error);
+    res.status(500).json({ success: false, message: 'Server error updating job status.' });
+  }
+};
+
+// =============================================================================
+// @desc    Re-post (duplicate) a closed/past job as a fresh open listing
+// @route   POST /api/jobs/:id/repost
+// @access  Private – Employer only (must own the job)
+// =============================================================================
+const repostJob = async (req, res) => {
+  try {
+    const original = await JobPost.findById(req.params.id);
+    if (!original) {
+      return res.status(404).json({ success: false, message: 'Original job not found.' });
+    }
+
+    if (original.employer.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ success: false, message: 'You are not authorized to repost this job.' });
+    }
+
+    const reposted = await JobPost.create({
+      employer: req.user._id,
+      title: original.title,
+      requiredSkill: original.requiredSkill,
+      dailyWage: original.dailyWage,
+      description: original.description,
+      location: original.location,
+      workersNeeded: original.workersNeeded || 1,
+      hiredCount: 0,
+      jobType: original.jobType || 'local',
+      isUrgent: Boolean(original.isUrgent),
+      allowDirectCall: Boolean(original.allowDirectCall),
+      contactPhone: original.contactPhone || '',
+      payoutFrequency: original.payoutFrequency || 'same_day_upi_cash',
+      shiftTiming: original.shiftTiming || 'full_day',
+      perks: Array.isArray(original.perks) ? original.perks : [],
+      status: 'open',
+      flagged: false,
+      flagReason: '',
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Job reposted as a new open listing!',
+      data: reposted,
+    });
+  } catch (error) {
+    if (error.name === 'ValidationError') {
+      const messages = Object.values(error.errors).map((e) => e.message);
+      return res.status(400).json({ success: false, message: messages.join(' ') });
+    }
+    console.error('RepostJob Error:', error);
+    res.status(500).json({ success: false, message: 'Server error reposting job.' });
+  }
+};
+
+// =============================================================================
+// @desc    Toggle bookmark (save / unsave) a job for the logged-in worker
+// @route   POST /api/jobs/:id/bookmark
+// @access  Private – Worker only
+// =============================================================================
+const toggleBookmark = async (req, res) => {
+  try {
+    const jobId = req.params.id;
+    const job = await JobPost.findById(jobId);
+    if (!job) return res.status(404).json({ success: false, message: 'Job not found.' });
+
+    const worker = await User.findById(req.user._id);
+    const alreadySaved = worker.savedJobs.some((id) => id.toString() === jobId);
+
+    if (alreadySaved) {
+      worker.savedJobs = worker.savedJobs.filter((id) => id.toString() !== jobId);
+      await worker.save();
+      return res.status(200).json({
+        success: true,
+        bookmarked: false,
+        message: 'Job removed from saved shifts.',
+      });
+    } else {
+      worker.savedJobs.push(jobId);
+      await worker.save();
+      return res.status(200).json({
+        success: true,
+        bookmarked: true,
+        message: 'Job saved to your shifts.',
+      });
+    }
+  } catch (error) {
+    console.error('ToggleBookmark Error:', error);
+    res.status(500).json({ success: false, message: 'Server error toggling bookmark.' });
+  }
+};
+
+// =============================================================================
+// @desc    Get all bookmarked (saved) jobs for the logged-in worker
+// @route   GET /api/jobs/saved
+// @access  Private – Worker only
+// =============================================================================
+const getSavedJobs = async (req, res) => {
+  try {
+    const worker = await User.findById(req.user._id).populate({
+      path: 'savedJobs',
+      populate: { path: 'employer', select: '-password -workerProfile -__v' },
+    });
+
+    const savedList = worker?.savedJobs || [];
+    const jobIds = savedList.map((j) => j._id);
+    const workerApps = req.user?._id
+      ? await Application.find({
+        worker: req.user._id,
+        job: { $in: jobIds },
+      }).select('job status').lean()
+      : [];
+
+    const appStatusMap = {};
+    for (const app of workerApps) {
+      if (app.job) {
+        appStatusMap[app.job.toString()] = app.status;
+      }
+    }
+
+    const sanitizedSaved = savedList.map((item) => {
+      const job = item.toObject ? item.toObject() : { ...item };
+      const isDirectAllowed = Boolean(job.isUrgent && job.allowDirectCall);
+      const appStatus = appStatusMap[job._id.toString()];
+      const isEligible = appStatus === 'shortlisted' || appStatus === 'accepted';
+
+      let directContactPhone = null;
+      if (isDirectAllowed || isEligible) {
+        directContactPhone = job.contactPhone || job.employer?.phone || '';
+      }
+
+      const employerCopy = job.employer ? { ...job.employer } : undefined;
+      if (employerCopy) {
+        delete employerCopy.phone;
+      }
+
+      return {
+        ...job,
+        employer: employerCopy,
+        directContactPhone,
+        applicationStatus: appStatus || null,
+      };
+    });
+
+    res.status(200).json({
+      success: true,
+      count: worker.savedJobs.length,
+      data: worker.savedJobs,
+      count: sanitizedSaved.length,
+      data: sanitizedSaved,
+    });
+  } catch (error) {
+    console.error('GetSavedJobs Error:', error);
+    res.status(500).json({ success: false, message: 'Server error fetching saved jobs.' });
+  }
+};
+
+module.exports = {
+  createJob,
+  getNearbyJobs,
+  getEmployerJobs,
+  updateJobStatus,
+  repostJob,
+  toggleBookmark,
+  getSavedJobs,
+};

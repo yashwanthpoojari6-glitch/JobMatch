@@ -1,0 +1,1307 @@
+import { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useAuth } from '../context/AuthContext';
+import { useSocket } from '../context/SocketContext';
+import { resolveSpokenSearchQuery } from '../i18n/tradeTranslator';
+import API from '../api/axios';
+import JobCard from '../components/JobCard';
+import WorkerCourseSelector from '../components/WorkerCourseSelector';
+import LocalTradeSelector from '../components/LocalTradeSelector';
+import CompanyAutocompleteSelector from '../components/CompanyAutocompleteSelector';
+import CustomSelect from '../components/CustomSelect';
+import SidebarLayout from '../components/SidebarLayout';
+import WorkerProfileSection from '../components/profiles/WorkerProfileSection';
+import WorkerOverview from '../components/dashboard/WorkerOverview';
+import ShiftRatingModal from '../components/ShiftRatingModal';
+import PerformanceScorecardModal from '../components/PerformanceScorecardModal';
+import UserAvatar from '../components/UserAvatar';
+import GlobalFeedSection from '../components/GlobalFeedSection';
+import ChatSection from '../components/ChatSection';
+import {
+  startVoiceRecognition,
+  isSpeechRecognitionSupported,
+} from '../utils/speechService';
+import {
+  MapPin,
+  Search,
+  SlidersHorizontal,
+  Loader2,
+  AlertCircle,
+  CheckCircle2,
+  Briefcase,
+  Compass,
+  Bookmark,
+  IndianRupee,
+  ArrowUpDown,
+  Pencil,
+  X,
+  Hammer,
+  Laptop,
+  Layers,
+  Mic,
+  MicOff,
+  Zap,
+  ExternalLink,
+  User as UserIcon,
+  Sparkles,
+  LayoutGrid,
+  ShieldCheck,
+  Star,
+  Wallet,
+  Clock,
+  Globe,
+  MessageSquare,
+} from 'lucide-react';
+import {
+  SHIFT_TIMING_OPTIONS,
+  getShiftTimingIcon,
+} from '../constants/shiftPerksCatalog';
+
+const RADIUS_KM_OPTIONS = [2, 5, 10, 15, 30, 50];
+
+const RADIUS_SELECT_OPTIONS = RADIUS_KM_OPTIONS.map((km) => ({
+  value: String(km),
+  label: `${km} km radius`,
+}));
+
+const SORT_SELECT_OPTIONS = [
+  { value: 'distance', label: 'Nearest First' },
+  { value: 'wage', label: 'Highest Pay' },
+];
+
+export default function WorkerDashboard() {
+  const { user, updateUser } = useAuth();
+  const socketCtx = useSocket();
+  const totalUnreadMessages = socketCtx?.totalUnreadMessages || 0;
+  const { t, i18n } = useTranslation();
+  const [chatRecipientId, setChatRecipientId] = useState(null);
+  const handleStartChat = (targetUserId) => {
+    if (!targetUserId) return;
+    setChatRecipientId(targetUserId);
+    setActiveTab('messages');
+  };
+
+  // ── Nearby jobs state ───────────────────────────────────────────────────────
+  const [jobs, setJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  // ── Filters ─────────────────────────────────────────────────────────────────
+  const [radiusKm, setRadiusKm] = useState(10);
+  const [skillSearch, setSkillSearch] = useState('');
+  const [minWage, setMinWage] = useState('');
+  const [sortBy, setSortBy] = useState('distance'); // 'distance' | 'wage'
+  const [urgentOnly, setUrgentOnly] = useState(false);
+  const [sameDayPayOnly, setSameDayPayOnly] = useState(false);
+  const [shiftTimingFilter, setShiftTimingFilter] = useState('all');
+
+  // ── Live Availability State ──────────────────────────────────────────────────
+  const [availableToday, setAvailableToday] = useState(
+    user?.workerProfile?.availableToday !== false
+  );
+  const [togglingAvailability, setTogglingAvailability] = useState(false);
+
+  // ── Saved / bookmarks state ─────────────────────────────────────────────────
+  const [savedJobs, setSavedJobs] = useState([]);
+  const [savedLoading, setSavedLoading] = useState(false);
+  const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
+
+  // ── Worker's Own Applications & Mutual Rating state ──────────────────────────
+  const [myApplications, setMyApplications] = useState([]);
+  const [loadingMyApps, setLoadingMyApps] = useState(false);
+  const [ratingTargetApp, setRatingTargetApp] = useState(null);
+  const [scorecardModalOpen, setScorecardModalOpen] = useState(false);
+
+  // ── Tab: 'overview' | 'nearby' | 'saved' | 'profile' ────────────────────────
+  const [activeTab, setActiveTab] = useState('overview');
+
+  // ── Work Track Switcher: 'local' | 'skilled' | 'all' ────────────────────────
+  const workerType = user?.workerProfile?.workerType || 'local';
+  const [trackFilter, setTrackFilter] = useState(
+    workerType === 'skilled' ? 'skilled' : 'local'
+  );
+
+  // ── Toast banner ─────────────────────────────────────────────────────────────
+  const [banner, setBanner] = useState(null); // { type: 'success'|'error', message }
+
+  // ── Voice Search state ────────────────────────────────────────────────────────
+  const micSupported = isSpeechRecognitionSupported();
+  const [voiceListening, setVoiceListening] = useState(false);
+  const [interimTranscript, setInterimTranscript] = useState('');
+  const [micError, setMicError] = useState('');
+  const voiceControllerRef = useRef(null);
+
+  // ── Skills & Trades editor modal ──────────────────────────────────────────
+  const [skillsModalOpen, setSkillsModalOpen] = useState(false);
+  const [editTrackTab, setEditTrackTab] = useState('trades'); // 'trades' | 'skills'
+  const [editingWorkerType, setEditingWorkerType] = useState('local');
+  const [editingTrades, setEditingTrades] = useState([]);
+  const [editingSkills, setEditingSkills] = useState([]);
+  const [editingCompany, setEditingCompany] = useState('');
+  const [editingCompanyIndustry, setEditingCompanyIndustry] = useState('');
+  const [skillsSaving, setSkillsSaving] = useState(false);
+
+  // ── Applied jobs (localStorage) ──────────────────────────────────────────────
+  const [appliedJobIds, setAppliedJobIds] = useState(() => {
+    try {
+      const stored = localStorage.getItem(`applied_jobs_${user?._id}`);
+      return stored ? JSON.parse(stored) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const saveAppliedJob = (jobId) => {
+    setAppliedJobIds((prev) => {
+      const updated = Array.from(new Set([...prev, jobId]));
+      if (user?._id) {
+        localStorage.setItem(`applied_jobs_${user._id}`, JSON.stringify(updated));
+      }
+      return updated;
+    });
+  };
+
+  // ── Fetch nearby jobs ────────────────────────────────────────────────────────
+  const fetchNearbyJobs = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const params = { radiusKm, sortBy };
+      if (trackFilter !== 'all') params.jobType = trackFilter;
+      if (skillSearch.trim()) params.skill = skillSearch.trim();
+      if (minWage && Number(minWage) > 0) params.minWage = Number(minWage);
+      if (urgentOnly) params.urgentOnly = true;
+      if (sameDayPayOnly) params.payoutFrequency = 'same_day_upi_cash';
+      if (shiftTimingFilter !== 'all') params.shiftTiming = shiftTimingFilter;
+
+      const res = await API.get('/jobs/nearby', { params });
+      if (res.data?.success) setJobs(res.data.data || []);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to fetch nearby jobs.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // ── Fetch saved / bookmarked jobs ────────────────────────────────────────────
+  const fetchSavedJobs = async () => {
+    setSavedLoading(true);
+    try {
+      const res = await API.get('/jobs/saved');
+      if (res.data?.success) {
+        const data = res.data.data || [];
+        setSavedJobs(data);
+        setBookmarkedIds(new Set(data.map((j) => j._id)));
+      }
+    } catch (err) {
+      console.error('fetchSavedJobs:', err);
+    } finally {
+      setSavedLoading(false);
+    }
+  };
+
+  // ── Initial load: nearby + saved ─────────────────────────────────────────────
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const params = { radiusKm, sortBy };
+        if (trackFilter !== 'all') params.jobType = trackFilter;
+        if (skillSearch.trim()) params.skill = skillSearch.trim();
+        if (minWage && Number(minWage) > 0) params.minWage = Number(minWage);
+        if (urgentOnly) params.urgentOnly = true;
+        if (sameDayPayOnly) params.payoutFrequency = 'same_day_upi_cash';
+        if (shiftTimingFilter !== 'all') params.shiftTiming = shiftTimingFilter;
+
+        const res = await API.get('/jobs/nearby', { params });
+        if (!cancelled && res.data?.success) {
+          setJobs(res.data.data || []);
+          setError('');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.response?.data?.message || 'Failed to fetch nearby jobs.');
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [radiusKm, skillSearch, minWage, sortBy, trackFilter, urgentOnly, sameDayPayOnly, shiftTimingFilter]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadSaved = async () => {
+      try {
+        const res = await API.get('/jobs/saved');
+        if (!cancelled && res.data?.success) {
+          const data = res.data.data || [];
+          setSavedJobs(data);
+          setBookmarkedIds(new Set(data.map((j) => j._id)));
+        }
+      } catch (err) {
+        console.error('fetchSavedJobs:', err);
+      } finally {
+        if (!cancelled) setSavedLoading(false);
+      }
+    };
+    loadSaved();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // ── Auto-dismiss banner ──────────────────────────────────────────────────────
+  useEffect(() => {
+    if (banner) {
+      const timer = setTimeout(() => setBanner(null), 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [banner]);
+
+  // ── Handle Apply ─────────────────────────────────────────────────────────────
+  const handleApply = async (jobId) => {
+    try {
+      const res = await API.post('/applications', { jobId });
+      if (res.data?.success) {
+        saveAppliedJob(jobId);
+        setBanner({ type: 'success', message: 'Application submitted! The employer has been notified.' });
+      }
+    } catch (err) {
+      const status = err.response?.status;
+      const message = err.response?.data?.message || 'Failed to submit application.';
+      if (status === 409) {
+        saveAppliedJob(jobId);
+        setBanner({ type: 'error', message: 'You have already applied for this job.' });
+      } else {
+        setBanner({ type: 'error', message });
+      }
+    }
+  };
+
+  // ── Handle Bookmark toggle ───────────────────────────────────────────────────
+  const handleBookmark = async (jobId) => {
+    try {
+      const res = await API.post(`/jobs/${jobId}/bookmark`);
+      if (res.data?.success) {
+        setBanner({ type: 'success', message: res.data.message });
+        fetchSavedJobs(); // refresh saved list + bookmarkedIds
+      }
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        message: err.response?.data?.message || 'Failed to toggle bookmark.',
+      });
+    }
+  };
+
+  const localTradesList = user?.workerProfile?.localTrades || [];
+  const skillsList = user?.workerProfile?.skills || [];
+  const currentWorkerType = user?.workerProfile?.workerType || 'local';
+  const rawCoords = user?.location?.coordinates; // [lng, lat]
+  const coordinates =
+    Array.isArray(rawCoords) &&
+      rawCoords.length === 2 &&
+      (Number(rawCoords[0]) !== 0 || Number(rawCoords[1]) !== 0)
+      ? rawCoords
+      : null;
+  const isProfileIncomplete =
+    (localTradesList.length === 0 && skillsList.length === 0) || !coordinates;
+
+  // ── Save updated trades & skills to backend ───────────────────────────────
+  const handleSaveProfileSkills = async () => {
+    setSkillsSaving(true);
+    try {
+      const res = await API.put('/workers/profile', {
+        workerType: editingWorkerType,
+        localTrades: editingTrades,
+        skills: editingSkills,
+        previousCompany: editingCompany,
+        companyIndustry: editingCompanyIndustry,
+      });
+      if (res.data?.success) {
+        if (res.data.user && updateUser) {
+          updateUser(res.data.user);
+        } else if (updateUser) {
+          updateUser((prev) =>
+            prev
+              ? {
+                ...prev,
+                workerProfile: {
+                  ...(prev.workerProfile || {}),
+                  previousCompany: editingCompany,
+                  companyIndustry: editingCompanyIndustry,
+                  workerType: editingWorkerType,
+                  localTrades: editingTrades,
+                  skills: editingSkills,
+                },
+              }
+              : prev
+          );
+        }
+        setBanner({
+          type: 'success',
+          message: 'Work track, trades, skills & workplace updated!',
+        });
+        setSkillsModalOpen(false);
+      }
+    } catch (err) {
+      setBanner({ type: 'error', message: err.response?.data?.message || 'Failed to save skills.' });
+    } finally {
+      setSkillsSaving(false);
+    }
+  };
+
+  // ── "Ready to Work Today" live availability toggle ─────────────────────────
+  const handleToggleAvailability = async () => {
+    if (togglingAvailability) return;
+    setTogglingAvailability(true);
+    try {
+      const nextState = !availableToday;
+      const res = await API.patch('/workers/availability', { availableToday: nextState });
+      if (res.data?.success) {
+        setAvailableToday(res.data.availableToday);
+        if (updateUser) {
+          updateUser((prev) =>
+            prev
+              ? {
+                ...prev,
+                workerProfile: {
+                  ...(prev.workerProfile || {}),
+                  availableToday: res.data.availableToday,
+                  availabilityUpdatedAt: res.data.availabilityUpdatedAt,
+                },
+              }
+              : prev
+          );
+        }
+        setBanner({
+          type: 'success',
+          message: res.data.availableToday
+            ? '✓ Status: Available Now! Employers can see you are free today.'
+            : 'Status: Booked Today. You can tap again whenever ready.',
+        });
+      }
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        message: err.response?.data?.message || 'Failed to update availability status.',
+      });
+    } finally {
+      setTogglingAvailability(false);
+    }
+  };
+
+  // ── Voice Search handler ───────────────────────────────────────────────────
+  const handleVoiceMic = () => {
+    if (voiceListening) {
+      voiceControllerRef.current?.stop();
+      setVoiceListening(false);
+      setInterimTranscript('');
+      return;
+    }
+    setMicError('');
+    setInterimTranscript('');
+    setVoiceListening(true);
+
+    const controller = startVoiceRecognition(i18n.language, {
+      onInterimResult: (text) => setInterimTranscript(text),
+      onFinalResult: (text) => {
+        const { canonical } = resolveSpokenSearchQuery(text);
+        setSkillSearch(canonical);
+        setInterimTranscript('');
+        setVoiceListening(false);
+      },
+      onError: (code) => {
+        setVoiceListening(false);
+        setInterimTranscript('');
+        if (code === 'mic-denied') {
+          setMicError(t('voice.micPermissionError'));
+        } else if (code !== 'no-speech') {
+          setMicError(t('voice.micPermissionError'));
+        }
+      },
+      onEnd: () => {
+        setVoiceListening(false);
+        setInterimTranscript('');
+      },
+    });
+    voiceControllerRef.current = controller;
+  };
+
+  // ── Fetch worker's own applications (including completed shifts) ─────────────
+  const fetchMyApplications = async () => {
+    setLoadingMyApps(true);
+    try {
+      const res = await API.get('/applications/my');
+      if (res.data?.success) {
+        setMyApplications(res.data.data || []);
+      }
+    } catch (err) {
+      console.error('fetchMyApplications error:', err);
+    } finally {
+      setLoadingMyApps(false);
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadMyApps = async () => {
+      try {
+        const res = await API.get('/applications/my');
+        if (!cancelled && res.data?.success) {
+          setMyApplications(res.data.data || []);
+        }
+      } catch (err) {
+        console.error('fetchMyApplications error:', err);
+      } finally {
+        if (!cancelled) setLoadingMyApps(false);
+      }
+    };
+    loadMyApps();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSubmitEmployerRating = async (payload) => {
+    if (!ratingTargetApp) return;
+    const jobId = ratingTargetApp.job?._id || ratingTargetApp.job;
+    const res = await API.post(`/jobs/${jobId}/applications/${ratingTargetApp._id}/rate-employer`, payload);
+    if (res.data?.success) {
+      setBanner({ type: 'success', message: 'Thank you! Employer rating submitted.' });
+      fetchMyApplications();
+    }
+  };
+
+  const workerTabs = [
+    {
+      id: 'overview',
+      label: 'Overview',
+      icon: LayoutGrid,
+    },
+    {
+      id: 'nearby',
+      label: t('worker.nearbyShifts'),
+      labelKey: 'worker.nearbyShifts',
+      icon: Compass,
+      liveDot: true,
+    },
+    {
+      id: 'saved',
+      label: t('worker.savedShifts'),
+      labelKey: 'worker.savedShifts',
+      icon: Bookmark,
+      badge: savedJobs.length,
+    },
+    {
+      id: 'applications',
+      label: t('nav.myApplications', 'My Applications'),
+      labelKey: 'nav.myApplications',
+      icon: Briefcase,
+      badge: myApplications.length,
+    },
+    {
+      id: 'feed',
+      label: t('feed.globalFeed', 'Global Feed'),
+      labelKey: 'feed.globalFeed',
+      icon: Globe,
+      liveDot: true,
+    },
+    {
+      id: 'messages',
+      label: t('chat.messages', 'Messages'),
+      labelKey: 'chat.messages',
+      icon: MessageSquare,
+      badge: totalUnreadMessages > 0 ? totalUnreadMessages : undefined,
+      liveDot: totalUnreadMessages > 0,
+    },
+    {
+      id: 'profile',
+      label: t('profile.myProfile', 'My Profile'),
+      labelKey: 'profile.myProfile',
+      icon: UserIcon,
+    },
+  ];
+
+  const workerPrimaryAction = (
+    <button
+      type="button"
+      onClick={handleToggleAvailability}
+      disabled={togglingAvailability}
+      className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition shadow-xs ${availableToday
+        ? 'bg-[#16A34A] hover:bg-[#15803D] text-white'
+        : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
+        }`}
+    >
+      <span className={`h-2 w-2 rounded-full ${availableToday ? 'bg-emerald-200 animate-pulse' : 'bg-slate-400'}`} />
+      <span>{availableToday ? t('instantHire.availableNow', 'Available Now') : t('instantHire.bookedToday', 'Booked Today')}</span>
+    </button>
+  );
+
+  return (
+    <SidebarLayout
+      tabs={workerTabs}
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      searchValue={skillSearch}
+      onSearchChange={setSkillSearch}
+      searchPlaceholder={t('worker.searchPlaceholder', 'Search by skill or job title...')}
+      primaryAction={workerPrimaryAction}
+    >
+      <div className="space-y-5">
+
+        {/* ── Toast Banner ──────────────────────────────────────────────────────── */}
+        {banner && (
+          <div
+            className={`fixed bottom-6 right-6 z-50 flex max-w-md items-center gap-3 rounded-2xl border px-5 py-4 shadow-xl transition-all ${banner.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-rose-200 bg-rose-50 text-rose-800'
+              }`}
+          >
+            {banner.type === 'success' ? (
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+            ) : (
+              <AlertCircle className="h-5 w-5 shrink-0 text-rose-600" />
+            )}
+            <p className="text-sm font-medium leading-snug">{banner.message}</p>
+          </div>
+        )}
+
+        {/* ── Clean Executive Page Header Row ───────────────────────────────────── */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3.5">
+            <UserAvatar src={user?.avatarUrl} name={user?.name} size="lg" className="mt-0.5" />
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight leading-tight">
+                  Welcome back, {user?.name || t('worker.heroGreeting')}
+                </h1>
+                {user?.workerProfile?.isVerifiedWorker && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                    <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
+                    {t('trustProof.verifiedWorker', 'Verified Worker')}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1 rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                  {(user?.workerProfile?.completedShiftsCount || 0) > 0 ? (
+                    <>
+                      <span>{user.workerProfile.completedShiftsCount} {t('trustProof.shiftsCompleted', 'Shifts Completed')}</span>
+                      {(user?.workerProfile?.totalRatings || 0) > 0 && (
+                        <>
+                          <span>•</span>
+                          <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                          <span>{Number(user.workerProfile.averageRating || 0).toFixed(1)}</span>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <span>{t('trustProof.newWorker', 'New Worker')}</span>
+                  )}
+                </span>
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                <span>
+                  {currentWorkerType === 'skilled'
+                    ? t('worker.skilledTrack')
+                    : currentWorkerType === 'both'
+                      ? t('worker.dualTrack')
+                      : t('worker.localTrack')}
+                </span>
+                <span>•</span>
+                {coordinates ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>
+                      {t('worker.locationRegistered')} ({coordinates[1].toFixed(2)}°N, {coordinates[0].toFixed(2)}°E)
+                    </span>
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${coordinates[1]},${coordinates[0]}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 transition"
+                    >
+                      <span>{t('worker.viewOnMap', 'View on Google Maps')}</span>
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </span>
+                ) : (
+                  <span className="font-medium text-amber-600">{t('worker.locationNotRegistered')}</span>
+                )}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
+                <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
+                  {savedJobs.length} Saved
+                </span>
+                <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
+                  {localTradesList.length + skillsList.length} Trades &amp; Skills
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
+                  <span>{user?.followersCount ?? (user?.followers?.length || 0)} {t('social.followers', 'Followers')}</span>
+                  <span>•</span>
+                  <span>{user?.followingCount ?? (user?.following?.length || 0)} {t('social.following', 'Following')}</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setScorecardModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 text-xs font-bold text-[#15803D] shadow-2xs transition"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
+              <span>{t('scorecard.myVerifiedScorecard', 'My Verified Scorecard')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('profile')}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
+            >
+              <Pencil className="h-3.5 w-3.5 text-slate-500" />
+              <span>{t('worker.editProfileSkills', 'Edit Profile & Skills')}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* ── OVERVIEW TAB (12-Column Executive Bento) ──────────────────────────── */}
+        {activeTab === 'overview' && (
+          <WorkerOverview
+            user={user}
+            jobs={jobs}
+            savedJobs={savedJobs}
+            appliedJobIds={appliedJobIds}
+            radiusKm={radiusKm}
+            onApply={handleApply}
+            onSwitchTab={setActiveTab}
+          />
+        )}
+
+        {/* ── Complete Your Profile Prompt Banner ───────────────────────────────── */}
+        {isProfileIncomplete && activeTab !== 'profile' && (
+          <div className="glass-card border border-amber-300/70 bg-gradient-to-r from-amber-50/90 via-white to-emerald-50/70 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-stone-900">
+                  {t('profile.completeProfileTitle', 'Complete Your Profile')}
+                </h3>
+                <p className="text-xs text-stone-600 mt-0.5">
+                  {t('profile.completeProfileWorkerDesc', 'Add your trades, skills, and GPS location so nearby employers can hire you faster.')}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('profile')}
+              className="shrink-0 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white px-4 py-2.5 text-xs font-bold transition shadow-xs"
+            >
+              {t('profile.setupProfileBtn', 'Set Up Profile →')}
+            </button>
+          </div>
+        )}
+
+        {/* ── Clean Segmented Work Track Switcher (Nearby Shifts view only) ─────── */}
+        {activeTab === 'nearby' && (
+          <>
+            <div className="bg-slate-100/90 border border-slate-200/80 rounded-xl p-1 flex flex-col sm:flex-row gap-1">
+              <button
+                type="button"
+                onClick={() => setTrackFilter('local')}
+                className={`flex-1 flex items-center justify-center gap-2 rounded-lg py-2 px-3.5 text-xs font-semibold transition ${trackFilter === 'local'
+                  ? 'bg-white text-[#15803D] shadow-xs border border-emerald-200/70'
+                  : 'text-slate-600 hover:text-slate-900 border border-transparent'
+                  }`}
+              >
+                <Hammer className={`h-3.5 w-3.5 ${trackFilter === 'local' ? 'text-[#16A34A]' : 'text-slate-400'}`} />
+                <span>{t('worker.trackLocalBtn')}</span>
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${trackFilter === 'local' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200/70 text-slate-500'}`}>
+                  {t('worker.tradesBadge')}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTrackFilter('skilled')}
+                className={`flex-1 flex items-center justify-center gap-2 rounded-lg py-2 px-3.5 text-xs font-semibold transition ${trackFilter === 'skilled'
+                  ? 'bg-white text-[#15803D] shadow-xs border border-emerald-200/70'
+                  : 'text-slate-600 hover:text-slate-900 border border-transparent'
+                  }`}
+              >
+                <Laptop className={`h-3.5 w-3.5 ${trackFilter === 'skilled' ? 'text-[#16A34A]' : 'text-slate-400'}`} />
+                <span>{t('worker.trackSkilledBtn')}</span>
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${trackFilter === 'skilled' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200/70 text-slate-500'}`}>
+                  {t('worker.coursesBadge')}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTrackFilter('all')}
+                className={`sm:w-36 flex items-center justify-center gap-2 rounded-lg py-2 px-3.5 text-xs font-semibold transition ${trackFilter === 'all'
+                  ? 'bg-white text-[#15803D] shadow-xs border border-emerald-200/70'
+                  : 'text-slate-600 hover:text-slate-900 border border-transparent'
+                  }`}
+              >
+                <Layers className={`h-3.5 w-3.5 ${trackFilter === 'all' ? 'text-[#16A34A]' : 'text-slate-400'}`} />
+                <span>{t('worker.trackAllBtn')}</span>
+              </button>
+            </div>
+
+            {/* ── Filter Bar ───────────────────────────────────────────────────────── */}
+            <div className="glass-card p-4">
+              <div className="flex flex-col gap-4">
+
+                {/* Row 1: Skill search + Voice mic */}
+                <div className="flex flex-col gap-1.5">
+                  <div className="relative flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+                      <input
+                        type="text"
+                        value={voiceListening ? interimTranscript || '' : skillSearch}
+                        onChange={(e) => { if (!voiceListening) setSkillSearch(e.target.value); }}
+                        placeholder={voiceListening ? t('voice.listening') : t('worker.searchPlaceholder')}
+                        readOnly={voiceListening}
+                        className={`w-full rounded-xl border py-2.5 pl-10 pr-9 text-sm transition focus:outline-none focus:ring-2 ${voiceListening
+                          ? 'border-rose-400/60 bg-rose-50/60 text-rose-700 placeholder:text-rose-400 focus:ring-rose-400/20 cursor-default'
+                          : 'border-stone-200/80 bg-white/70 focus:border-emerald-600 focus:bg-white focus:ring-emerald-600/10'
+                          }`}
+                      />
+                      {skillSearch && !voiceListening && (
+                        <button
+                          onClick={() => setSkillSearch('')}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 transition"
+                          aria-label="Clear search"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Microphone voice search button */}
+                    {micSupported && (
+                      <button
+                        onClick={handleVoiceMic}
+                        title={voiceListening ? t('common.close') : t('voice.voiceSearch')}
+                        aria-label={voiceListening ? t('common.close') : t('voice.voiceSearch')}
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition ${voiceListening
+                          ? 'animate-pulse bg-rose-500 text-white shadow-lg shadow-rose-200'
+                          : 'bg-stone-50 text-[#06241B] hover:bg-emerald-50 hover:text-emerald-700 border border-stone-200/80'
+                          }`}
+                      >
+                        {voiceListening ? (
+                          <MicOff className="h-4 w-4" />
+                        ) : (
+                          <Mic className="h-4 w-4" />
+                        )}
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Listening status pill */}
+                  {voiceListening && (
+                    <div className="flex items-center gap-2 rounded-xl border border-rose-200/70 bg-rose-50/80 backdrop-blur-sm px-3 py-2 text-xs font-medium text-rose-700">
+                      <span className="flex gap-[3px] items-end h-3">
+                        {[0, 1, 2].map((i) => (
+                          <span key={i} className="inline-block w-[2px] rounded-full bg-rose-500"
+                            style={{ height: `${6 + i * 3}px`, animation: `soundBar 0.5s ease-in-out ${i * 0.15}s infinite alternate` }}
+                          />
+                        ))}
+                      </span>
+                      <span>{t('voice.listening')}</span>
+                      {interimTranscript && (
+                        <span className="ml-1 font-semibold text-rose-800">"{interimTranscript}"</span>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Mic permission error */}
+                  {micError && !voiceListening && (
+                    <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700">
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                      <span>{micError}</span>
+                      <button onClick={() => setMicError('')} className="ml-auto text-amber-500 hover:text-amber-700">
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Row 2: Radius Select + Min Wage + Sort Select */}
+                <div className="flex flex-wrap items-center gap-3">
+                  {/* Radius Select */}
+                  <div className="w-44">
+                    <CustomSelect
+                      value={String(radiusKm)}
+                      onChange={(val) => setRadiusKm(Number(val))}
+                      options={RADIUS_SELECT_OPTIONS}
+                      icon={SlidersHorizontal}
+                      size="sm"
+                    />
+                  </div>
+
+                  {/* Min Wage input */}
+                  <div className="flex items-center gap-1.5 rounded-xl border border-stone-200/80 bg-white/80 px-3 py-1.5 shadow-xs">
+                    <IndianRupee className="h-3.5 w-3.5 text-stone-400 shrink-0" />
+                    <input
+                      type="number"
+                      min="0"
+                      value={minWage}
+                      onChange={(e) => setMinWage(e.target.value)}
+                      placeholder={t('worker.minWage')}
+                      className="w-24 text-xs text-stone-700 focus:outline-none bg-transparent"
+                    />
+                  </div>
+
+                  {/* Sort Select */}
+                  <div className="w-44">
+                    <CustomSelect
+                      value={sortBy}
+                      onChange={(val) => setSortBy(val)}
+                      options={SORT_SELECT_OPTIONS}
+                      icon={ArrowUpDown}
+                      size="sm"
+                    />
+                  </div>
+
+                  {/* Shift Timing Select */}
+                  <div className="w-44">
+                    <CustomSelect
+                      value={shiftTimingFilter}
+                      onChange={(val) => setShiftTimingFilter(val)}
+                      options={[
+                        { value: 'all', label: t('shiftPerks.allShifts', 'All Shifts') },
+                        ...SHIFT_TIMING_OPTIONS.map((opt) => ({
+                          value: opt.key,
+                          label: t(`shiftPerks.${opt.key}`, opt.defaultLabel),
+                        })),
+                      ]}
+                      icon={shiftTimingFilter === 'all' ? Clock : getShiftTimingIcon(shiftTimingFilter)}
+                      size="sm"
+                    />
+                  </div>
+
+                  {/* "Same-Day Pay" quick filter chip */}
+                  <button
+                    type="button"
+                    onClick={() => setSameDayPayOnly((prev) => !prev)}
+                    className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition border ${sameDayPayOnly
+                      ? 'bg-[#16A34A] text-white border-[#15803D] shadow-xs'
+                      : 'bg-white/80 text-stone-600 border-stone-200/80 hover:bg-emerald-50 hover:text-[#15803D] hover:border-emerald-200'
+                      }`}
+                  >
+                    <Wallet className={`h-3.5 w-3.5 ${sameDayPayOnly ? 'text-white' : 'text-[#16A34A]'}`} />
+                    <span>{t('shiftPerks.sameDayPayOnly', 'Same-Day Pay')}</span>
+                  </button>
+
+                  {/* "Urgent Shifts Only" quick filter chip */}
+                  <button
+                    type="button"
+                    onClick={() => setUrgentOnly((prev) => !prev)}
+                    className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition border ${urgentOnly
+                      ? 'bg-rose-500 text-white border-rose-600 shadow-xs'
+                      : 'bg-white/80 text-stone-600 border-stone-200/80 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200'
+                      }`}
+                  >
+                    <Zap className={`h-3.5 w-3.5 ${urgentOnly ? 'fill-white text-white' : 'text-rose-500'}`} />
+                    <span>{t('instantHire.urgentOnly', 'Urgent Shifts Only')}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* ── Tab Content ───────────────────────────────────────────────────────── */}
+        <div className="mt-6">
+
+          {/* ── NEARBY JOBS tab ─────────────────────────────────────────────────── */}
+          {activeTab === 'nearby' && (
+            <>
+              {/* Missing location warning */}
+              {!coordinates && (
+                <div className="mb-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-800">
+                  <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                  <div className="text-sm">
+                    <p className="font-semibold">Location required for Geo-matching</p>
+                    <p className="mt-0.5 text-amber-700">
+                      Your profile does not have saved coordinates. Geo-distance calculation requires
+                      your location.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Error */}
+              {error && (
+                <div className="mb-6 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-800">
+                  <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+                  <div className="text-sm">
+                    <p className="font-semibold">Unable to load jobs</p>
+                    <p className="mt-0.5 text-rose-700">{error}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Loading */}
+              {loading ? (
+                <div className="flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white p-12 text-center">
+                  <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+                  <p className="mt-3 text-sm font-medium text-gray-500">
+                    Scanning for jobs near your location…
+                  </p>
+                </div>
+              ) : jobs.length > 0 ? (
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  {jobs.map((job) => (
+                    <JobCard
+                      key={job._id}
+                      job={job}
+                      onApply={handleApply}
+                      isApplied={appliedJobIds.includes(job._id)}
+                      onBookmark={handleBookmark}
+                      isBookmarked={bookmarkedIds.has(job._id)}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="flex min-h-[280px] flex-col items-center justify-center rounded-xl border border-slate-200/85 bg-white p-10 text-center shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-[#16A34A] border border-emerald-200/70">
+                    <Briefcase className="h-6 w-6" />
+                  </div>
+                  <h3 className="mt-4 text-base font-bold text-slate-900">
+                    {t('worker.noJobsTitle')}
+                  </h3>
+                  <p className="mt-1 max-w-sm text-xs text-slate-500 sm:text-sm">
+                    {t('worker.noJobsDesc')}
+                  </p>
+                  {(radiusKm < 50 || skillSearch || minWage || urgentOnly || sameDayPayOnly || shiftTimingFilter !== 'all') && (
+                    <button
+                      onClick={() => {
+                        setRadiusKm(50);
+                        setSkillSearch('');
+                        setMinWage('');
+                        setUrgentOnly(false);
+                        setSameDayPayOnly(false);
+                        setShiftTimingFilter('all');
+                      }}
+                      className="mt-4 rounded-lg bg-emerald-50 border border-emerald-200/80 px-4 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition"
+                    >
+                      Expand to 50 km &amp; Clear filters
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* ── SAVED SHIFTS tab ────────────────────────────────────────────────── */}
+          {activeTab === 'saved' && (
+            <>
+              {savedLoading ? (
+                <div className="flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white p-12 text-center">
+                  <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
+                  <p className="mt-3 text-sm font-medium text-gray-500">
+                    {t('common.loading')}
+                  </p>
+                </div>
+              ) : savedJobs.length > 0 ? (
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  {savedJobs.map((job) => (
+                    <JobCard
+                      key={job._id}
+                      job={job}
+                      onBookmark={handleBookmark}
+                      isBookmarked={true}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white p-12 text-center">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                    <Bookmark className="h-6 w-6" />
+                  </div>
+                  <h3 className="mt-4 text-base font-bold text-gray-900">
+                    {t('worker.noSavedTitle')}
+                  </h3>
+                  <p className="mt-1 max-w-sm text-xs text-gray-500 sm:text-sm">
+                    {t('worker.noSavedDesc')}
+                  </p>
+                </div>
+              )}
+            </>
+          )}
+
+          {/* ── MY APPLICATIONS / COMPLETED SHIFTS tab ─────────────────────────── */}
+          {activeTab === 'applications' && (
+            <div className="space-y-4">
+              {loadingMyApps ? (
+                <div className="glass-card p-12 flex flex-col items-center justify-center text-slate-400">
+                  <Loader2 className="h-7 w-7 animate-spin text-[#16A34A]" />
+                  <p className="mt-2 text-xs font-medium">{t('common.loading', 'Loading...')}</p>
+                </div>
+              ) : myApplications.length === 0 ? (
+                <div className="glass-card p-10 text-center text-xs text-slate-500">
+                  {t('worker.noApplicationsDesc', 'Browse available shifts and apply directly with one tap.')}
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {myApplications.map((app) => {
+                    const isCompleted = app.status === 'completed';
+                    const alreadyRated = Boolean(app.workerRating?.ratedAt);
+                    const empName =
+                      app.employer?.employerProfile?.companyName ||
+                      app.employer?.name ||
+                      'Employer';
+                    return (
+                      <div key={app._id} className="glass-card p-5 flex flex-col justify-between gap-4">
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <h3 className="text-sm font-bold text-slate-900">
+                                {app.job?.title || app.job?.requiredSkill || 'Shift'}
+                              </h3>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                {empName} • ₹{app.job?.dailyWage?.toLocaleString('en-IN') || '—'}/day
+                              </p>
+                            </div>
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ${isCompleted
+                                ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                                : app.status === 'accepted'
+                                  ? 'bg-sky-50 border border-sky-200 text-sky-700'
+                                  : app.status === 'rejected'
+                                    ? 'bg-rose-50 border border-rose-200 text-rose-700'
+                                    : 'bg-amber-50 border border-amber-200 text-amber-700'
+                                }`}
+                            >
+                              {app.status}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-slate-400">
+                            Applied {new Date(app.createdAt).toLocaleDateString('en-IN')}
+                          </span>
+                          {isCompleted && (
+                            alreadyRated ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                {t('trustProof.alreadyRated', 'Rated')} ({app.workerRating.overall} ★)
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setRatingTargetApp(app)}
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white px-3 py-1.5 text-xs font-bold shadow-xs transition"
+                              >
+                                <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300" />
+                                <span>{t('trustProof.rateEmployer', 'Rate Payment & Safety')}</span>
+                              </button>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── GLOBAL FEED tab ─────────────────────────────────────────────────── */}
+          {activeTab === 'feed' && <GlobalFeedSection onStartChat={handleStartChat} />}
+
+          {/* ── MESSAGES (1-on-1 Real-Time Chat) tab ────────────────────────────── */}
+          {activeTab === 'messages' && (
+            <ChatSection
+              initialRecipientId={chatRecipientId}
+              onRecipientHandled={() => setChatRecipientId(null)}
+            />
+          )}
+
+          {/* ── MY PROFILE tab ──────────────────────────────────────────────────── */}
+          {activeTab === 'profile' && (
+            <WorkerProfileSection
+              user={user}
+              updateUser={updateUser}
+              onSaved={() => fetchNearbyJobs()}
+              onNotify={(type, message) => setBanner({ type, message })}
+            />
+          )}
+        </div>
+
+        {/* Worker -> Employer Mutual Rating Modal */}
+        <ShiftRatingModal
+          isOpen={Boolean(ratingTargetApp)}
+          onClose={() => setRatingTargetApp(null)}
+          mode="rateEmployer"
+          targetName={
+            ratingTargetApp?.employer?.employerProfile?.companyName ||
+            ratingTargetApp?.employer?.name ||
+            'Employer'
+          }
+          shiftTitle={ratingTargetApp?.job?.title || ratingTargetApp?.job?.requiredSkill || ''}
+          onSubmit={handleSubmitEmployerRating}
+        />
+
+        {/* ── Skills & Trades Edit Modal ────────────────────────────────────────── */}
+        {skillsModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/60 backdrop-blur-xs overflow-y-auto">
+            <div className="relative w-full max-w-2xl rounded-3xl bg-white p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
+              <button
+                onClick={() => setSkillsModalOpen(false)}
+                className="absolute top-5 right-5 text-stone-400 hover:text-stone-700 transition"
+                aria-label="Close"
+              >
+                <X className="h-5 w-5" />
+              </button>
+
+              <h3 className="text-lg font-bold text-stone-900 pb-2 border-b border-stone-100">
+                {t('worker.updateTrackSkills')}
+              </h3>
+
+              {/* Track Selector inside Modal */}
+              <div className="mt-4 mb-4">
+                <label className="text-xs font-semibold uppercase text-stone-500 tracking-wide block mb-2">
+                  {t('auth.workTrackPreference')}
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingWorkerType('local')}
+                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${editingWorkerType === 'local'
+                      ? 'border-amber-600 bg-amber-50 text-amber-900 shadow-2xs'
+                      : 'border-stone-200 text-stone-600 hover:bg-stone-50'
+                      }`}
+                  >
+                    <Hammer className="h-3.5 w-3.5" />
+                    {t('worker.localTrack')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingWorkerType('skilled')}
+                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${editingWorkerType === 'skilled'
+                      ? 'border-indigo-600 bg-indigo-50 text-indigo-900 shadow-2xs'
+                      : 'border-stone-200 text-stone-600 hover:bg-stone-50'
+                      }`}
+                  >
+                    <Laptop className="h-3.5 w-3.5" />
+                    {t('worker.skilledTrack')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingWorkerType('both')}
+                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${editingWorkerType === 'both'
+                      ? 'border-emerald-600 bg-emerald-50 text-emerald-900 shadow-2xs'
+                      : 'border-stone-200 text-stone-600 hover:bg-stone-50'
+                      }`}
+                  >
+                    <Layers className="h-3.5 w-3.5" />
+                    {t('worker.dualTrack')}
+                  </button>
+                </div>
+              </div>
+
+              {/* Modal Catalog Tabs */}
+              <div className="flex gap-2 border-b border-stone-200 mb-4">
+                <button
+                  type="button"
+                  onClick={() => setEditTrackTab('trades')}
+                  className={`flex items-center gap-1.5 pb-2.5 px-3 text-xs font-bold border-b-2 transition ${editTrackTab === 'trades'
+                    ? 'border-amber-600 text-amber-900'
+                    : 'border-transparent text-stone-500 hover:text-stone-800'
+                    }`}
+                >
+                  <Hammer className="h-3.5 w-3.5" />
+                  {t('worker.trackLocalBtn')} ({editingTrades.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditTrackTab('skills')}
+                  className={`flex items-center gap-1.5 pb-2.5 px-3 text-xs font-bold border-b-2 transition ${editTrackTab === 'skills'
+                    ? 'border-indigo-600 text-indigo-900'
+                    : 'border-transparent text-stone-500 hover:text-stone-800'
+                    }`}
+                >
+                  <Laptop className="h-3.5 w-3.5" />
+                  {t('worker.trackSkilledBtn')} ({editingSkills.length})
+                </button>
+              </div>
+
+              {editTrackTab === 'trades' ? (
+                <LocalTradeSelector
+                  selectedTrades={editingTrades}
+                  onChange={setEditingTrades}
+                />
+              ) : (
+                <WorkerCourseSelector
+                  selectedCourses={editingSkills}
+                  onChange={setEditingSkills}
+                />
+              )}
+
+              {/* Workplace / Company Autocomplete inside modal */}
+              <div className="mt-5 rounded-2xl border border-stone-200/90 bg-stone-50/50 p-3.5">
+                <CompanyAutocompleteSelector
+                  value={editingCompany}
+                  selectedIndustry={editingCompanyIndustry}
+                  onChange={(selected) => {
+                    if (typeof selected === 'string') {
+                      setEditingCompany(selected);
+                      setEditingCompanyIndustry('');
+                    } else if (selected) {
+                      setEditingCompany(selected.name || '');
+                      setEditingCompanyIndustry(selected.industry || '');
+                    } else {
+                      setEditingCompany('');
+                      setEditingCompanyIndustry('');
+                    }
+                  }}
+                  label="Current or Previous Workplace (Optional)"
+                  placeholder="Search company (e.g. TCS, Swiggy, HDFC, L&T, DMart)..."
+                  allowFresher={true}
+                  allowLocalBusiness={true}
+                />
+              </div>
+
+              <div className="mt-5 flex justify-end gap-3 pt-3 border-t border-stone-100">
+                <button
+                  type="button"
+                  onClick={() => setSkillsModalOpen(false)}
+                  className="rounded-2xl border border-stone-200 bg-stone-100 hover:bg-stone-200 px-5 py-2.5 text-sm font-semibold text-stone-700 transition"
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveProfileSkills}
+                  disabled={skillsSaving || (editingTrades.length === 0 && editingSkills.length === 0)}
+                  className="flex items-center gap-2 rounded-2xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 px-5 py-2.5 text-sm font-semibold text-white transition"
+                >
+                  {skillsSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {t('worker.saveProfile')} ({editingTrades.length + editingSkills.length})
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+        {/* Read-Only Tamper-Proof Performance Scorecard Preview */}
+        <PerformanceScorecardModal
+          isOpen={scorecardModalOpen}
+          userId={user?._id}
+          onClose={() => setScorecardModalOpen(false)}
+          onNavigateAction={() => setActiveTab('profile')}
+        />
+      </div>
+    </SidebarLayout>
+  );
+}
