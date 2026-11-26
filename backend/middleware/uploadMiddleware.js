@@ -9,11 +9,30 @@ const ALLOWED_FEED_MIME_TYPES = new Set([
   'video/webm',
   'video/quicktime',
 ]);
+const ALLOWED_AUDIO_MIME_TYPES = new Set([
+  'audio/webm',
+  'audio/ogg',
+  'audio/mp4',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/aac',
+  'video/webm',
+  'video/mp4',
+]);
+
+function normalizeMime(mimetype) {
+  return String(mimetype || '')
+    .toLowerCase()
+    .split(';')[0]
+    .trim();
+}
 
 const memoryStorage = multer.memoryStorage();
 
 const fileFilter = (_req, file, cb) => {
-  if (!ALLOWED_MIME_TYPES.has(file.mimetype)) {
+  if (!ALLOWED_MIME_TYPES.has(normalizeMime(file.mimetype))) {
     const err = new Error('Only JPG, PNG, and WEBP image files are allowed.');
     err.statusCode = 400;
     return cb(err, false);
@@ -22,8 +41,17 @@ const fileFilter = (_req, file, cb) => {
 };
 
 const feedFileFilter = (_req, file, cb) => {
-  if (!ALLOWED_FEED_MIME_TYPES.has(file.mimetype)) {
+  if (!ALLOWED_FEED_MIME_TYPES.has(normalizeMime(file.mimetype))) {
     const err = new Error('Only JPG, PNG, WebP images and MP4, WebM, MOV videos are allowed.');
+    err.statusCode = 400;
+    return cb(err, false);
+  }
+  cb(null, true);
+};
+
+const audioFileFilter = (_req, file, cb) => {
+  if (!ALLOWED_AUDIO_MIME_TYPES.has(normalizeMime(file.mimetype))) {
+    const err = new Error('Only WebM, OGG, MP4, MP3, or WAV audio recordings are allowed.');
     err.statusCode = 400;
     return cb(err, false);
   }
@@ -62,6 +90,22 @@ const chatMediaUpload = multer({
   },
 });
 
+const workSampleUpload = multer({
+  storage: memoryStorage,
+  fileFilter: feedFileFilter,
+  limits: {
+    fileSize: 20 * 1024 * 1024, // 20 MB max for worker proof-of-work photo/video
+  },
+});
+
+const voiceIntroUpload = multer({
+  storage: memoryStorage,
+  fileFilter: audioFileFilter,
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5 MB max for 15-second voice intro
+  },
+});
+
 /**
  * Wraps multer's single(fieldName) so MIME / file-size errors return clean HTTP 400 JSON.
  */
@@ -72,7 +116,7 @@ const wrapSingleMulter = (multerInstance, fieldName, sizeMsg) => (req, res, next
       if (err.code === 'LIMIT_FILE_SIZE') {
         return res.status(400).json({
           success: false,
-          message: sizeMsg || 'Image exceeds the maximum file size limit.',
+          message: sizeMsg || 'File exceeds the maximum allowed size limit.',
         });
       }
       return res.status(400).json({ success: false, message: err.message });
@@ -101,14 +145,28 @@ const handleChatMediaUpload = wrapSingleMulter(
   'media',
   'Media file exceeds the 20 MB maximum file size limit.'
 );
+const handleWorkSampleUpload = wrapSingleMulter(
+  workSampleUpload,
+  'media',
+  'Work sample exceeds the 20 MB maximum file size limit.'
+);
+const handleVoiceIntroUpload = wrapSingleMulter(
+  voiceIntroUpload,
+  'audio',
+  'Voice intro audio exceeds the 5 MB maximum file size limit.'
+);
 
 module.exports = {
   upload,
   avatarUpload,
   feedUpload,
   chatMediaUpload,
+  workSampleUpload,
+  voiceIntroUpload,
   handleSingleUpload,
   handleAvatarUpload,
   handleFeedUpload,
   handleChatMediaUpload,
+  handleWorkSampleUpload,
+  handleVoiceIntroUpload,
 };

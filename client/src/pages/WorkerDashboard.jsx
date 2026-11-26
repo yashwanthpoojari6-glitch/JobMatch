@@ -17,6 +17,11 @@ import PerformanceScorecardModal from '../components/PerformanceScorecardModal';
 import UserAvatar from '../components/UserAvatar';
 import GlobalFeedSection from '../components/GlobalFeedSection';
 import ChatSection from '../components/ChatSection';
+import WorkerAvailabilityBar from '../components/worker/WorkerAvailabilityBar';
+import UrgentShiftAlertBanner from '../components/worker/UrgentShiftAlertBanner';
+import VoiceIntroRecorder from '../components/worker/VoiceIntroRecorder';
+import WorkSamplesManager from '../components/worker/WorkSamplesManager';
+import RateCardWorkPassCard from '../components/worker/RateCardWorkPassCard';
 import {
   startVoiceRecognition,
   isSpeechRecognitionSupported,
@@ -51,6 +56,7 @@ import {
   Clock,
   Globe,
   MessageSquare,
+  Award,
 } from 'lucide-react';
 import {
   SHIFT_TIMING_OPTIONS,
@@ -525,20 +531,29 @@ export default function WorkerDashboard() {
       labelKey: 'profile.myProfile',
       icon: UserIcon,
     },
+    {
+      id: 'workpass',
+      label: 'Work Pass & Portfolio',
+      icon: Award,
+    },
   ];
+
+  const liveAvailableToday = Boolean(
+    user?.isAvailableNow ?? user?.workerProfile?.isAvailableNow ?? user?.workerProfile?.availableToday ?? availableToday
+  );
 
   const workerPrimaryAction = (
     <button
       type="button"
       onClick={handleToggleAvailability}
       disabled={togglingAvailability}
-      className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition shadow-xs ${availableToday
+      className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition shadow-xs ${liveAvailableToday
         ? 'bg-[#16A34A] hover:bg-[#15803D] text-white'
         : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
         }`}
     >
-      <span className={`h-2 w-2 rounded-full ${availableToday ? 'bg-emerald-200 animate-pulse' : 'bg-slate-400'}`} />
-      <span>{availableToday ? t('instantHire.availableNow', 'Available Now') : t('instantHire.bookedToday', 'Booked Today')}</span>
+      <span className={`h-2 w-2 rounded-full ${liveAvailableToday ? 'bg-emerald-200 animate-pulse' : 'bg-slate-400'}`} />
+      <span>{liveAvailableToday ? t('instantHire.availableNow', 'Available Now') : t('instantHire.bookedToday', 'Booked Today')}</span>
     </button>
   );
 
@@ -667,6 +682,21 @@ export default function WorkerDashboard() {
             </button>
           </div>
         </div>
+
+        {/* ── Live Availability Bar & Real-Time Urgent Shift Radar Alerts ───────── */}
+        <WorkerAvailabilityBar
+          user={user}
+          updateUser={(updater) => {
+            if (!updateUser) return;
+            updateUser(updater);
+          }}
+          onNotify={(type, message) => setBanner({ type, message })}
+        />
+        <UrgentShiftAlertBanner
+          appliedJobIds={appliedJobIds}
+          onAcceptShift={handleApply}
+          onNotify={(type, message) => setBanner({ type, message })}
+        />
 
         {/* ── OVERVIEW TAB (12-Column Executive Bento) ──────────────────────────── */}
         {activeTab === 'overview' && (
@@ -1126,6 +1156,27 @@ export default function WorkerDashboard() {
               initialRecipientId={chatRecipientId}
               onRecipientHandled={() => setChatRecipientId(null)}
             />
+          )}
+
+          {/* ── WORK PASS & PORTFOLIO tab ──────────────────────────────────────── */}
+          {activeTab === 'workpass' && (
+            <div className="space-y-5">
+              <RateCardWorkPassCard
+                user={user}
+                updateUser={updateUser}
+                onNotify={(type, message) => setBanner({ type, message })}
+              />
+              <VoiceIntroRecorder
+                user={user}
+                updateUser={updateUser}
+                onNotify={(type, message) => setBanner({ type, message })}
+              />
+              <WorkSamplesManager
+                user={user}
+                updateUser={updateUser}
+                onNotify={(type, message) => setBanner({ type, message })}
+              />
+            </div>
           )}
 
           {/* ── MY PROFILE tab ──────────────────────────────────────────────────── */}

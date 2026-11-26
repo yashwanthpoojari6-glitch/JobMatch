@@ -13,6 +13,7 @@ const EmployerDashboard = lazy(() => import('./pages/EmployerDashboard'));
 const StudentDashboard = lazy(() => import('./pages/StudentDashboard'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const VerifyProfileRedirect = lazy(() => import('./pages/VerifyProfileRedirect'));
+const PublicWorkerPass = lazy(() => import('./pages/PublicWorkerPass'));
 
 const DASHBOARD_ROUTES = {
   worker: '/worker/dashboard',
@@ -77,6 +78,9 @@ function AppRoutes() {
         {/* ---------- Public Verification Route (LeetCode / GitHub Websites) ---------- */}
         <Route path="/verify/:slug" element={<VerifyProfileRedirect />} />
 
+        {/* ---------- Public Worker Digital Work Pass ---------- */}
+        <Route path="/worker/:id" element={<PublicWorkerPass />} />
+
         {/* ---------- Worker routes ---------- */}
         <Route
           path="/worker/dashboard"
@@ -138,6 +142,7 @@ export default function App() {
   const hideNavbar =
     ['/login', '/admin/login', '/register'].includes(location.pathname) ||
     location.pathname.startsWith('/verify/') ||
+    location.pathname.startsWith('/worker/') ||
     [
       '/student/dashboard',
       '/worker/dashboard',

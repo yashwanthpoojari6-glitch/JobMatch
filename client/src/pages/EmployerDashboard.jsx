@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
@@ -38,6 +39,10 @@ import {
   ExternalLink,
   Globe,
   MessageSquare,
+  Award,
+  ThumbsUp,
+  Volume2,
+  Radio,
 } from 'lucide-react';
 import { normalizeIndianPhone, buildWhatsAppUrl } from '../utils/contactLinks';
 import { resolveUploadUrl } from '../utils/mediaUrl';
@@ -53,6 +58,7 @@ import UserAvatar from '../components/UserAvatar';
 import GlobalFeedSection from '../components/GlobalFeedSection';
 import ChatSection from '../components/ChatSection';
 import FollowButton from '../components/FollowButton';
+import LiveShiftRadarPanel from '../components/employer/LiveShiftRadarPanel';
 import { POPULAR_LOCAL_TRADES } from '../constants/localTradesCatalog';
 import {
   PAYOUT_OPTIONS,
@@ -87,6 +93,8 @@ export default function EmployerDashboard() {
   const { user, updateUser } = useAuth();
   const socketCtx = useSocket();
   const totalUnreadMessages = socketCtx?.totalUnreadMessages || 0;
+  const acceptedShiftAlerts = socketCtx?.acceptedShiftAlerts || [];
+  const dismissAcceptedShiftAlert = socketCtx?.dismissAcceptedShiftAlert;
 
   // Tab State: 'overview' | 'jobs' | 'applications' | 'readyToday' | 'students' | 'feed' | 'messages' | 'profile'
   const [activeTab, setActiveTab] = useState('overview');
@@ -128,6 +136,8 @@ export default function EmployerDashboard() {
   const [cityQuery, setCityQuery] = useState('');
   const [location, setLocation] = useState(null); // { type: 'Point', coordinates: [lon, lat] }
   const [locationName, setLocationName] = useState('');
+  const [jobCity, setJobCity] = useState('');
+  const [jobPincode, setJobPincode] = useState('');
   const [geoLoading, setGeoLoading] = useState(false);
   const [geoError, setGeoError] = useState('');
 
@@ -137,7 +147,12 @@ export default function EmployerDashboard() {
   const [readyWorkers, setReadyWorkers] = useState([]);
   const [loadingReadyWorkers, setLoadingReadyWorkers] = useState(false);
   const [readyTradeSearch, setReadyTradeSearch] = useState('');
+  const [readyCityFilter, setReadyCityFilter] = useState('');
+  const [readyAvailableOnly, setReadyAvailableOnly] = useState(true);
   const [readyTrackFilter, setReadyTrackFilter] = useState('all');
+  const [endorseWorkerTarget, setEndorseWorkerTarget] = useState(null);
+  const [endorseTags, setEndorseTags] = useState(['onTime']);
+  const [submittingEndorse, setSubmittingEndorse] = useState(false);
 
   // -------------------------------------------------------------------------
   // Employer Jobs State
@@ -335,15 +350,25 @@ export default function EmployerDashboard() {
   }, [activeTab, studentPeriod, studentSkillFilter, studentSearch]);
 
   // -------------------------------------------------------------------------
-  // API: Fetch "Ready Today" Nearby Workers
+  // API: Fetch Nearby & Ready Today Workers
   // -------------------------------------------------------------------------
   const fetchReadyWorkers = useCallback(async () => {
     setLoadingReadyWorkers(true);
     try {
-      const params = {};
+      const params = {
+        availableOnly: readyAvailableOnly ? 'true' : 'false',
+      };
       if (readyTradeSearch.trim()) params.trade = readyTradeSearch.trim();
+      if (readyCityFilter.trim()) {
+        const cleaned = readyCityFilter.trim();
+        if (/^\d{4,6}$/.test(cleaned)) {
+          params.pincode = cleaned;
+        } else {
+          params.city = cleaned;
+        }
+      }
       if (readyTrackFilter !== 'all') params.track = readyTrackFilter;
-      const res = await API.get('/workers/available-today', { params });
+      const res = await API.get('/workers/nearby', { params });
       if (res.data?.success) {
         setReadyWorkers(res.data.data || []);
       }
@@ -352,16 +377,30 @@ export default function EmployerDashboard() {
     } finally {
       setLoadingReadyWorkers(false);
     }
-  }, [readyTradeSearch, readyTrackFilter]);
+  }, [readyTradeSearch, readyCityFilter, readyAvailableOnly, readyTrackFilter]);
+
+  const lastWorkerAvailabilityAt = socketCtx?.lastWorkerAvailabilityEvent?.receivedAt || 0;
 
   useEffect(() => {
+    if (activeTab !== 'readyToday' && activeTab !== 'overview') return undefined;
+    if (lastWorkerAvailabilityAt < 0) return undefined;
     let cancelled = false;
     const loadReadyWorkers = async () => {
       try {
-        const params = {};
+        const params = {
+          availableOnly: readyAvailableOnly ? 'true' : 'false',
+        };
         if (readyTradeSearch.trim()) params.trade = readyTradeSearch.trim();
+        if (readyCityFilter.trim()) {
+          const cleaned = readyCityFilter.trim();
+          if (/^\d{4,6}$/.test(cleaned)) {
+            params.pincode = cleaned;
+          } else {
+            params.city = cleaned;
+          }
+        }
         if (readyTrackFilter !== 'all') params.track = readyTrackFilter;
-        const res = await API.get('/workers/available-today', { params });
+        const res = await API.get('/workers/nearby', { params });
         if (!cancelled && res.data?.success) {
           setReadyWorkers(res.data.data || []);
         }
@@ -375,7 +414,42 @@ export default function EmployerDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [activeTab, readyTradeSearch, readyTrackFilter]);
+  }, [
+    activeTab,
+    readyTradeSearch,
+    readyCityFilter,
+    readyAvailableOnly,
+    readyTrackFilter,
+    lastWorkerAvailabilityAt,
+  ]);
+
+  const handleToggleEndorseTag = (key) => {
+    setEndorseTags((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
+
+  const handleSubmitWorkerEndorsement = async () => {
+    if (!endorseWorkerTarget || endorseTags.length === 0 || submittingEndorse) return;
+    setSubmittingEndorse(true);
+    try {
+      const res = await API.post(`/workers/${endorseWorkerTarget._id}/endorse`, {
+        tags: endorseTags,
+      });
+      if (res.data?.success) {
+        setBanner({ type: 'success', message: res.data.message });
+        setEndorseWorkerTarget(null);
+        fetchReadyWorkers();
+      }
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        message: err.response?.data?.message || 'Failed to record endorsement.',
+      });
+    } finally {
+      setSubmittingEndorse(false);
+    }
+  };
 
   const handleEndorseStudent = async (studentId) => {
     setEndorsingStudentId(studentId);
@@ -421,7 +495,7 @@ export default function EmployerDashboard() {
 
     try {
       const res = await axios.get(
-        `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(
+        `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&q=${encodeURIComponent(
           cityQuery.trim()
         )}&limit=1`,
         {
@@ -439,12 +513,15 @@ export default function EmployerDashboard() {
       const place = res.data[0];
       const lon = parseFloat(place.lon);
       const lat = parseFloat(place.lat);
+      const addr = place.address || {};
 
       setLocation({
         type: 'Point',
         coordinates: [lon, lat],
       });
       setLocationName(place.display_name);
+      setJobCity(addr.city || addr.town || addr.suburb || addr.state_district || cityQuery.trim());
+      setJobPincode(addr.postcode || '');
     } catch {
       setGeoError('Failed to geocode location. Check your internet connection.');
     } finally {
@@ -479,6 +556,9 @@ export default function EmployerDashboard() {
         dailyWage: Number(dailyWage),
         description: description.trim(),
         location,
+        city: jobCity || cityQuery.trim(),
+        pincode: jobPincode,
+        locationName,
         workersNeeded: Math.max(1, Math.min(50, Number(workersNeeded) || 1)),
         jobType,
         isUrgent,
@@ -628,6 +708,12 @@ export default function EmployerDashboard() {
       icon: LayoutGrid,
     },
     {
+      id: 'liveRadar',
+      label: 'Hire Today / Live Radar',
+      icon: Radio,
+      liveDot: true,
+    },
+    {
       id: 'readyToday',
       label: t('employer.readyTodayTab', 'Ready Today'),
       labelKey: 'employer.readyTodayTab',
@@ -715,6 +801,63 @@ export default function EmployerDashboard() {
               <AlertCircle className="h-5 w-5 shrink-0 text-rose-600" />
             )}
             <p className="text-sm font-medium leading-snug">{banner.message}</p>
+          </div>
+        )}
+
+        {/* Real-Time Urgent Shift Accepted Notifications */}
+        {acceptedShiftAlerts.length > 0 && (
+          <div className="space-y-2">
+            {acceptedShiftAlerts.map((item) => {
+              const acceptedContact = normalizeIndianPhone(item.worker?.phone);
+              return (
+                <div
+                  key={item.shiftId}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 shadow-sm"
+                >
+                  <div className="flex items-start gap-3">
+                    <CheckCircle2 className="h-5 w-5 text-[#16A34A] shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-sm font-extrabold text-emerald-950">
+                        Urgent Shift Accepted by {item.worker?.name || 'Worker'}!
+                      </p>
+                      <p className="text-xs text-emerald-800">
+                        {item.title} ({item.tradeCategory}) • ₹{Number(item.payAmount || 0).toLocaleString('en-IN')}/{item.payType}
+                        {item.worker?.phone ? ` • Phone: ${item.worker.phone}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {acceptedContact.valid && (
+                      <a
+                        href={acceptedContact.telHref}
+                        className="inline-flex items-center gap-1 rounded-xl bg-[#16A34A] hover:bg-[#15803D] px-3 py-1.5 text-xs font-bold text-white"
+                      >
+                        <Phone className="h-3.5 w-3.5" />
+                        Call Now
+                      </a>
+                    )}
+                    {item.worker?._id && (
+                      <button
+                        type="button"
+                        onClick={() => handleStartChat(item.worker._id)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-emerald-800"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5" />
+                        Chat
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => dismissAcceptedShiftAlert?.(item.shiftId)}
+                      className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100"
+                      aria-label="Dismiss notification"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
 
@@ -1025,7 +1168,7 @@ export default function EmployerDashboard() {
                           </label>
                           <div className="flex flex-wrap gap-2">
                             {PERK_ITEMS.map((perk) => {
-                              const PerkIcon = perk.icon;
+                              const ItemPerkIcon = perk.icon;
                               const isSelected = perks.includes(perk.key);
                               return (
                                 <button
@@ -1037,7 +1180,7 @@ export default function EmployerDashboard() {
                                     : 'bg-white border-slate-200/85 text-slate-600 hover:border-emerald-300 hover:bg-emerald-50/40 font-medium'
                                     }`}
                                 >
-                                  <PerkIcon className={`h-3.5 w-3.5 shrink-0 ${isSelected ? 'text-[#16A34A]' : 'text-slate-400'}`} />
+                                  <ItemPerkIcon className={`h-3.5 w-3.5 shrink-0 ${isSelected ? 'text-[#16A34A]' : 'text-slate-400'}`} />
                                   <span>{t(`shiftPerks.${perk.key}`, perk.defaultLabel)}</span>
                                   {isSelected && <Check className="h-3 w-3 text-[#16A34A] shrink-0" />}
                                 </button>
@@ -1685,6 +1828,16 @@ export default function EmployerDashboard() {
             )}
 
             {/* ==================================================================== */}
+            {/* TAB: Hire Today / Live Shift Radar (Real-Time Gig Matching)          */}
+            {/* ==================================================================== */}
+            {activeTab === 'liveRadar' && (
+              <LiveShiftRadarPanel
+                onStartChat={handleStartChat}
+                onNotify={(type, message) => setBanner({ type, message })}
+              />
+            )}
+
+            {/* ==================================================================== */}
             {/* TAB: Ready Today Nearby Workers (Instant Daily-Wage Connect)         */}
             {/* ==================================================================== */}
             {activeTab === 'readyToday' && (
@@ -1725,16 +1878,45 @@ export default function EmployerDashboard() {
                   </div>
                 </div>
 
-                {/* Search Bar for Trades */}
-                <div className="relative">
-                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                  <input
-                    type="text"
-                    value={readyTradeSearch}
-                    onChange={(e) => setReadyTradeSearch(e.target.value)}
-                    placeholder="Filter by trade, skill or worker name (e.g. Electrician, Painter, Plumber)..."
-                    className="w-full rounded-2xl border border-stone-200/80 bg-white py-2.5 pl-10 pr-4 text-xs sm:text-sm text-gray-800 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/10"
-                  />
+                {/* Search Bars for Trade & City/Pincode + Available Only toggle */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                  <div className="md:col-span-6 relative">
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                    <input
+                      type="text"
+                      value={readyTradeSearch}
+                      onChange={(e) => setReadyTradeSearch(e.target.value)}
+                      placeholder="Filter by trade, skill or worker name (e.g. Electrician, Plumber)..."
+                      className="w-full rounded-2xl border border-stone-200/80 bg-white py-2.5 pl-10 pr-4 text-xs sm:text-sm text-gray-800 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/10"
+                    />
+                  </div>
+                  <div className="md:col-span-3">
+                    <input
+                      type="text"
+                      value={readyCityFilter}
+                      onChange={(e) => setReadyCityFilter(e.target.value)}
+                      placeholder="City or Pincode..."
+                      className="w-full rounded-2xl border border-stone-200/80 bg-white py-2.5 px-3.5 text-xs sm:text-sm text-gray-800 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/10"
+                    />
+                  </div>
+                  <div className="md:col-span-3 flex items-center">
+                    <button
+                      type="button"
+                      onClick={() => setReadyAvailableOnly((prev) => !prev)}
+                      className={`w-full inline-flex items-center justify-center gap-2 rounded-2xl border px-3 py-2.5 text-xs font-bold transition ${
+                        readyAvailableOnly
+                          ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                          : 'border-stone-200 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          readyAvailableOnly ? 'bg-[#16A34A] animate-pulse' : 'bg-slate-400'
+                        }`}
+                      />
+                      {readyAvailableOnly ? 'Available Now Only' : 'All Nearby Workers'}
+                    </button>
+                  </div>
                 </div>
 
                 {/* Workers Grid */}
@@ -1883,11 +2065,57 @@ export default function EmployerDashboard() {
                                 &ldquo;{worker.workerProfile.bio}&rdquo;
                               </p>
                             )}
+
+                            {/* Rate Card, Reliability & Voice Intro */}
+                            <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50/80 p-2.5 space-y-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                <span className="inline-flex items-center gap-1 font-extrabold text-emerald-800">
+                                  <Award className="h-3.5 w-3.5 text-[#16A34A]" />
+                                  Reliability {worker.reliabilityScore ?? 50}/100
+                                </span>
+                                <span className="font-bold text-slate-700">
+                                  {(worker.rateCard?.dailyRate || worker.workerProfile?.expectedDailyWage) > 0
+                                    ? `₹${worker.rateCard?.dailyRate || worker.workerProfile?.expectedDailyWage}/day`
+                                    : 'Daily rate open'}
+                                  {worker.rateCard?.hourlyRate > 0 ? ` • ₹${worker.rateCard.hourlyRate}/hr` : ''}
+                                </span>
+                              </div>
+                              {worker.voiceIntroUrl && (
+                                <div className="flex items-center gap-1.5">
+                                  <Volume2 className="h-3.5 w-3.5 text-[#16A34A] shrink-0" />
+                                  <audio
+                                    src={resolveUploadUrl(worker.voiceIntroUrl)}
+                                    controls
+                                    className="w-full h-7"
+                                  />
+                                </div>
+                              )}
+                            </div>
                           </div>
 
-                          {/* Bottom Action: Scorecard + Message + Follow + One-Tap Call & WhatsApp */}
+                          {/* Bottom Action: Scorecard + Work Pass + Endorse + Message + Follow + Call/WhatsApp */}
                           <div className="mt-5 pt-3 border-t border-stone-200/60 space-y-2">
                             <div className="flex flex-wrap items-center gap-1.5">
+                              <Link
+                                to={`/worker/${worker._id}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 py-1.5 px-2.5 text-xs font-bold text-[#15803D] transition"
+                              >
+                                <ExternalLink className="h-3.5 w-3.5 text-[#16A34A]" />
+                                <span>Work Pass</span>
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEndorseWorkerTarget(worker);
+                                  setEndorseTags(['onTime']);
+                                }}
+                                className="inline-flex items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 py-1.5 px-2.5 text-xs font-bold text-amber-800 transition"
+                              >
+                                <ThumbsUp className="h-3.5 w-3.5 text-amber-600" />
+                                <span>Endorse</span>
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => setScorecardUserId(worker._id)}
@@ -2356,9 +2584,9 @@ export default function EmployerDashboard() {
                                 {proj.description && <p className="text-[11px] text-stone-500 mt-1">{proj.description}</p>}
                                 {proj.techStack?.length > 0 && (
                                   <div className="mt-2 flex flex-wrap gap-1">
-                                    {proj.techStack.map((t, idx) => (
+                                    {proj.techStack.map((tech, idx) => (
                                       <span key={idx} className="rounded bg-stone-200/80 px-1.5 py-0.5 text-[10px] text-stone-700">
-                                        {t}
+                                        {tech}
                                       </span>
                                     ))}
                                   </div>
@@ -2421,6 +2649,68 @@ export default function EmployerDashboard() {
                   onClose={() => setScorecardUserId(null)}
                   onStartChat={handleStartChat}
                 />
+
+                {/* 1-Tap Worker Endorsement Modal */}
+                {endorseWorkerTarget && (
+                  <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+                    onClick={() => setEndorseWorkerTarget(null)}
+                  >
+                    <div
+                      className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-4"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <div className="flex items-center justify-between border-b border-stone-100 pb-2">
+                        <h3 className="text-base font-bold text-stone-900">
+                          Endorse {endorseWorkerTarget.name}
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={() => setEndorseWorkerTarget(null)}
+                          className="text-stone-400 hover:text-stone-700"
+                        >
+                          <X className="h-5 w-5" />
+                        </button>
+                      </div>
+                      <p className="text-xs text-stone-500">
+                        Tap badges to verify reliability and boost this worker&apos;s public Reliability Score:
+                      </p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[
+                          { key: 'onTime', label: 'On-Time Arrival' },
+                          { key: 'cleanWork', label: 'Clean Work' },
+                          { key: 'fairPricing', label: 'Fair Pricing' },
+                          { key: 'repeatHires', label: 'Would Hire Again' },
+                        ].map((opt) => {
+                          const active = endorseTags.includes(opt.key);
+                          return (
+                            <button
+                              key={opt.key}
+                              type="button"
+                              onClick={() => handleToggleEndorseTag(opt.key)}
+                              className={`rounded-xl border px-3 py-2 text-xs font-bold text-left transition ${
+                                active
+                                  ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                                  : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleSubmitWorkerEndorsement}
+                        disabled={endorseTags.length === 0 || submittingEndorse}
+                        className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#16A34A] hover:bg-[#15803D] py-2.5 text-xs font-bold text-white disabled:opacity-50"
+                      >
+                        {submittingEndorse && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                        Submit Endorsement
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Edit Organization Modal */}
                 {editCompanyModalOpen && (

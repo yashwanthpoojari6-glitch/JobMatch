@@ -46,7 +46,7 @@ const cleanStringList = (value) => {
  * from a request body onto a user document. Returns an error string or null.
  */
 const applyBasicFields = async (user, body = {}) => {
-  const { name, phone, email, location, locationLabel, city, bio } = body;
+  const { name, phone, email, location, locationLabel, city, pincode, bio } = body;
 
   if (bio !== undefined) {
     const cleanBio = String(bio).trim();
@@ -96,6 +96,8 @@ const applyBasicFields = async (user, body = {}) => {
 
   const label = locationLabel !== undefined ? locationLabel : city;
   if (label !== undefined) user.locationLabel = String(label).trim();
+  if (city !== undefined) user.city = String(city).trim();
+  if (pincode !== undefined) user.pincode = String(pincode).trim().slice(0, 10);
 
   return null;
 };
@@ -108,6 +110,13 @@ const serializeUser = (user) => ({
   email: user.email || '',
   bio: user.bio || user.workerProfile?.bio || '',
   avatarUrl: user.avatarUrl || '',
+  isAvailableNow: Boolean(
+    user.isAvailableNow || user.workerProfile?.isAvailableNow || user.workerProfile?.availableToday
+  ),
+  lastAvailableAt: user.lastAvailableAt || user.workerProfile?.availabilityUpdatedAt || null,
+  tradeCategory: user.tradeCategory || user.workerProfile?.rateCard?.primaryTrade || 'General',
+  city: user.city || user.workerProfile?.city || '',
+  pincode: user.pincode || user.workerProfile?.pincode || '',
   followers: Array.isArray(user.followers) ? user.followers : [],
   following: Array.isArray(user.following) ? user.following : [],
   followersCount: Array.isArray(user.followers) ? user.followers.length : 0,

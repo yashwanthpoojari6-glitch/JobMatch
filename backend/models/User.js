@@ -80,9 +80,59 @@ const workerProfileSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    isAvailableNow: {
+      type: Boolean,
+      default: false,
+    },
     availabilityUpdatedAt: {
       type: Date,
       default: Date.now,
+    },
+    city: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    pincode: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    rateCard: {
+      hourlyRate: { type: Number, min: 0, default: 0 },
+      dailyRate: { type: Number, min: 0, default: 0 },
+      experienceYears: { type: Number, min: 0, max: 60, default: 0 },
+      primaryTrade: { type: String, trim: true, default: '' },
+      secondaryTrades: [{ type: String, trim: true }],
+    },
+    voiceIntroUrl: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    workSamples: [
+      {
+        mediaUrl: { type: String, required: true, trim: true },
+        mediaType: { type: String, enum: ['image', 'video'], default: 'image' },
+        tradeTag: { type: String, trim: true, maxlength: 60, default: 'General Trade' },
+        caption: { type: String, trim: true, maxlength: 160, default: '' },
+        verifiedByEmployer: { type: Boolean, default: false },
+        verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+        verifiedAt: { type: Date, default: null },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
+    endorsements: {
+      onTime: { type: Number, min: 0, default: 0 },
+      cleanWork: { type: Number, min: 0, default: 0 },
+      fairPricing: { type: Number, min: 0, default: 0 },
+      repeatHires: { type: Number, min: 0, default: 0 },
+    },
+    reliabilityScore: {
+      type: Number,
+      min: 0,
+      max: 100,
+      default: 50,
     },
     experience: {
       type: String,
@@ -328,6 +378,30 @@ const userSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    city: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      default: '',
+    },
+    pincode: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    isAvailableNow: {
+      type: Boolean,
+      default: false,
+    },
+    lastAvailableAt: {
+      type: Date,
+      default: null,
+    },
+    tradeCategory: {
+      type: String,
+      trim: true,
+      default: 'General',
+    },
     bio: {
       type: String,
       trim: true,
@@ -458,8 +532,10 @@ userSchema.index({ role: 1, status: 1 });
 // Index for Student Arena Leaderboard queries
 userSchema.index({ role: 1, 'studentProfile.arenaScore': -1 });
 
-// Indexes for Ready-Today workers and Admin ID verification queue
+// Indexes for Ready-Today / Worker Ecosystem and Admin ID verification queue
 userSchema.index({ role: 1, 'workerProfile.availableToday': 1, status: 1 });
+userSchema.index({ role: 1, isAvailableNow: -1, 'workerProfile.reliabilityScore': -1 });
+userSchema.index({ role: 1, city: 1, pincode: 1 });
 userSchema.index({ 'workerProfile.idProof.status': 1 });
 
 // =============================================================================

@@ -23,10 +23,29 @@ function configureCloudinary() {
   });
 }
 
+function applyCloudinaryDeliveryOptimization(secureUrl, resourceType, isAudio) {
+  if (!secureUrl || typeof secureUrl !== 'string' || isAudio) return secureUrl;
+  const uploadMarker = '/upload/';
+  const idx = secureUrl.indexOf(uploadMarker);
+  if (idx === -1) return secureUrl;
+
+  if (resourceType === 'image') {
+    return `${secureUrl.slice(0, idx + uploadMarker.length)}q_auto,f_auto/${secureUrl.slice(idx + uploadMarker.length)}`;
+  }
+  if (resourceType === 'video') {
+    return `${secureUrl.slice(0, idx + uploadMarker.length)}q_auto/${secureUrl.slice(idx + uploadMarker.length)}`;
+  }
+  return secureUrl;
+}
+
 /**
- * Streams an in-memory Buffer (from multer memoryStorage) directly to Cloudinary.
+ * Streams an in-memory Buffer (from multer memoryStorage) directly to Cloudinary
+ * with automatic lightweight image/video delivery optimization.
  */
-function uploadBufferToCloudinary(buffer, { folder, resourceType = 'auto' } = {}) {
+function uploadBufferToCloudinary(
+  buffer,
+  { folder, resourceType = 'auto', isAudio = false } = {}
+) {
   configureCloudinary();
 
   return new Promise((resolve, reject) => {
@@ -41,8 +60,14 @@ function uploadBufferToCloudinary(buffer, { folder, resourceType = 'auto' } = {}
       if (error || !result) {
         return reject(error || new Error('Cloudinary upload failed without result.'));
       }
+      const optimizedUrl = applyCloudinaryDeliveryOptimization(
+        result.secure_url,
+        result.resource_type,
+        isAudio
+      );
       return resolve({
-        secureUrl: result.secure_url,
+        secureUrl: optimizedUrl,
+        rawSecureUrl: result.secure_url,
         publicId: result.public_id,
         resourceType: result.resource_type,
       });
@@ -73,7 +98,13 @@ async function deleteFromCloudinaryByUrl(url) {
     if (markerIndex === -1) return;
 
     let remainder = url.slice(markerIndex + uploadMarker.length).split('?')[0];
-    remainder = remainder.replace(/^v\d+\//, '');
+    // Strip optional transformation + version segments (e.g. "q_auto,f_auto/v123456/...")
+    const versionMatch = remainder.match(/(?:^|\/)(v\d+\/)(.*)$/);
+    if (versionMatch && versionMatch[2]) {
+      remainder = versionMatch[2];
+    } else {
+      remainder = remainder.replace(/^v\d+\//, '');
+    }
     const publicId = remainder.replace(/\.[^/.]+$/, '');
 
     if (!publicId) return;

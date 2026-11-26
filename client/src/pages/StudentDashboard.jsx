@@ -234,24 +234,24 @@ export default function StudentDashboard() {
   // Auto-dismiss banner
   useEffect(() => {
     if (banner) {
-      const t = setTimeout(() => setBanner(null), 4000);
-      return () => clearTimeout(t);
+      const timer = setTimeout(() => setBanner(null), 4000);
+      return () => clearTimeout(timer);
     }
   }, [banner]);
 
   // Auto-dismiss LeetCode sync success banner after 4s
   useEffect(() => {
     if (lcSyncSuccess) {
-      const t = setTimeout(() => setLcSyncSuccess(''), 4000);
-      return () => clearTimeout(t);
+      const timer = setTimeout(() => setLcSyncSuccess(''), 4000);
+      return () => clearTimeout(timer);
     }
   }, [lcSyncSuccess]);
 
   // Auto-dismiss GitHub sync success banner after 4s
   useEffect(() => {
     if (ghSyncSuccess) {
-      const t = setTimeout(() => setGhSyncSuccess(''), 4000);
-      return () => clearTimeout(t);
+      const timer = setTimeout(() => setGhSyncSuccess(''), 4000);
+      return () => clearTimeout(timer);
     }
   }, [ghSyncSuccess]);
 
@@ -2789,12 +2789,12 @@ export default function StudentDashboard() {
                       leaderboard.map((std) => {
                         const isMe = std._id === user?._id;
                         const sp = std.studentProfile || {};
-                        const cp = sp.codingProfiles || {};
+                        const stdCp = sp.codingProfiles || {};
                         const lcData = sp.leetcode || {};
-                        const isStdLcVerified = Boolean(lcData.ownershipVerified || cp.leetcodeVerified);
+                        const isStdLcVerified = Boolean(lcData.ownershipVerified || stdCp.leetcodeVerified);
                         const lcTotal = lcData.totalSolved !== undefined
                           ? lcData.totalSolved
-                          : ((cp.leetcodeEasy || 0) + (cp.leetcodeMedium || 0) + (cp.leetcodeHard || 0));
+                          : ((stdCp.leetcodeEasy || 0) + (stdCp.leetcodeMedium || 0) + (stdCp.leetcodeHard || 0));
                         const isEndorsedByMe = (sp.endorsements || []).some(
                           (id) => id?.toString() === user?._id?.toString()
                         );

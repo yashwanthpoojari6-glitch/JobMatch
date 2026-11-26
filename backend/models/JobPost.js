@@ -72,6 +72,16 @@ const jobPostSchema = new mongoose.Schema(
       type: geoPointSchema,
       required: [true, 'Job location is required.'],
     },
+    city: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    pincode: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     status: {
       type: String,
       enum: {

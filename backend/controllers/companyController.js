@@ -185,7 +185,7 @@ const searchCompanies = async (req, res) => {
       }
     }
 
-    const finalResults = combined.slice(0, limit).map(({ score, ...rest }) => rest);
+    const finalResults = combined.slice(0, limit).map(({ score: _score, ...rest }) => rest);
 
     res.status(200).json({
       success: true,

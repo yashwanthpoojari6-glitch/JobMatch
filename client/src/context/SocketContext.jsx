@@ -9,6 +9,27 @@ const SocketContext = createContext(null);
 
 const EMPTY_ONLINE_SET = new Set();
 
+function playRadarAlertChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(784, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1046.5, ctx.currentTime + 0.14);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.35);
+  } catch {
+    // Ignore autoplay restrictions before user interaction
+  }
+}
+
 export const useSocket = () => useContext(SocketContext);
 
 export function SocketProvider({ children }) {
@@ -17,6 +38,32 @@ export function SocketProvider({ children }) {
   const [onlineUserIds, setOnlineUserIds] = useState(() => new Set());
   const [totalUnreadMessages, setTotalUnreadMessages] = useState(0);
   const [pendingFollowRequestsCount, setPendingFollowRequestsCount] = useState(0);
+  const [urgentShiftAlerts, setUrgentShiftAlerts] = useState([]);
+  const [acceptedShiftAlerts, setAcceptedShiftAlerts] = useState([]);
+  const [lastWorkerAvailabilityEvent, setLastWorkerAvailabilityEvent] = useState(null);
+  const [lastWorkerRadarUpdate, setLastWorkerRadarUpdate] = useState(null);
+
+  const dismissUrgentShiftAlert = useCallback((alertId) => {
+    if (!alertId) return;
+    setUrgentShiftAlerts((prev) =>
+      prev.filter((item) => String(item.shiftId || item.jobId) !== String(alertId))
+    );
+  }, []);
+
+  const dismissAcceptedShiftAlert = useCallback((shiftId) => {
+    if (!shiftId) return;
+    setAcceptedShiftAlerts((prev) =>
+      prev.filter((item) => String(item.shiftId) !== String(shiftId))
+    );
+  }, []);
+
+  const joinEmployerRadarCity = useCallback(
+    (city) => {
+      if (!socket || !city) return;
+      socket.emit('join_employer_radar', { city });
+    },
+    [socket]
+  );
 
   const isAuthed = Boolean(user?._id && token);
 
@@ -31,7 +78,7 @@ export function SocketProvider({ children }) {
         setTotalUnreadMessages(Number(res.data.totalUnread) || 0);
       }
     } catch {
-      // Ignore transient unread fetch failures
+      // Ignore silent background unread count refresh failures
     }
   }, [user?._id, token]);
 
@@ -46,7 +93,7 @@ export function SocketProvider({ children }) {
         setPendingFollowRequestsCount(Number(res.data.count) || 0);
       }
     } catch {
-      // Ignore transient fetch failures
+      // Ignore silent background follow requests count failures
     }
   }, [user?._id, token]);
 
@@ -145,6 +192,41 @@ export function SocketProvider({ children }) {
       });
     });
 
+    sock.on('urgent_shift_alert', (alertData) => {
+      const alertKey = alertData?.shiftId || alertData?.jobId;
+      if (!alertKey) return;
+      playRadarAlertChime();
+      setUrgentShiftAlerts((prev) => {
+        const filtered = prev.filter(
+          (item) => String(item.shiftId || item.jobId) !== String(alertKey)
+        );
+        return [alertData, ...filtered].slice(0, 6);
+      });
+    });
+
+    sock.on('urgent_shift_claimed', ({ shiftId } = {}) => {
+      if (!shiftId) return;
+      setUrgentShiftAlerts((prev) =>
+        prev.filter((item) => String(item.shiftId || item.jobId) !== String(shiftId))
+      );
+    });
+
+    sock.on('urgent_shift_accepted', (payload) => {
+      if (!payload || !payload.shiftId) return;
+      playRadarAlertChime();
+      setAcceptedShiftAlerts((prev) => [payload, ...prev].slice(0, 5));
+    });
+
+    sock.on('worker_availability_changed', (payload) => {
+      if (!payload || !payload.workerId) return;
+      setLastWorkerAvailabilityEvent({ ...payload, receivedAt: Date.now() });
+    });
+
+    sock.on('worker_radar_update', (payload) => {
+      if (!payload || !payload.workerId) return;
+      setLastWorkerRadarUpdate({ ...payload, receivedAt: Date.now() });
+    });
+
     queueMicrotask(() => {
       if (!cancelled) setSocket(sock);
     });
@@ -166,6 +248,14 @@ export function SocketProvider({ children }) {
         pendingFollowRequestsCount: isAuthed ? pendingFollowRequestsCount : 0,
         setPendingFollowRequestsCount,
         refreshFollowRequestsCount,
+        urgentShiftAlerts: isAuthed ? urgentShiftAlerts : [],
+        setUrgentShiftAlerts,
+        dismissUrgentShiftAlert,
+        acceptedShiftAlerts: isAuthed ? acceptedShiftAlerts : [],
+        dismissAcceptedShiftAlert,
+        lastWorkerAvailabilityEvent: isAuthed ? lastWorkerAvailabilityEvent : null,
+        lastWorkerRadarUpdate: isAuthed ? lastWorkerRadarUpdate : null,
+        joinEmployerRadarCity,
       }}
     >
       {children}

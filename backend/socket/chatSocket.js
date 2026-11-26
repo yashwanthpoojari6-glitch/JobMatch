@@ -4,6 +4,14 @@ const User = require('../models/User');
 const Message = require('../models/Message');
 const { corsOriginChecker } = require('../utils/corsConfig');
 
+function cleanCityRoom(city) {
+  return typeof city === 'string' ? city.trim().toLowerCase() : '';
+}
+
+function cleanPincodeRoom(pincode) {
+  return typeof pincode === 'string' ? pincode.trim() : '';
+}
+
 function initChatSocket(httpServer, app) {
   const io = new Server(httpServer, {
     cors: {
@@ -15,8 +23,37 @@ function initChatSocket(httpServer, app) {
   // Map<userId, Set<socketId>> so multiple open browser tabs work seamlessly
   const onlineUsers = new Map();
 
+  const syncWorkerRadarRooms = (userId, { isAvailableNow, city, pincode } = {}) => {
+    const socketSet = onlineUsers.get(String(userId));
+    if (!socketSet) return;
+
+    const cleanCity = cleanCityRoom(city);
+    const cleanPin = cleanPincodeRoom(pincode);
+
+    for (const sockId of socketSet) {
+      const sock = io.sockets.sockets.get(sockId);
+      if (!sock) continue;
+
+      for (const room of sock.rooms) {
+        if (room.startsWith('city:') || room.startsWith('pincode:')) {
+          sock.leave(room);
+        }
+      }
+
+      if (isAvailableNow) {
+        if (cleanCity) sock.join(`city:${cleanCity}`);
+        if (cleanPin) sock.join(`pincode:${cleanPin}`);
+      }
+
+      sock.isAvailableNow = Boolean(isAvailableNow);
+      sock.userCity = cleanCity;
+      sock.userPincode = cleanPin;
+    }
+  };
+
   app.set('io', io);
   app.set('onlineUsers', onlineUsers);
+  app.set('syncWorkerRadarRooms', syncWorkerRadarRooms);
 
   // JWT Socket Authentication Middleware
   io.use(async (socket, next) => {
@@ -30,7 +67,11 @@ function initChatSocket(httpServer, app) {
       }
 
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      const user = await User.findById(decoded.id).select('_id name role status').lean();
+      const user = await User.findById(decoded.id)
+        .select(
+          '_id name role status isAvailableNow city pincode workerProfile.isAvailableNow workerProfile.city workerProfile.pincode'
+        )
+        .lean();
 
       if (!user || user.status === 'suspended') {
         return next(new Error('Authentication error: user unauthorized'));
@@ -38,6 +79,11 @@ function initChatSocket(httpServer, app) {
 
       socket.userId = String(user._id);
       socket.userRole = user.role;
+      socket.userCity = cleanCityRoom(user.city || user.workerProfile?.city || '');
+      socket.userPincode = cleanPincodeRoom(user.pincode || user.workerProfile?.pincode || '');
+      socket.isAvailableNow = Boolean(
+        user.isAvailableNow || user.workerProfile?.isAvailableNow
+      );
       return next();
     } catch {
       return next(new Error('Authentication error: invalid token'));
@@ -55,6 +101,14 @@ function initChatSocket(httpServer, app) {
       onlineUsers.set(userId, socketSet);
     }
     socketSet.add(socket.id);
+
+    // Join role-specific Shift Radar rooms
+    if (socket.userRole === 'worker' && socket.isAvailableNow) {
+      if (socket.userCity) socket.join(`city:${socket.userCity}`);
+      if (socket.userPincode) socket.join(`pincode:${socket.userPincode}`);
+    } else if (socket.userRole === 'employer' && socket.userCity) {
+      socket.join(`employer_radar:${socket.userCity}`);
+    }
 
     // Send current online user IDs to the newly connected client
     socket.emit('online_users_list', Array.from(onlineUsers.keys()));
@@ -99,6 +153,24 @@ function initChatSocket(httpServer, app) {
         console.error('Socket delivery flush error:', err);
       }
     })();
+
+    socket.on('sync_worker_radar', ({ isAvailableNow, city, pincode } = {}) => {
+      if (socket.userRole !== 'worker') return;
+      syncWorkerRadarRooms(userId, { isAvailableNow, city, pincode });
+    });
+
+    socket.on('join_employer_radar', ({ city } = {}) => {
+      if (socket.userRole !== 'employer' && socket.userRole !== 'admin') return;
+      for (const room of socket.rooms) {
+        if (room.startsWith('employer_radar:')) {
+          socket.leave(room);
+        }
+      }
+      const cleanCity = cleanCityRoom(city);
+      if (cleanCity) {
+        socket.join(`employer_radar:${cleanCity}`);
+      }
+    });
 
     socket.on('typing', ({ toUserId, conversationId } = {}) => {
       if (!toUserId || !conversationId) return;

@@ -9,7 +9,6 @@ const {
 const {
   getCurrentIstWeekKey,
   getPreviousIstWeekKey,
-  getVerifiedTotals,
   computeWeeklyStats,
 } = require('../utils/weeklyArenaHelper');
 
@@ -220,7 +219,7 @@ async function fetchVerifiedLeetCodeStats(rawInput) {
         hardSolved: solvedJson.hardSolved || 0,
         ranking: profileJson.ranking || 0,
       };
-    } catch (fallbackErr) {
+    } catch {
       throw Object.assign(
         new Error(
           'Could not verify LeetCode profile. The service may be temporarily unavailable. Try again in a few seconds.'
@@ -669,7 +668,6 @@ const updateStudentProfile = async (req, res) => {
         user.studentProfile.leetcode = {};
       }
       const cp = user.studentProfile.codingProfiles;
-      const lc = user.studentProfile.leetcode;
 
       // ----------------------------------------------------------------
       // ANTI-CHEAT: Completely ignore manually-sent solved counts or

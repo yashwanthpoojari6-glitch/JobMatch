@@ -12,6 +12,8 @@ const PROTECTED_PROFILE_KEYS = [
   'isVerifiedWorker',
   'idProof',
   'workPhotos',
+  'workSamples',
+  'reliabilityScore',
   'completedShiftsCount',
   'averageRating',
   'punctualityAvg',

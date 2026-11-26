@@ -1,0 +1,298 @@
+import { useState, useEffect, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import API from '../../api/axios';
+import { useSocket } from '../../context/SocketContext';
+import { WORKER_TRADE_CATEGORIES } from '../../constants/workerTradeCategories';
+import {
+  Zap,
+  MapPin,
+  Loader2,
+  Share2,
+  ExternalLink,
+  Navigation,
+  Radio,
+} from 'lucide-react';
+
+export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
+  const socketCtx = useSocket();
+  const setUrgentShiftAlerts = socketCtx?.setUrgentShiftAlerts;
+
+  const isAvailableNow = Boolean(
+    user?.isAvailableNow ??
+      user?.workerProfile?.isAvailableNow ??
+      user?.workerProfile?.availableToday
+  );
+
+  const [cityInput, setCityInput] = useState(
+    user?.city || user?.workerProfile?.city || user?.locationLabel || ''
+  );
+  const [pincodeInput, setPincodeInput] = useState(
+    user?.pincode || user?.workerProfile?.pincode || ''
+  );
+  const [tradeCategory, setTradeCategory] = useState(
+    user?.tradeCategory ||
+      user?.workerProfile?.rateCard?.primaryTrade ||
+      user?.workerProfile?.localTrades?.[0] ||
+      WORKER_TRADE_CATEGORIES[0]
+  );
+  const [showManualFallback, setShowManualFallback] = useState(false);
+  const [gpsErrorMsg, setGpsErrorMsg] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const fetchActiveRadarShifts = useCallback(async () => {
+    if (!setUrgentShiftAlerts) return;
+    try {
+      const res = await API.get('/radar/active-shifts');
+      if (res.data?.success && Array.isArray(res.data.shifts) && res.data.shifts.length > 0) {
+        setUrgentShiftAlerts((prev) => {
+          const byId = new Map();
+          for (const item of [...res.data.shifts, ...prev]) {
+            const key = String(item.shiftId || item.jobId);
+            if (key && !byId.has(key)) byId.set(key, item);
+          }
+          return Array.from(byId.values()).slice(0, 6);
+        });
+      }
+    } catch {
+      // Ignore silent background sync errors
+    }
+  }, [setUrgentShiftAlerts]);
+
+  useEffect(() => {
+    if (isAvailableNow) {
+      fetchActiveRadarShifts();
+    }
+  }, [isAvailableNow, fetchActiveRadarShifts]);
+
+  const sendRadarAvailability = async (nextAvailable, coordsOverride = null) => {
+    setSaving(true);
+    try {
+      const payload = {
+        isAvailableNow: nextAvailable,
+        city: cityInput.trim(),
+        pincode: pincodeInput.trim(),
+        tradeCategory,
+      };
+      if (coordsOverride) {
+        payload.lng = coordsOverride[0];
+        payload.lat = coordsOverride[1];
+      }
+
+      const res = await API.patch('/radar/availability', payload);
+      if (res.data?.success) {
+        if (res.data.user && updateUser) {
+          updateUser(res.data.user);
+        }
+        setShowManualFallback(false);
+        setGpsErrorMsg('');
+        onNotify?.('success', res.data.message);
+        if (nextAvailable) {
+          fetchActiveRadarShifts();
+        }
+      }
+    } catch (err) {
+      onNotify?.(
+        'error',
+        err.response?.data?.message || 'Failed to sync Live Shift Radar status.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleToggleSwitch = () => {
+    if (saving) return;
+    const nextState = !isAvailableNow;
+
+    if (!nextState) {
+      sendRadarAvailability(false);
+      return;
+    }
+
+    if (navigator.geolocation) {
+      setSaving(true);
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          sendRadarAvailability(true, [pos.coords.longitude, pos.coords.latitude]);
+        },
+        () => {
+          setSaving(false);
+          setGpsErrorMsg(
+            'GPS permission denied. Enter your City, Pincode & Trade below to join Live Radar.'
+          );
+          setShowManualFallback(true);
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    } else {
+      setGpsErrorMsg('GPS unavailable. Confirm your City, Pincode & Trade below to go live.');
+      setShowManualFallback(true);
+    }
+  };
+
+  const handleManualSubmit = async (e) => {
+    e.preventDefault();
+    if (!cityInput.trim() && !pincodeInput.trim()) {
+      onNotify?.('error', 'Please enter your City or Pincode so nearby employers can reach you.');
+      return;
+    }
+    await sendRadarAvailability(true);
+  };
+
+  const publicPassUrl = user?._id ? `${window.location.origin}/worker/${user._id}` : '';
+  const whatsappShareUrl = publicPassUrl
+    ? `https://wa.me/?text=${encodeURIComponent(
+        `Hi! View my verified Digital Work Pass, rates, voice intro & past work samples on JobMatch: ${publicPassUrl}`
+      )}`
+    : '#';
+
+  return (
+    <div
+      className={`rounded-2xl border p-4 sm:p-5 transition-all shadow-xs space-y-3 ${
+        isAvailableNow
+          ? 'border-emerald-400 bg-gradient-to-r from-emerald-50 via-white to-teal-50/70'
+          : 'border-slate-200 bg-white'
+      }`}
+    >
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3.5">
+          <button
+            type="button"
+            onClick={handleToggleSwitch}
+            disabled={saving}
+            role="switch"
+            aria-checked={isAvailableNow}
+            aria-label="Available for Work Today"
+            className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:opacity-60 ${
+              isAvailableNow ? 'bg-[#16A34A]' : 'bg-slate-300'
+            }`}
+          >
+            <span
+              className={`inline-block h-6 w-6 transform rounded-full bg-white shadow-sm transition-transform ${
+                isAvailableNow ? 'translate-x-7' : 'translate-x-1'
+              }`}
+            />
+          </button>
+
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
+                <Radio className={`h-4 w-4 ${isAvailableNow ? 'text-[#16A34A]' : 'text-slate-400'}`} />
+                Available for Work Today
+              </h2>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                  isAvailableNow
+                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                    : 'bg-slate-100 text-slate-600 border border-slate-200'
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    isAvailableNow ? 'bg-[#16A34A] animate-ping' : 'bg-slate-400'
+                  }`}
+                />
+                {isAvailableNow ? 'Live Shift Radar ON' : 'Radar Offline'}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Turn ON to appear on nearby Employer Live Radars and receive real-time Urgent Shift alerts.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowManualFallback((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
+          >
+            <MapPin className="h-3.5 w-3.5 text-emerald-600" />
+            <span>
+              {cityInput || pincodeInput
+                ? [cityInput, pincodeInput].filter(Boolean).join(' • ')
+                : 'Set Area & Trade'}
+            </span>
+          </button>
+
+          {user?._id && (
+            <>
+              <Link
+                to={`/worker/${user._id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 text-xs font-bold text-emerald-800 transition"
+              >
+                <Zap className="h-3.5 w-3.5 text-emerald-600" />
+                <span>Work Pass</span>
+                <ExternalLink className="h-3 w-3" />
+              </Link>
+              <a
+                href={whatsappShareUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] px-3 py-2 text-xs font-bold text-white shadow-2xs transition"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">WhatsApp Share</span>
+              </a>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* GPS Denied / Manual City + Pincode + Trade Category Fallback Form */}
+      {showManualFallback && (
+        <form
+          onSubmit={handleManualSubmit}
+          className="rounded-xl border border-emerald-200/80 bg-white p-3.5 space-y-2.5"
+        >
+          {gpsErrorMsg && (
+            <p className="text-xs font-semibold text-amber-700">{gpsErrorMsg}</p>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+            <input
+              type="text"
+              value={cityInput}
+              onChange={(e) => setCityInput(e.target.value)}
+              placeholder="City (e.g. Bengaluru)"
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:bg-white focus:border-emerald-600"
+            />
+            <input
+              type="text"
+              value={pincodeInput}
+              onChange={(e) => setPincodeInput(e.target.value)}
+              placeholder="Pincode (e.g. 560038)"
+              maxLength={10}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:bg-white focus:border-emerald-600"
+            />
+            <select
+              value={tradeCategory}
+              onChange={(e) => setTradeCategory(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:bg-white focus:border-emerald-600"
+            >
+              <option value="General">General</option>
+              {WORKER_TRADE_CATEGORIES.map((tag) => (
+                <option key={tag} value={tag}>
+                  {tag}
+                </option>
+              ))}
+            </select>
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition disabled:opacity-60"
+            >
+              {saving ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Navigation className="h-3.5 w-3.5" />
+              )}
+              <span>{isAvailableNow ? 'Update Radar Area' : 'Go Live on Radar'}</span>
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}

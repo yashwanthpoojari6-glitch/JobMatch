@@ -1,6 +1,7 @@
 const JobPost = require('../models/JobPost');
 const User = require('../models/User');
 const Application = require('../models/Application');
+const { haversineDistanceKm } = require('../utils/workerHelpers');
 
 const ALLOWED_PAYOUT_FREQUENCIES = ['same_day_upi_cash', 'weekly', 'monthly'];
 const ALLOWED_SHIFT_TIMINGS = ['morning', 'afternoon', 'night', 'full_day', 'flexible'];
@@ -24,6 +25,9 @@ const createJob = async (req, res) => {
       dailyWage,
       description,
       location,
+      city,
+      pincode,
+      locationName,
       title,
       workersNeeded,
       jobType,
@@ -88,6 +92,14 @@ const createJob = async (req, res) => {
       ? Array.from(new Set(perks.filter((p) => ALLOWED_PERKS.includes(p))))
       : [];
 
+    const cleanCity =
+      typeof city === 'string' && city.trim()
+        ? city.trim()
+        : typeof locationName === 'string' && locationName.trim()
+          ? locationName.split(',')[0].trim()
+          : '';
+    const cleanPincode = typeof pincode === 'string' ? pincode.trim().slice(0, 10) : '';
+
     const job = await JobPost.create({
       employer: req.user._id,
       title: title ? title.trim() : '',
@@ -95,6 +107,8 @@ const createJob = async (req, res) => {
       dailyWage: Number(dailyWage),
       description: description || '',
       location: { type: 'Point', coordinates: [lng, lat] },
+      city: cleanCity,
+      pincode: cleanPincode,
       workersNeeded: sanitizedWorkersNeeded,
       hiredCount: 0,
       jobType: sanitizedJobType,
@@ -106,6 +120,97 @@ const createJob = async (req, res) => {
       perks: sanitizedPerks,
       status: 'open',
     });
+
+    // Real-Time Urgent Shift Radar: notify online available workers in the same trade & area
+    if (job.isUrgent) {
+      const io = req.app.get('io');
+      const onlineUsers = req.app.get('onlineUsers');
+      if (io && onlineUsers && onlineUsers.size > 0) {
+        const onlineIds = Array.from(onlineUsers.keys());
+        const skillLower = job.requiredSkill.toLowerCase();
+        const titleLower = (job.title || '').toLowerCase();
+        const jobCityLower = (job.city || '').toLowerCase();
+
+        const candidateWorkers = await User.find({
+          _id: { $in: onlineIds },
+          role: 'worker',
+          status: 'active',
+          $or: [
+            { isAvailableNow: true },
+            { 'workerProfile.isAvailableNow': true },
+            { 'workerProfile.availableToday': true },
+          ],
+        })
+          .select(
+            'name city pincode locationLabel location workerProfile.localTrades workerProfile.skills workerProfile.rateCard workerProfile.city workerProfile.pincode'
+          )
+          .lean();
+
+        const employerName =
+          req.user.employerProfile?.companyName || req.user.name || 'Local Employer';
+
+        const alertPayload = {
+          jobId: String(job._id),
+          title: job.title || job.requiredSkill,
+          requiredSkill: job.requiredSkill,
+          dailyWage: job.dailyWage,
+          payoutFrequency: job.payoutFrequency,
+          shiftTiming: job.shiftTiming,
+          workersNeeded: job.workersNeeded,
+          city: job.city || '',
+          pincode: job.pincode || '',
+          employerName,
+          allowDirectCall: job.allowDirectCall,
+          contactPhone: job.allowDirectCall ? job.contactPhone : '',
+          createdAt: job.createdAt,
+        };
+
+        for (const w of candidateWorkers) {
+          const wTrades = [
+            w.workerProfile?.rateCard?.primaryTrade || '',
+            ...(Array.isArray(w.workerProfile?.rateCard?.secondaryTrades)
+              ? w.workerProfile.rateCard.secondaryTrades
+              : []),
+            ...(Array.isArray(w.workerProfile?.localTrades) ? w.workerProfile.localTrades : []),
+            ...(Array.isArray(w.workerProfile?.skills) ? w.workerProfile.skills : []),
+          ]
+            .map((s) => String(s || '').toLowerCase())
+            .filter(Boolean);
+
+          const tradeMatches =
+            wTrades.length === 0 ||
+            wTrades.some(
+              (t) =>
+                skillLower.includes(t) ||
+                t.includes(skillLower) ||
+                (titleLower && (titleLower.includes(t) || t.includes(titleLower)))
+            );
+
+          if (!tradeMatches) continue;
+
+          const distKm = haversineDistanceKm(job.location?.coordinates, w.location?.coordinates);
+          const wCity = (w.city || w.workerProfile?.city || w.locationLabel || '').toLowerCase();
+          const wPincode = String(w.pincode || w.workerProfile?.pincode || '').trim();
+
+          const cityMatch =
+            Boolean(jobCityLower && wCity) &&
+            (wCity.includes(jobCityLower) || jobCityLower.includes(wCity));
+          const pincodeMatch = Boolean(cleanPincode && wPincode && cleanPincode === wPincode);
+          const areaMatch =
+            (distKm !== null && distKm <= 50) ||
+            cityMatch ||
+            pincodeMatch ||
+            (!jobCityLower && !cleanPincode && distKm === null);
+
+          if (areaMatch) {
+            io.to(`user:${String(w._id)}`).emit('urgent_shift_alert', {
+              ...alertPayload,
+              distanceKm: distKm !== null ? Number(distKm.toFixed(1)) : null,
+            });
+          }
+        }
+      }
+    }
 
     res.status(201).json({
       success: true,
@@ -530,8 +635,6 @@ const getSavedJobs = async (req, res) => {
 
     res.status(200).json({
       success: true,
-      count: worker.savedJobs.length,
-      data: worker.savedJobs,
       count: sanitizedSaved.length,
       data: sanitizedSaved,
     });

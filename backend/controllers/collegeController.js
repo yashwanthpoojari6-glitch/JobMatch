@@ -251,7 +251,7 @@ const searchColleges = async (req, res) => {
       // 3: any word in name starts with query
       // 4: name includes query
       // 5: other fields include query
-      const words = nameLower.split(/[\s(),\-\/]+/).filter(Boolean);
+      const words = nameLower.split(/[\s(),\-/]+/).filter(Boolean);
       let rank = 5;
       if (nameLower === q) {
         rank = 0;
