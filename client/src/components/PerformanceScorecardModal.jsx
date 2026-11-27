@@ -8,6 +8,8 @@ import WorkPhotoLightbox from './WorkPhotoLightbox';
 import UserAvatar from './UserAvatar';
 import FollowButton from './FollowButton';
 import { getPublicDisplayName, getPublicAvatar } from '../utils/displayName';
+import { toTitleCase } from '../utils/textFormat';
+import { formatLocationLabel } from '../utils/locationFormat';
 import {
   X,
   Lock,
@@ -252,7 +254,7 @@ export default function PerformanceScorecardModal({
     <>
       <div
         onClick={onClose}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-3 sm:p-5 backdrop-blur-xs overflow-y-auto"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-3 sm:p-5 backdrop-blur-[2px] overflow-y-auto"
       >
         <div
           onClick={(e) => e.stopPropagation()}
@@ -280,20 +282,20 @@ export default function PerformanceScorecardModal({
                   )}
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                  <span className="font-semibold text-slate-600 capitalize">
+                  <span className="font-semibold text-slate-600">
                     {candidate?.role === 'admin'
                       ? 'Official Admin'
                       : (scorecard?.role || candidate?.role) === 'student'
-                        ? summary.college || 'Student Developer'
+                        ? toTitleCase(summary.college) || 'Student Developer'
                         : summary.track === 'skilled'
                           ? 'Skilled / Technical Professional'
                           : candidate?.role === 'employer'
                             ? 'Verified Employer'
                             : 'Verified Trade / Daily-Wage Worker'}
                   </span>
-                  {!data?.isLocked && candidate?.locationLabel && (
+                  {!data?.isLocked && formatLocationLabel(candidate) && (
                     <span className="inline-flex items-center gap-1 text-slate-400">
-                      • <MapPin className="h-3 w-3 text-emerald-600" /> {candidate.locationLabel}
+                      • <MapPin className="h-3 w-3 text-emerald-600" /> {formatLocationLabel(candidate)}
                     </span>
                   )}
                   {candidate && (

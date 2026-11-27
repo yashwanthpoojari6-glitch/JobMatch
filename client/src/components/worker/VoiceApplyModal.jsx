@@ -43,7 +43,7 @@ export default function VoiceApplyModal({ job, isOpen, onClose, onSubmit }) {
   return (
     <div
       onClick={() => !submitting && onClose?.()}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-xs overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px] overflow-y-auto"
     >
       <div
         onClick={(e) => e.stopPropagation()}

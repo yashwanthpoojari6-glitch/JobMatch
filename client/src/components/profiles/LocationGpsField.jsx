@@ -2,6 +2,11 @@ import { useState } from 'react';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
 import {
+  reverseGeocodeCoords,
+  useResolvedLocation,
+} from '../../utils/locationFormat';
+import { toTitleCase } from '../../utils/textFormat';
+import {
   MapPin,
   Navigation,
   Search,
@@ -38,6 +43,10 @@ export default function LocationGpsField({
 
   const lng = hasValidCoords ? coords[0] : null;
   const lat = hasValidCoords ? coords[1] : null;
+  const resolvedGps = useResolvedLocation(
+    { location, locationLabel: query || locationLabel },
+    'Location Verified'
+  );
 
   const handleDetectGps = () => {
     setError('');
@@ -51,26 +60,12 @@ export default function LocationGpsField({
       async (pos) => {
         const detectedLat = Number(pos.coords.latitude.toFixed(6));
         const detectedLng = Number(pos.coords.longitude.toFixed(6));
-        let label = query.trim();
+        let label = toTitleCase(query.trim());
 
-        try {
-          const rev = await axios.get(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${detectedLat}&lon=${detectedLng}`,
-            { headers: { 'User-Agent': 'JobMatchPortal/1.0' } }
-          );
-          if (rev.data?.display_name) {
-            const addr = rev.data.address || {};
-            const shortName = [
-              addr.suburb || addr.neighbourhood || addr.road,
-              addr.city || addr.town || addr.village || addr.state_district,
-            ]
-              .filter(Boolean)
-              .join(', ');
-            label = shortName || rev.data.display_name.split(',').slice(0, 2).join(', ');
-            setQuery(label);
-          }
-        } catch {
-          // Reverse geocoding is optional; coordinates still succeed
+        const resolvedLabel = await reverseGeocodeCoords(detectedLat, detectedLng);
+        if (resolvedLabel) {
+          label = resolvedLabel;
+          setQuery(resolvedLabel);
         }
 
         onChange(
@@ -150,7 +145,7 @@ export default function LocationGpsField({
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-800">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              {lat.toFixed(4)}°N, {lng.toFixed(4)}°E
+              {resolvedGps.label || 'Location Verified'}
             </span>
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${lat},${lng}`}

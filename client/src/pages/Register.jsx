@@ -20,9 +20,9 @@ import {
 } from 'lucide-react';
 
 const ROLE_TABS = [
-  { key: 'worker', label: 'Worker / Trade', labelKey: 'auth.roleWorker', icon: Wrench },
-  { key: 'employer', label: 'Employer / Business', labelKey: 'auth.roleEmployer', icon: Briefcase },
-  { key: 'student', label: 'Student / Fresher', labelKey: 'auth.roleStudent', icon: GraduationCap },
+  { key: 'worker', label: 'Worker', labelKey: 'sidebar.roleWorker', icon: Wrench },
+  { key: 'employer', label: 'Employer', labelKey: 'sidebar.roleEmployer', icon: Briefcase },
+  { key: 'student', label: 'Student', labelKey: 'sidebar.roleStudent', icon: GraduationCap },
 ];
 
 const INDIAN_MOBILE_REGEX = /^[6-9]\d{9}$/;
@@ -159,7 +159,7 @@ export default function Register() {
       )}
 
       {/* 3-Tab Role Switcher */}
-      <div className="mt-5 bg-slate-100/90 p-1 rounded-xl grid grid-cols-3 gap-1">
+      <div className="mt-5 flex items-center gap-1 rounded-xl bg-slate-100 p-1">
         {ROLE_TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = role === tab.key;
@@ -171,14 +171,14 @@ export default function Register() {
                 setRole(tab.key);
                 setError('');
               }}
-              className={`flex items-center justify-center gap-1 rounded-lg py-2 px-1.5 text-[11px] transition ${
+              className={`flex-1 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs sm:text-sm transition ${
                 isActive
                   ? 'bg-white text-slate-900 shadow-xs font-semibold'
-                  : 'text-slate-500 hover:text-slate-800 font-medium'
+                  : 'text-slate-600 hover:text-slate-900 font-medium'
               }`}
             >
-              <Icon className={`h-3 w-3 shrink-0 ${isActive ? 'text-emerald-600' : 'text-slate-400'}`} />
-              <span className="truncate">{t(tab.labelKey, tab.label)}</span>
+              <Icon className={`h-3.5 w-3.5 shrink-0 ${isActive ? 'text-emerald-600' : 'text-slate-400'}`} />
+              <span>{t(tab.labelKey, tab.label)}</span>
             </button>
           );
         })}
@@ -191,16 +191,17 @@ export default function Register() {
           <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 block">
             {t('auth.fullName', 'FULL NAME')}
           </label>
-          <div className="flex items-center rounded-lg border border-slate-200/90 bg-white focus-within:border-[#16A34A] focus-within:ring-2 focus-within:ring-emerald-500/15 transition overflow-hidden">
-            <UserIcon className="w-4 h-4 text-slate-400 ml-3 shrink-0" />
+          <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3.5 transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/15">
+            <UserIcon className="w-4 h-4 text-slate-400 mr-2.5 shrink-0" />
             <input
+              data-bare-input="true"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Ramesh Kumar"
               required
               autoFocus
-              className="w-full px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none bg-transparent"
+              className="w-full py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border-0 bg-transparent outline-none focus:outline-none focus:ring-0"
             />
           </div>
         </div>
@@ -210,12 +211,13 @@ export default function Register() {
           <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 block">
             {t('auth.phone', '10-DIGIT MOBILE NUMBER')}
           </label>
-          <div className="flex items-center rounded-lg border border-slate-200/90 bg-white focus-within:border-[#16A34A] focus-within:ring-2 focus-within:ring-emerald-500/15 transition overflow-hidden">
-            <div className="flex items-center gap-1.5 px-3 py-2.5 bg-slate-50/70 border-r border-slate-200 text-xs font-bold text-slate-700 shrink-0 select-none">
+          <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3.5 transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/15">
+            <div className="flex items-center gap-1.5 border-r border-slate-200 pr-2.5 mr-3 py-1 text-xs font-semibold text-slate-700 shrink-0 select-none">
               <IndiaFlagIcon />
               <span>IN +91</span>
             </div>
             <input
+              data-bare-input="true"
               type="tel"
               inputMode="numeric"
               autoComplete="tel-national"
@@ -224,11 +226,11 @@ export default function Register() {
               onChange={(e) => setPhone(sanitizeIndianPhone(e.target.value))}
               placeholder="9876543210"
               required
-              className="w-full px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none bg-transparent"
+              className="w-full py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border-0 bg-transparent outline-none focus:outline-none focus:ring-0"
             />
-            <Phone className="w-4 h-4 text-slate-400 mr-3 shrink-0" />
+            <Phone className="w-4 h-4 text-slate-400 ml-2.5 shrink-0" />
           </div>
-          <div className="flex items-center justify-between text-[11px] text-slate-400 mt-1.5">
+          <div className="flex items-center justify-between text-xs text-slate-500 mt-1.5">
             <span>Strictly 10 digits without country code</span>
             <span className={phone.length === 10 ? 'text-emerald-600 font-bold' : ''}>
               {phone.length}/10
@@ -241,16 +243,17 @@ export default function Register() {
           <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 block">
             {t('auth.email', 'GMAIL / EMAIL ID')}
           </label>
-          <div className="flex items-center rounded-lg border border-slate-200/90 bg-white focus-within:border-[#16A34A] focus-within:ring-2 focus-within:ring-emerald-500/15 transition overflow-hidden">
-            <Mail className="w-4 h-4 text-slate-400 ml-3 shrink-0" />
+          <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3.5 transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/15">
+            <Mail className="w-4 h-4 text-slate-400 mr-2.5 shrink-0" />
             <input
+              data-bare-input="true"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder={t('auth.enterEmail', 'e.g. name@gmail.com')}
               autoComplete="email"
               required
-              className="w-full px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none bg-transparent"
+              className="w-full py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border-0 bg-transparent outline-none focus:outline-none focus:ring-0"
             />
           </div>
         </div>
@@ -260,21 +263,22 @@ export default function Register() {
           <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 block">
             {t('auth.passwordMin6', 'PASSWORD (MIN 6 CHARACTERS)')}
           </label>
-          <div className="flex items-center rounded-lg border border-slate-200/90 bg-white focus-within:border-[#16A34A] focus-within:ring-2 focus-within:ring-emerald-500/15 transition overflow-hidden">
-            <Lock className="w-4 h-4 text-slate-400 ml-3 shrink-0" />
+          <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3.5 transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/15">
+            <Lock className="w-4 h-4 text-slate-400 mr-2.5 shrink-0" />
             <input
+              data-bare-input="true"
               type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder={t('auth.createPassword', 'Create a strong password')}
               minLength={6}
               required
-              className="w-full px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none bg-transparent"
+              className="w-full py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border-0 bg-transparent outline-none focus:outline-none focus:ring-0"
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="text-xs font-medium text-slate-500 hover:text-slate-800 flex items-center gap-1 pr-3 shrink-0 transition"
+              className="inline-flex items-center gap-1.5 pl-2.5 ml-1 text-xs font-medium text-slate-500 hover:text-slate-800 whitespace-nowrap shrink-0 transition"
             >
               {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
               <span>{showPassword ? 'Hide' : 'Show'}</span>
@@ -286,7 +290,7 @@ export default function Register() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full mt-4 py-3 rounded-lg bg-[#16A34A] hover:bg-[#15803D] active:scale-[0.99] text-white font-bold text-sm shadow-[0_4px_14px_rgba(22,163,74,0.28)] transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+          className="w-full mt-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm shadow-[0_4px_14px_rgba(22,163,74,0.28)] transition-all flex items-center justify-center gap-2 disabled:opacity-60"
         >
           {loading ? (
             <>

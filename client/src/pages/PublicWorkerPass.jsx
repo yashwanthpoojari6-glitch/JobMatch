@@ -4,10 +4,14 @@ import API from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { resolveMediaUrl } from '../utils/mediaUrl';
 import { buildWhatsAppUrl, normalizeIndianPhone } from '../utils/contactLinks';
+import { getPublicDisplayName } from '../utils/displayName';
+import { toTitleCase } from '../utils/textFormat';
+import { useResolvedLocation } from '../utils/locationFormat';
 import { QRCodeSVG } from 'qrcode.react';
 import UserAvatar from '../components/UserAvatar';
 import FollowButton from '../components/FollowButton';
 import CompactAudioPlayer from '../components/CompactAudioPlayer';
+import { ProfilePageSkeleton } from '../components/Skeletons';
 import {
   ShieldCheck,
   Phone,
@@ -29,6 +33,7 @@ import {
   Hammer,
   Lock,
   MessageSquare,
+  MessageCircle,
   QrCode,
 } from 'lucide-react';
 
@@ -62,6 +67,7 @@ export default function PublicWorkerPass() {
   const [endorsing, setEndorsing] = useState(false);
   const [verifyingId, setVerifyingId] = useState(null);
   const [banner, setBanner] = useState(null);
+  const resolvedPassLoc = useResolvedLocation(worker, '');
 
   useEffect(() => {
     let cancelled = false;
@@ -166,8 +172,8 @@ export default function PublicWorkerPass() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC]">
-        <Loader2 className="h-9 w-9 animate-spin text-[#16A34A]" />
+      <div className="min-h-screen bg-[#F8FAFC]">
+        <ProfilePageSkeleton />
       </div>
     );
   }
@@ -190,14 +196,18 @@ export default function PublicWorkerPass() {
     );
   }
 
+  const workerName = getPublicDisplayName(worker, 'Worker');
   const rc = worker.rateCard || {};
-  const primaryTrade = worker.primaryTrade || rc.primaryTrade || worker.localTrades?.[0] || '';
-  const secondaryTrades =
+  const primaryTrade = toTitleCase(
+    worker.primaryTrade || rc.primaryTrade || worker.localTrades?.[0] || ''
+  );
+  const secondaryTrades = (
     Array.isArray(worker.secondaryTrades) && worker.secondaryTrades.length > 0
       ? worker.secondaryTrades
       : Array.isArray(rc.secondaryTrades)
         ? rc.secondaryTrades
-        : [];
+        : []
+  ).map(toTitleCase);
   const dailyRate = Number(worker.dailyRate ?? rc.dailyRate ?? 0);
   const hourlyRate = Number(worker.hourlyRate ?? rc.hourlyRate ?? 0);
   const experienceYears = Number(worker.experienceYears ?? rc.experienceYears ?? 0);
@@ -338,9 +348,9 @@ export default function PublicWorkerPass() {
               href={whatsappSharePassUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] px-3 py-1.5 text-xs font-bold text-white"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition"
             >
-              <Share2 className="h-3.5 w-3.5" />
+              <Share2 className="h-3.5 w-3.5 text-emerald-600" />
               Share Pass
             </a>
           </div>
@@ -355,29 +365,23 @@ export default function PublicWorkerPass() {
               <UserAvatar src={worker.avatarUrl} name={worker.name} size="xl" />
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">{worker.name}</h1>
+                  <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">{workerName}</h1>
                   {worker.isPhoneVerified && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-[#15803D]">
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#16A34A]" />
+                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
                       10-Digit Verified
                     </span>
                   )}
                   {worker.isVerifiedWorker && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                      <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
+                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
                       ID Verified
                     </span>
                   )}
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                      worker.isAvailableNow
-                        ? 'bg-emerald-100 border border-emerald-300 text-emerald-800'
-                        : 'bg-slate-100 border border-slate-200 text-slate-600'
-                    }`}
-                  >
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
                     <span
                       className={`h-2 w-2 rounded-full ${
-                        worker.isAvailableNow ? 'bg-[#16A34A] animate-ping' : 'bg-slate-400'
+                        worker.isAvailableNow ? 'bg-emerald-500' : 'bg-slate-400'
                       }`}
                     />
                     {worker.isAvailableNow ? 'Available Now' : 'Currently Booked'}
@@ -391,10 +395,10 @@ export default function PublicWorkerPass() {
                       {primaryTrade}
                     </span>
                   )}
-                  {(worker.city || worker.pincode || worker.locationLabel) && (
+                  {(resolvedPassLoc.label || worker.pincode) && (
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="h-3.5 w-3.5 text-emerald-600" />
-                      {[worker.city || worker.locationLabel, worker.pincode].filter(Boolean).join(' • ')}
+                      {[resolvedPassLoc.label, worker.pincode].filter(Boolean).join(' • ')}
                     </span>
                   )}
                   <span>
@@ -414,14 +418,14 @@ export default function PublicWorkerPass() {
 
             {/* Reliability Score + Actions */}
             <div className="flex flex-col sm:flex-row md:flex-col items-stretch sm:items-center md:items-end gap-2.5 shrink-0">
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-center md:text-right">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 flex items-center justify-center md:justify-end gap-1">
-                  <Award className="h-3.5 w-3.5" />
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-center md:text-right">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center justify-center md:justify-end gap-1">
+                  <Award className="h-3.5 w-3.5 text-emerald-600" />
                   Reliability Score
                 </span>
-                <p className="text-2xl font-extrabold text-emerald-900 leading-tight">
+                <p className="text-2xl font-extrabold text-slate-900 leading-tight">
                   {reliabilityScore}
-                  <span className="text-xs font-bold text-emerald-600">/100</span>
+                  <span className="text-xs font-bold text-slate-500">/100</span>
                 </p>
               </div>
 
@@ -429,9 +433,9 @@ export default function PublicWorkerPass() {
                 {contact.valid && (
                   <a
                     href={contact.telHref}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 px-3.5 py-2 text-xs font-bold text-white"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition"
                   >
-                    <Phone className="h-3.5 w-3.5" />
+                    <Phone className="h-3.5 w-3.5 text-slate-600" />
                     Call
                   </a>
                 )}
@@ -440,8 +444,9 @@ export default function PublicWorkerPass() {
                     href={whatsappHireUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] px-3.5 py-2 text-xs font-bold text-white"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition"
                   >
+                    <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
                     WhatsApp
                   </a>
                 )}
@@ -451,18 +456,18 @@ export default function PublicWorkerPass() {
                       ? `${DASHBOARD_BY_ROLE[user.role] || '/'}?tab=messages&chatWith=${worker._id}`
                       : '/login'
                   }
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-800"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition"
                 >
-                  <MessageSquare className="h-3.5 w-3.5 text-[#16A34A]" />
-                  {user ? 'Message on JobMatch' : 'Message on JobMatch'}
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  Message on JobMatch
                 </Link>
                 {isEmployerOrAdmin && (
                   <button
                     type="button"
                     onClick={() => setEndorseModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] px-3.5 py-2 text-xs font-bold text-white shadow-xs"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition"
                   >
-                    <ThumbsUp className="h-3.5 w-3.5" />
+                    <ThumbsUp className="h-3.5 w-3.5 text-amber-600" />
                     Endorse Worker
                   </button>
                 )}
@@ -534,7 +539,13 @@ export default function PublicWorkerPass() {
             {(primaryTrade || secondaryTrades.length > 0 || worker.localTrades?.length > 0) && (
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {Array.from(
-                  new Set([primaryTrade, ...secondaryTrades, ...(worker.localTrades || [])].filter(Boolean))
+                  new Set(
+                    [
+                      primaryTrade,
+                      ...secondaryTrades,
+                      ...(worker.localTrades || []).map(toTitleCase),
+                    ].filter(Boolean)
+                  )
                 ).map((trade) => (
                   <span
                     key={trade}
@@ -573,9 +584,9 @@ export default function PublicWorkerPass() {
                   href={whatsappSharePassUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] px-3 py-1.5 text-[11px] font-bold text-white"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-700 transition"
                 >
-                  <Share2 className="h-3.5 w-3.5" />
+                  <Share2 className="h-3.5 w-3.5 text-emerald-600" />
                   Share on WhatsApp
                 </a>
               </div>
@@ -686,11 +697,11 @@ export default function PublicWorkerPass() {
       {/* Endorse Worker Modal */}
       {endorseModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]"
           onClick={() => setEndorseModalOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl space-y-4"
+            className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -741,7 +752,7 @@ export default function PublicWorkerPass() {
       {/* Lightbox */}
       {lightboxItem && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]"
           onClick={() => setLightboxItem(null)}
         >
           <div

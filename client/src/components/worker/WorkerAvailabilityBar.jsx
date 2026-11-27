@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import API from '../../api/axios';
 import { useSocket } from '../../context/SocketContext';
 import { WORKER_TRADE_CATEGORIES } from '../../constants/workerTradeCategories';
+import { reverseGeocodeCoords, getShortCity } from '../../utils/locationFormat';
+import { toTitleCase } from '../../utils/textFormat';
 import {
   Zap,
   MapPin,
@@ -64,15 +66,24 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
     }
   }, [isAvailableNow, fetchActiveRadarShifts]);
 
-  const sendRadarAvailability = async (nextAvailable, coordsOverride = null) => {
+  const sendRadarAvailability = async (
+    nextAvailable,
+    coordsOverride = null,
+    resolvedLabel = '',
+    resolvedCity = ''
+  ) => {
     setSaving(true);
     try {
+      const effectiveCity = (resolvedCity || cityInput || '').trim();
       const payload = {
         isAvailableNow: nextAvailable,
-        city: cityInput.trim(),
+        city: effectiveCity,
         pincode: pincodeInput.trim(),
         tradeCategory,
       };
+      if (resolvedLabel) {
+        payload.locationLabel = resolvedLabel;
+      }
       if (coordsOverride) {
         payload.lng = coordsOverride[0];
         payload.lat = coordsOverride[1];
@@ -80,6 +91,7 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
 
       const res = await API.patch('/radar/availability', payload);
       if (res.data?.success) {
+        if (effectiveCity && !cityInput.trim()) setCityInput(effectiveCity);
         if (res.data.user && updateUser) {
           updateUser(res.data.user);
         }
@@ -112,8 +124,12 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
     if (navigator.geolocation) {
       setSaving(true);
       navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          sendRadarAvailability(true, [pos.coords.longitude, pos.coords.latitude]);
+        async (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          const label = await reverseGeocodeCoords(lat, lng);
+          const autoCity = cityInput.trim() || getShortCity(label);
+          await sendRadarAvailability(true, [lng, lat], label, autoCity);
         },
         () => {
           setSaving(false);
@@ -148,10 +164,10 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
 
   return (
     <div
-      className={`rounded-2xl border p-4 sm:p-5 transition-all shadow-xs space-y-3 ${
+      className={`rounded-2xl border bg-white p-4 sm:p-5 transition-all shadow-xs space-y-3 ${
         isAvailableNow
-          ? 'border-emerald-400 bg-gradient-to-r from-emerald-50 via-white to-teal-50/70'
-          : 'border-slate-200 bg-white'
+          ? 'border-slate-200 border-l-4 border-l-emerald-600'
+          : 'border-slate-200'
       }`}
     >
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -164,7 +180,7 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
             aria-checked={isAvailableNow}
             aria-label="Available for Work Today"
             className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:opacity-60 ${
-              isAvailableNow ? 'bg-[#16A34A]' : 'bg-slate-300'
+              isAvailableNow ? 'bg-emerald-600' : 'bg-slate-300'
             }`}
           >
             <span
@@ -177,19 +193,13 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
-                <Radio className={`h-4 w-4 ${isAvailableNow ? 'text-[#16A34A]' : 'text-slate-400'}`} />
+                <Radio className={`h-4 w-4 ${isAvailableNow ? 'text-emerald-600' : 'text-slate-400'}`} />
                 Available for Work Today
               </h2>
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                  isAvailableNow
-                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                    : 'bg-slate-100 text-slate-600 border border-slate-200'
-                }`}
-              >
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
                 <span
                   className={`h-2 w-2 rounded-full ${
-                    isAvailableNow ? 'bg-[#16A34A] animate-ping' : 'bg-slate-400'
+                    isAvailableNow ? 'bg-emerald-500' : 'bg-slate-400'
                   }`}
                 />
                 {isAvailableNow ? 'Live Shift Radar ON' : 'Radar Offline'}
@@ -210,7 +220,7 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
             <MapPin className="h-3.5 w-3.5 text-emerald-600" />
             <span>
               {cityInput || pincodeInput
-                ? [cityInput, pincodeInput].filter(Boolean).join(' • ')
+                ? [toTitleCase(cityInput), pincodeInput].filter(Boolean).join(' • ')
                 : 'Set Area & Trade'}
             </span>
           </button>
@@ -221,19 +231,19 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
                 to={`/worker/${user._id}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 text-xs font-bold text-emerald-800 transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
               >
-                <Zap className="h-3.5 w-3.5 text-emerald-600" />
+                <Zap className="h-3.5 w-3.5 text-slate-500" />
                 <span>Work Pass</span>
-                <ExternalLink className="h-3 w-3" />
+                <ExternalLink className="h-3 w-3 text-slate-400" />
               </Link>
               <a
                 href={whatsappShareUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] px-3 py-2 text-xs font-bold text-white shadow-2xs transition"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
               >
-                <Share2 className="h-3.5 w-3.5" />
+                <Share2 className="h-3.5 w-3.5 text-emerald-600" />
                 <span className="hidden sm:inline">WhatsApp Share</span>
               </a>
             </>

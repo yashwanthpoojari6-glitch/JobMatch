@@ -10,6 +10,7 @@ export default function FollowButton({
   initialStatus,
   isFollowedBy = false,
   size = 'sm',
+  variant = 'secondary',
   onToggle,
   className = '',
 }) {
@@ -90,8 +91,10 @@ export default function FollowButton({
     followStatus === 'following'
       ? 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200/80'
       : followStatus === 'requested'
-        ? 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100/80'
-        : 'bg-[#16A34A] border-[#16A34A] text-white hover:bg-[#15803D] shadow-2xs';
+        ? 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100/80'
+        : variant === 'primary'
+          ? 'bg-emerald-600 border-emerald-600 text-white hover:bg-emerald-700 shadow-2xs'
+          : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300';
 
   const labelText =
     followStatus === 'following'
@@ -124,7 +127,7 @@ export default function FollowButton({
       ) : followStatus === 'requested' ? (
         <Clock className={iconClass} />
       ) : (
-        <UserPlus className={iconClass} />
+        <UserPlus className={`${iconClass} ${variant === 'primary' ? 'text-white' : 'text-emerald-600'}`} />
       )}
       <span>{labelText}</span>
     </button>

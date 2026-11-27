@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import API from '../../api/axios';
@@ -46,6 +46,15 @@ export default function RateCardWorkPassCard({ user, updateUser, onNotify }) {
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!qrModalOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setQrModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [qrModalOpen]);
 
   const toggleSecondary = (trade) => {
     if (trade === primaryTrade) return;
@@ -244,15 +253,15 @@ export default function RateCardWorkPassCard({ user, updateUser, onNotify }) {
       </form>
 
       {/* Right: Digital Work Pass Share & Reliability Card */}
-      <div className="lg:col-span-5 rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/80 via-white to-slate-50 p-5 flex flex-col justify-between gap-4 shadow-2xs">
+      <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 flex flex-col justify-between gap-4 shadow-2xs">
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-emerald-800">
-              <ShieldCheck className="h-4 w-4 text-[#16A34A]" />
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-slate-800">
+              <ShieldCheck className="h-4 w-4 text-emerald-600" />
               Digital Work Pass
             </span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-extrabold text-white">
-              <Award className="h-3.5 w-3.5" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-800">
+              <Award className="h-3.5 w-3.5 text-emerald-600" />
               {reliabilityScore}/100 Reliability
             </span>
           </div>
@@ -262,43 +271,43 @@ export default function RateCardWorkPassCard({ user, updateUser, onNotify }) {
           </p>
 
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="rounded-xl border border-slate-200/80 bg-white px-3 py-2">
-              <span className="text-[10px] font-bold uppercase text-slate-400">On-Time</span>
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2">
+              <span className="text-[10px] font-bold uppercase text-slate-500">On-Time</span>
               <p className="text-sm font-extrabold text-slate-900">{endorsements.onTime || 0}</p>
             </div>
-            <div className="rounded-xl border border-slate-200/80 bg-white px-3 py-2">
-              <span className="text-[10px] font-bold uppercase text-slate-400">Clean Work</span>
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2">
+              <span className="text-[10px] font-bold uppercase text-slate-500">Clean Work</span>
               <p className="text-sm font-extrabold text-slate-900">{endorsements.cleanWork || 0}</p>
             </div>
-            <div className="rounded-xl border border-slate-200/80 bg-white px-3 py-2">
-              <span className="text-[10px] font-bold uppercase text-slate-400">Fair Pricing</span>
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2">
+              <span className="text-[10px] font-bold uppercase text-slate-500">Fair Pricing</span>
               <p className="text-sm font-extrabold text-slate-900">{endorsements.fairPricing || 0}</p>
             </div>
-            <div className="rounded-xl border border-slate-200/80 bg-white px-3 py-2">
-              <span className="text-[10px] font-bold uppercase text-slate-400">Repeat Hires</span>
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2">
+              <span className="text-[10px] font-bold uppercase text-slate-500">Repeat Hires</span>
               <p className="text-sm font-extrabold text-slate-900">{endorsements.repeatHires || 0}</p>
             </div>
           </div>
         </div>
 
         {user?._id && (
-          <div className="space-y-2 pt-2 border-t border-emerald-100">
+          <div className="space-y-2 pt-2 border-t border-slate-100">
             <div className="flex items-center gap-2">
               <a
                 href={whatsappShareUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] px-3.5 py-2.5 text-xs font-bold text-white shadow-xs transition"
+                className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition"
               >
-                <Share2 className="h-4 w-4" />
+                <Share2 className="h-4 w-4 text-emerald-600" />
                 Share Work Pass on WhatsApp
               </a>
               <button
                 type="button"
                 onClick={() => setQrModalOpen(true)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-300 bg-white hover:bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-[#15803D] shadow-2xs transition"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition"
               >
-                <QrCode className="h-4 w-4" />
+                <QrCode className="h-4 w-4 text-slate-500" />
                 Show QR Code
               </button>
             </div>
@@ -306,18 +315,18 @@ export default function RateCardWorkPassCard({ user, updateUser, onNotify }) {
               <button
                 type="button"
                 onClick={handleCopy}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 transition"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
               >
-                {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5 text-slate-500" />}
                 {copied ? 'Copied Link' : 'Copy Link'}
               </button>
               <Link
                 to={`/worker/${user._id}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 text-xs font-bold text-emerald-800 transition"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
               >
-                <ExternalLink className="h-3.5 w-3.5" />
+                <ExternalLink className="h-3.5 w-3.5 text-slate-500" />
                 Open Public Pass
               </Link>
             </div>
@@ -329,11 +338,11 @@ export default function RateCardWorkPassCard({ user, updateUser, onNotify }) {
       {qrModalOpen && publicUrl && (
         <div
           onClick={() => setQrModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4 text-center"
+            className="w-full max-w-sm rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xl space-y-4 text-center"
           >
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#15803D]">

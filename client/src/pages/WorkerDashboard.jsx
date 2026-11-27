@@ -6,6 +6,8 @@ import { useSocket } from '../context/SocketContext';
 import { resolveSpokenSearchQuery } from '../i18n/tradeTranslator';
 import API from '../api/axios';
 import JobCard from '../components/JobCard';
+import EmptyState from '../components/EmptyState';
+import { WorkerCardGridSkeleton } from '../components/Skeletons';
 import WorkerCourseSelector from '../components/WorkerCourseSelector';
 import LocalTradeSelector from '../components/LocalTradeSelector';
 import CompanyAutocompleteSelector from '../components/CompanyAutocompleteSelector';
@@ -26,6 +28,8 @@ import WorkSamplesManager from '../components/worker/WorkSamplesManager';
 import RateCardWorkPassCard from '../components/worker/RateCardWorkPassCard';
 import VoiceApplyModal from '../components/worker/VoiceApplyModal';
 import CompactAudioPlayer from '../components/CompactAudioPlayer';
+import { getPublicDisplayName } from '../utils/displayName';
+import { useResolvedLocation } from '../utils/locationFormat';
 import {
   startVoiceRecognition,
   isSpeechRecognitionSupported,
@@ -374,6 +378,7 @@ export default function WorkerDashboard() {
 
   const localTradesList = user?.workerProfile?.localTrades || [];
   const skillsList = user?.workerProfile?.skills || [];
+  const resolvedWorkerLoc = useResolvedLocation(user, 'Location Verified');
   const currentWorkerType = user?.workerProfile?.workerType || 'local';
   const rawCoords = user?.location?.coordinates; // [lng, lat]
   const coordinates =
@@ -583,7 +588,6 @@ export default function WorkerDashboard() {
       label: t('feed.globalFeed', 'Global Feed'),
       labelKey: 'feed.globalFeed',
       icon: Globe,
-      liveDot: true,
     },
     {
       id: 'notifications',
@@ -623,12 +627,12 @@ export default function WorkerDashboard() {
       type="button"
       onClick={handleToggleAvailability}
       disabled={togglingAvailability}
-      className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold transition shadow-xs ${liveAvailableToday
-        ? 'bg-[#16A34A] hover:bg-[#15803D] text-white'
-        : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
+      className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold border transition shadow-2xs ${liveAvailableToday
+        ? 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200'
+        : 'bg-slate-100 hover:bg-slate-200/80 text-slate-600 border-slate-200'
         }`}
     >
-      <span className={`h-2 w-2 rounded-full ${liveAvailableToday ? 'bg-emerald-200 animate-pulse' : 'bg-slate-400'}`} />
+      <span className={`h-2 w-2 rounded-full ${liveAvailableToday ? 'bg-emerald-500' : 'bg-slate-400'}`} />
       <span>{liveAvailableToday ? t('instantHire.availableNow', 'Available Now') : t('instantHire.bookedToday', 'Booked Today')}</span>
     </button>
   );
@@ -669,7 +673,7 @@ export default function WorkerDashboard() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight leading-tight">
-                  Welcome back, {user?.name || t('worker.heroGreeting')}
+                  Welcome back, {getPublicDisplayName(user, t('worker.heroGreeting'))}
                 </h1>
                 {user?.workerProfile?.isVerifiedWorker && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
@@ -706,8 +710,8 @@ export default function WorkerDashboard() {
                 {coordinates ? (
                   <span className="inline-flex items-center gap-1.5">
                     <MapPin className="h-3.5 w-3.5 text-emerald-600" />
-                    <span>
-                      {t('worker.locationRegistered')} ({coordinates[1].toFixed(2)}°N, {coordinates[0].toFixed(2)}°E)
+                    <span className="font-medium text-slate-700">
+                      {resolvedWorkerLoc.label || 'Location Verified'}
                     </span>
                     <a
                       href={`https://www.google.com/maps/search/?api=1&query=${coordinates[1]},${coordinates[0]}`}
@@ -715,9 +719,14 @@ export default function WorkerDashboard() {
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 transition"
                     >
-                      <span>{t('worker.viewOnMap', 'View on Google Maps')}</span>
+                      <span>View on Map</span>
                       <ExternalLink className="h-3 w-3" />
                     </a>
+                  </span>
+                ) : resolvedWorkerLoc.label ? (
+                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                    <MapPin className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>{resolvedWorkerLoc.label}</span>
                   </span>
                 ) : (
                   <span className="font-medium text-amber-600">{t('worker.locationNotRegistered')}</span>
@@ -1058,12 +1067,7 @@ export default function WorkerDashboard() {
 
               {/* Loading */}
               {loading ? (
-                <div className="flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white p-12 text-center">
-                  <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-                  <p className="mt-3 text-sm font-medium text-gray-500">
-                    Scanning for jobs near your location…
-                  </p>
-                </div>
+                <WorkerCardGridSkeleton count={6} />
               ) : jobs.length > 0 ? (
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
                   {jobs.map((job) => (
@@ -1078,32 +1082,29 @@ export default function WorkerDashboard() {
                   ))}
                 </div>
               ) : (
-                <div className="flex min-h-[280px] flex-col items-center justify-center rounded-xl border border-slate-200/85 bg-white p-10 text-center shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-[#16A34A] border border-emerald-200/70">
-                    <Briefcase className="h-6 w-6" />
-                  </div>
-                  <h3 className="mt-4 text-base font-bold text-slate-900">
-                    {t('worker.noJobsTitle')}
-                  </h3>
-                  <p className="mt-1 max-w-sm text-xs text-slate-500 sm:text-sm">
-                    {t('worker.noJobsDesc')}
-                  </p>
-                  {(radiusKm < 50 || skillSearch || minWage || urgentOnly || sameDayPayOnly || shiftTimingFilter !== 'all') && (
-                    <button
-                      onClick={() => {
-                        setRadiusKm(50);
-                        setSkillSearch('');
-                        setMinWage('');
-                        setUrgentOnly(false);
-                        setSameDayPayOnly(false);
-                        setShiftTimingFilter('all');
-                      }}
-                      className="mt-4 rounded-lg bg-emerald-50 border border-emerald-200/80 px-4 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition"
-                    >
-                      Expand to 50 km &amp; Clear filters
-                    </button>
-                  )}
-                </div>
+                <EmptyState
+                  icon={Briefcase}
+                  title={t('worker.noJobsTitle')}
+                  description={t('worker.noJobsDesc')}
+                  actionLabel={
+                    radiusKm < 50 || skillSearch || minWage || urgentOnly || sameDayPayOnly || shiftTimingFilter !== 'all'
+                      ? 'Expand to 50 km & Clear filters'
+                      : undefined
+                  }
+                  onAction={
+                    radiusKm < 50 || skillSearch || minWage || urgentOnly || sameDayPayOnly || shiftTimingFilter !== 'all'
+                      ? () => {
+                          setRadiusKm(50);
+                          setSkillSearch('');
+                          setMinWage('');
+                          setUrgentOnly(false);
+                          setSameDayPayOnly(false);
+                          setShiftTimingFilter('all');
+                        }
+                      : undefined
+                  }
+                  className="rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.03)]"
+                />
               )}
             </>
           )}
@@ -1112,12 +1113,7 @@ export default function WorkerDashboard() {
           {activeTab === 'saved' && (
             <>
               {savedLoading ? (
-                <div className="flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white p-12 text-center">
-                  <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
-                  <p className="mt-3 text-sm font-medium text-gray-500">
-                    {t('common.loading')}
-                  </p>
-                </div>
+                <WorkerCardGridSkeleton count={6} />
               ) : savedJobs.length > 0 ? (
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
                   {savedJobs.map((job) => (
@@ -1130,17 +1126,17 @@ export default function WorkerDashboard() {
                   ))}
                 </div>
               ) : (
-                <div className="flex min-h-[300px] flex-col items-center justify-center rounded-2xl border border-dashed border-gray-300 bg-white p-12 text-center">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-                    <Bookmark className="h-6 w-6" />
-                  </div>
-                  <h3 className="mt-4 text-base font-bold text-gray-900">
-                    {t('worker.noSavedTitle')}
-                  </h3>
-                  <p className="mt-1 max-w-sm text-xs text-gray-500 sm:text-sm">
-                    {t('worker.noSavedDesc')}
-                  </p>
-                </div>
+                <EmptyState
+                  icon={Bookmark}
+                  title={t('worker.noSavedTitle', 'No saved shifts yet')}
+                  description={t(
+                    'worker.noSavedDesc',
+                    'Bookmark shifts from Nearby Shifts to compare pay rates and apply later.'
+                  )}
+                  actionLabel="Browse Nearby Shifts"
+                  onAction={() => setActiveTab('nearby')}
+                  className="rounded-xl border border-dashed border-slate-200/80 bg-white"
+                />
               )}
             </>
           )}
@@ -1149,14 +1145,22 @@ export default function WorkerDashboard() {
           {activeTab === 'applications' && (
             <div className="space-y-4">
               {loadingMyApps ? (
-                <div className="glass-card p-12 flex flex-col items-center justify-center text-slate-400">
-                  <Loader2 className="h-7 w-7 animate-spin text-[#16A34A]" />
-                  <p className="mt-2 text-xs font-medium">{t('common.loading', 'Loading...')}</p>
-                </div>
+                <WorkerCardGridSkeleton
+                  count={4}
+                  className="grid grid-cols-1 md:grid-cols-2 gap-4"
+                />
               ) : myApplications.length === 0 ? (
-                <div className="glass-card p-10 text-center text-xs text-slate-500">
-                  {t('worker.noApplicationsDesc', 'Browse available shifts and apply directly with one tap.')}
-                </div>
+                <EmptyState
+                  icon={Briefcase}
+                  title={t('worker.noApplicationsTitle', 'No shift applications yet')}
+                  description={t(
+                    'worker.noApplicationsDesc',
+                    'Browse available shifts nearby and apply directly with one tap.'
+                  )}
+                  actionLabel="Find Shifts Nearby"
+                  onAction={() => setActiveTab('nearby')}
+                  className="rounded-xl border border-dashed border-slate-200/80 bg-white"
+                />
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {myApplications.map((app) => {

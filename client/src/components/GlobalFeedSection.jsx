@@ -8,8 +8,11 @@ import UserAvatar from './UserAvatar';
 import CustomSelect from './CustomSelect';
 import WorkPhotoLightbox from './WorkPhotoLightbox';
 import FollowButton from './FollowButton';
+import EmptyState from './EmptyState';
+import { FeedPostListSkeleton, ChatListSkeleton } from './Skeletons';
 import { resolveUploadUrl } from '../utils/mediaUrl';
 import { getPublicDisplayName, getPublicAvatar } from '../utils/displayName';
+import { toTitleCase } from '../utils/textFormat';
 import {
   Globe,
   Image as ImageIcon,
@@ -35,9 +38,9 @@ const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const ALLOWED_VIDEO_MIMES = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
 
 const ROLE_BADGES = {
-  worker: { label: 'Worker', cls: 'bg-emerald-50 text-[#15803D] border-emerald-200' },
-  employer: { label: 'Employer', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
-  student: { label: 'Student', cls: 'bg-violet-50 text-violet-700 border-violet-200' },
+  worker: { label: 'Worker', cls: 'bg-slate-100 text-slate-700 border-slate-200' },
+  employer: { label: 'Employer', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
+  student: { label: 'Student', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
   admin: { label: 'Admin', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
 };
 
@@ -514,7 +517,7 @@ export default function GlobalFeedSection({ onStartChat }) {
               <UserCheck className="h-3.5 w-3.5 text-[#16A34A]" />
               <span>{t('social.followRequests', 'Follow Requests')}</span>
               {pendingFollowRequestsCount > 0 && (
-                <span className="rounded-full bg-[#16A34A] px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white">
+                <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-white">
                   {pendingFollowRequestsCount}
                 </span>
               )}
@@ -581,11 +584,12 @@ export default function GlobalFeedSection({ onStartChat }) {
                       const rBadge = ROLE_BADGES[reqUser.role] || ROLE_BADGES.worker;
                       const reqName = getPublicDisplayName(reqUser);
                       const reqAvatar = getPublicAvatar(reqUser);
-                      const sub =
+                      const sub = toTitleCase(
                         reqUser.employerProfile?.companyName ||
-                        reqUser.studentProfile?.college ||
-                        reqUser.workerProfile?.trades?.[0] ||
-                        '';
+                          reqUser.studentProfile?.college ||
+                          reqUser.workerProfile?.trades?.[0] ||
+                          ''
+                      );
                       const isActing = respondingId === reqUser._id;
                       return (
                         <div
@@ -696,13 +700,16 @@ export default function GlobalFeedSection({ onStartChat }) {
 
               <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
                 {searchingPeople ? (
-                  <div className="flex items-center justify-center py-6">
-                    <Loader2 className="h-5 w-5 animate-spin text-[#16A34A]" />
-                  </div>
+                  <ChatListSkeleton count={3} />
                 ) : peopleResults.filter((p) => p.role !== 'admin').length === 0 ? (
-                  <div className="px-4 py-6 text-center text-xs text-slate-400">
-                    No members found matching your search.
-                  </div>
+                  <EmptyState
+                    icon={Search}
+                    title="No matching people or posts"
+                    description="Try searching a different name, trade, college, or company."
+                    actionLabel={peopleQuery.trim() ? 'Clear Search' : undefined}
+                    onAction={peopleQuery.trim() ? () => setPeopleQuery('') : undefined}
+                    compact
+                  />
                 ) : (
                   peopleResults
                     .filter((p) => p.role !== 'admin')
@@ -710,11 +717,12 @@ export default function GlobalFeedSection({ onStartChat }) {
                       const pBadge = ROLE_BADGES[person.role] || ROLE_BADGES.worker;
                       const pName = getPublicDisplayName(person);
                       const pAvatar = getPublicAvatar(person);
-                      const pSub =
+                      const pSub = toTitleCase(
                         person.employerProfile?.companyName ||
-                        person.studentProfile?.college ||
-                        person.workerProfile?.trades?.[0] ||
-                        '';
+                          person.studentProfile?.college ||
+                          person.workerProfile?.trades?.[0] ||
+                          ''
+                      );
                       const isPrivLocked = Boolean(
                         (person.isPrivate || person.isPrivateAccount) &&
                           person.followStatus !== 'following' &&
@@ -927,7 +935,7 @@ export default function GlobalFeedSection({ onStartChat }) {
             type="button"
             onClick={() => setRoleFilter(rf.id)}
             className={`rounded-full px-3.5 py-1.5 text-xs font-bold border transition ${roleFilter === rf.id
-              ? 'bg-[#16A34A] text-white border-[#15803D] shadow-2xs'
+              ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
               : 'bg-white text-slate-600 border-slate-200/90 hover:bg-slate-50 hover:text-slate-900'
               }`}
           >
@@ -938,21 +946,24 @@ export default function GlobalFeedSection({ onStartChat }) {
 
       {/* Feed Stream */}
       {loading ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white py-14">
-          <Loader2 className="h-7 w-7 animate-spin text-[#16A34A]" />
-          <p className="mt-2.5 text-xs font-medium text-slate-500">
-            {t('common.loading', 'Loading...')}
-          </p>
-        </div>
+        <FeedPostListSkeleton count={3} />
       ) : posts.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white py-14 px-6 text-center">
-          <div className="h-12 w-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-[#16A34A]">
-            <Globe className="h-6 w-6" />
-          </div>
-          <p className="mt-3 text-sm font-bold text-slate-800">
-            {t('feed.noPostsYet', 'No posts yet — be the first to share an update!')}
-          </p>
-        </div>
+        <EmptyState
+          icon={Globe}
+          title={
+            roleFilter !== 'all'
+              ? 'No matching people or posts'
+              : t('feed.noPostsYet', 'No posts yet — be the first to share an update!')
+          }
+          description={
+            roleFilter !== 'all'
+              ? 'No posts match the selected role filter yet.'
+              : 'Share an update, completed job photo, or hiring announcement above.'
+          }
+          actionLabel={roleFilter !== 'all' ? 'Clear Search' : undefined}
+          onAction={roleFilter !== 'all' ? () => setRoleFilter('all') : undefined}
+          className="rounded-xl border border-dashed border-slate-200/80 bg-white"
+        />
       ) : (
         <div className="space-y-4">
           {posts.map((post) => {
@@ -974,11 +985,12 @@ export default function GlobalFeedSection({ onStartChat }) {
                 !isAuthor &&
                 !isAdmin
             );
-            const subtitle =
+            const subtitle = toTitleCase(
               author.employerProfile?.companyName ||
-              author.studentProfile?.college ||
-              author.workerProfile?.localTrades?.[0] ||
-              '';
+                author.studentProfile?.college ||
+                author.workerProfile?.localTrades?.[0] ||
+                ''
+            );
             const resolvedMediaUrl = post.mediaUrl ? resolveUploadUrl(post.mediaUrl) : '';
 
             return (

@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import API from '../../api/axios';
 import { resolveMediaUrl } from '../../utils/mediaUrl';
 import { WORKER_TRADE_CATEGORIES } from '../../constants/workerTradeCategories';
+import EmptyState from '../EmptyState';
 import {
   Camera,
   Film,
@@ -28,6 +29,7 @@ export default function WorkSamplesManager({ user, updateUser, onNotify }) {
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [lightboxItem, setLightboxItem] = useState(null);
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     return () => {
@@ -154,6 +156,7 @@ export default function WorkSamplesManager({ user, updateUser, onNotify }) {
             <Plus className="h-3.5 w-3.5 text-[#16A34A]" />
             <span>{selectedFile ? selectedFile.name : 'Choose Photo or Short Video (max 20 MB)'}</span>
             <input
+              ref={fileInputRef}
               type="file"
               accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
               onChange={handleFileChange}
@@ -199,9 +202,14 @@ export default function WorkSamplesManager({ user, updateUser, onNotify }) {
 
       {/* Portfolio Grid */}
       {workSamples.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500">
-          No proof-of-work samples uploaded yet. Add your first photo or short clip above!
-        </div>
+        <EmptyState
+          icon={Camera}
+          title="Showcase your best work"
+          description="Upload photos or short clips of completed jobs to earn Employer Verified badges."
+          actionLabel="Upload First Photo or Video"
+          onAction={() => fileInputRef.current?.click()}
+          className="rounded-xl border border-dashed border-slate-200 bg-white"
+        />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {workSamples.map((sample) => (
@@ -265,7 +273,7 @@ export default function WorkSamplesManager({ user, updateUser, onNotify }) {
       {/* Lightbox Modal */}
       {lightboxItem && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]"
           onClick={() => setLightboxItem(null)}
         >
           <div

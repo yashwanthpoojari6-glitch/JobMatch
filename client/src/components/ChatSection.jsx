@@ -8,6 +8,8 @@ import FollowButton from './FollowButton';
 import WorkPhotoLightbox from './WorkPhotoLightbox';
 import VoiceRecorder from './VoiceRecorder';
 import CompactAudioPlayer from './CompactAudioPlayer';
+import EmptyState from './EmptyState';
+import { ChatListSkeleton } from './Skeletons';
 import { resolveUploadUrl } from '../utils/mediaUrl';
 import { getPublicDisplayName, getPublicAvatar } from '../utils/displayName';
 import {
@@ -36,9 +38,9 @@ const ALLOWED_CHAT_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp
 const ALLOWED_CHAT_VIDEO_MIMES = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
 
 const ROLE_PILLS = {
-  worker: { label: 'Worker', cls: 'bg-emerald-50 text-[#15803D] border-emerald-200' },
-  employer: { label: 'Employer', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
-  student: { label: 'Student', cls: 'bg-violet-50 text-violet-700 border-violet-200' },
+  worker: { label: 'Worker', cls: 'bg-slate-100 text-slate-700 border-slate-200' },
+  employer: { label: 'Employer', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
+  student: { label: 'Student', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
   admin: { label: 'Admin', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
 };
 
@@ -728,13 +730,14 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
 
             <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
               {loadingDirectory ? (
-                <div className="flex items-center justify-center py-10">
-                  <Loader2 className="h-5 w-5 animate-spin text-[#16A34A]" />
-                </div>
+                <ChatListSkeleton count={4} />
               ) : directoryUsers.length === 0 ? (
-                <div className="py-10 px-4 text-center text-xs text-slate-400">
-                  No matching users found.
-                </div>
+                <EmptyState
+                  icon={Search}
+                  title="No matching people found"
+                  description="Try searching another name, trade, college, or company."
+                  compact
+                />
               ) : (
                 directoryUsers.map((u) => {
                   const rPill = ROLE_PILLS[u.role] || ROLE_PILLS.worker;
@@ -802,24 +805,19 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
 
             <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
               {loadingConvs ? (
-                <div className="flex items-center justify-center py-12">
-                  <Loader2 className="h-5 w-5 animate-spin text-[#16A34A]" />
-                </div>
+                <ChatListSkeleton count={5} />
               ) : filteredConversations.length === 0 ? (
-                <div className="px-5 py-12 text-center">
-                  <div className="mx-auto h-10 w-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-[#16A34A]">
-                    <MessageSquare className="h-5 w-5" />
-                  </div>
-                  <p className="mt-3 text-xs font-bold text-slate-800">
-                    {t('chat.noConversations', 'No conversations yet')}
-                  </p>
-                  <p className="mt-1 text-[11px] text-slate-400">
-                    {t(
-                      'chat.noConversationsDesc',
-                      'Click New Chat to message any Worker, Employer, Student, or Admin in real time.'
-                    )}
-                  </p>
-                </div>
+                <EmptyState
+                  icon={MessageSquare}
+                  title={t('chat.noConversations', 'No conversations yet')}
+                  description={t(
+                    'chat.noConversationsDesc',
+                    'Message any Worker, Employer, Student, or Admin in real time.'
+                  )}
+                  actionLabel={t('chat.newChat', 'Start a New Chat')}
+                  onAction={() => setNewChatOpen(true)}
+                  compact
+                />
               ) : (
                 filteredConversations.map((conv) => {
                   const other = conv.otherParticipant || {};
@@ -903,20 +901,17 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
         }`}
       >
         {!activeConv ? (
-          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
-            <div className="h-14 w-14 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-[#16A34A]">
-              <MessageSquare className="h-7 w-7" />
-            </div>
-            <h3 className="mt-3 text-sm font-extrabold text-slate-800">
-              {t('chat.selectConversation', 'Select a conversation to start messaging')}
-            </h3>
-            <p className="mt-1 max-w-xs text-xs text-slate-500">
-              {t(
-                'chat.noConversationsDesc',
-                'Click New Chat to message any Worker, Employer, Student, or Admin in real time.'
-              )}
-            </p>
-          </div>
+          <EmptyState
+            icon={MessageSquare}
+            title={t('chat.selectConversation', 'Select a conversation')}
+            description={t(
+              'chat.noConversationsDesc',
+              'Choose an existing conversation on the left or start a new chat in real time.'
+            )}
+            actionLabel={t('chat.newChat', 'Start a New Chat')}
+            onAction={() => setNewChatOpen(true)}
+            className="flex-1"
+          />
         ) : (
           <>
             {/* Active Chat Header */}

@@ -37,7 +37,7 @@ router.patch('/availability', protect, authorize('worker'), async (req, res) => 
     }
     if (!user.workerProfile) user.workerProfile = {};
 
-    const { isAvailableNow, lng, lat, city, pincode, tradeCategory } = req.body;
+    const { isAvailableNow, lng, lat, city, pincode, tradeCategory, locationLabel } = req.body;
     const nextAvailable =
       typeof isAvailableNow === 'boolean' ? isAvailableNow : !user.isAvailableNow;
 
@@ -46,6 +46,10 @@ router.patch('/availability', protect, authorize('worker'), async (req, res) => 
     user.workerProfile.availableToday = nextAvailable;
     user.lastAvailableAt = new Date();
     user.workerProfile.availabilityUpdatedAt = user.lastAvailableAt;
+
+    if (locationLabel !== undefined && String(locationLabel).trim()) {
+      user.locationLabel = String(locationLabel).trim().slice(0, 120);
+    }
 
     if (city !== undefined) {
       const cleanCity = String(city || '').trim().toLowerCase();

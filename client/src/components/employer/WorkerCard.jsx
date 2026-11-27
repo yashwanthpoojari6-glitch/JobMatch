@@ -5,6 +5,9 @@ import FollowButton from '../FollowButton';
 import CompactAudioPlayer from '../CompactAudioPlayer';
 import { normalizeIndianPhone, buildWhatsAppUrl } from '../../utils/contactLinks';
 import { resolveUploadUrl } from '../../utils/mediaUrl';
+import { getPublicDisplayName } from '../../utils/displayName';
+import { toTitleCase } from '../../utils/textFormat';
+import { formatLocationLabel } from '../../utils/locationFormat';
 import {
   MoreHorizontal,
   MessageSquare,
@@ -54,6 +57,7 @@ export default function WorkerCard({
 
   if (!worker) return null;
 
+  const workerName = getPublicDisplayName(worker, 'Worker');
   const wp = worker.workerProfile || {};
   const rc = worker.rateCard || {};
   const isLocked = Boolean(worker.isLocked || (worker.isPrivate && !worker.canViewDetails));
@@ -62,22 +66,25 @@ export default function WorkerCard({
     ? buildWhatsAppUrl(
         worker.phone,
         waMessage ||
-          `Hello ${worker.name}, I found your profile on JobMatch and have a shift available. Are you free to report?`
+          `Hello ${workerName}, I found your profile on JobMatch and have a shift available. Are you free to report?`
       )
     : '';
 
   const workerType = wp.workerType || 'local';
-  const typeLabel =
+  const typeLabel = toTitleCase(
     worker.primaryTrade ||
-    rc.primaryTrade ||
-    worker.tradeCategory ||
-    (workerType === 'skilled' ? 'Skilled' : workerType === 'both' ? 'Dual-Track' : 'Local Daily');
+      rc.primaryTrade ||
+      worker.tradeCategory ||
+      (workerType === 'skilled' ? 'Skilled' : workerType === 'both' ? 'Dual-Track' : 'Local Daily')
+  );
 
   const trades = Array.isArray(wp.localTrades) ? wp.localTrades : worker.localTrades || [];
   const skills = Array.isArray(wp.skills) ? wp.skills : [];
-  const allPills = Array.from(new Set([...trades, ...skills].filter(Boolean)));
-  const visiblePills = allPills.slice(0, MAX_SKILL_PILLS);
-  const overflow = allPills.length - visiblePills.length;
+  const formattedPills = Array.from(
+    new Set([...trades, ...skills].map((item) => toTitleCase(item)).filter(Boolean))
+  );
+  const visiblePills = formattedPills.slice(0, MAX_SKILL_PILLS);
+  const overflow = formattedPills.length - visiblePills.length;
 
   const dailyRate = Number(worker.dailyRate || rc.dailyRate || wp.expectedDailyWage || 0);
   const hourlyRate = Number(worker.hourlyRate || rc.hourlyRate || 0);
@@ -90,7 +97,8 @@ export default function WorkerCard({
 
   const reliability = worker.reliabilityScore ?? 50;
   const isVerified = Boolean(wp.isVerifiedWorker || worker.isVerifiedWorker);
-  const city = [worker.city, worker.pincode].filter(Boolean).join(' • ');
+  const cityLabel = formatLocationLabel(worker);
+  const city = [cityLabel, worker.pincode].filter(Boolean).join(' • ');
   const canMessage = worker.canMessage !== false;
   const photos = Array.isArray(wp.workPhotos) ? wp.workPhotos : [];
 
@@ -107,11 +115,11 @@ export default function WorkerCard({
         {/* Header */}
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-3 min-w-0">
-            <UserAvatar src={worker.avatarUrl} name={worker.name} size="md" />
+            <UserAvatar src={worker.avatarUrl} name={workerName} size="md" />
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 min-w-0">
-                <h3 className="text-sm font-bold text-slate-900 truncate capitalize">
-                  {worker.name}
+                <h3 className="text-sm font-bold text-slate-900 truncate">
+                  {workerName}
                 </h3>
                 {isVerified && !isLocked && (
                   <ShieldCheck
@@ -122,7 +130,7 @@ export default function WorkerCard({
               </div>
               <p className="text-xs text-slate-500 truncate">
                 {isLocked ? 'Private Account' : typeLabel}
-                {!isLocked && city && <span className="capitalize"> • {city}</span>}
+                {!isLocked && city && <span> • {city}</span>}
               </p>
             </div>
           </div>
@@ -213,6 +221,7 @@ export default function WorkerCard({
               initialStatus={worker.followStatus}
               isFollowedBy={Boolean(worker.isFollowedBy)}
               size="sm"
+              variant="primary"
               className="flex-1"
             />
             <button

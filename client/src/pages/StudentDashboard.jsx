@@ -16,6 +16,8 @@ import GlobalFeedSection from '../components/GlobalFeedSection';
 import ChatSection from '../components/ChatSection';
 import NotificationsSection from '../components/NotificationsSection';
 import FollowButton from '../components/FollowButton';
+import { getPublicDisplayName } from '../utils/displayName';
+import { toTitleCase } from '../utils/textFormat';
 import {
   DEGREE_CATEGORIES,
   GRADUATION_YEARS,
@@ -1158,7 +1160,6 @@ export default function StudentDashboard() {
       label: t('feed.globalFeed', 'Global Feed'),
       labelKey: 'feed.globalFeed',
       icon: Globe,
-      liveDot: true,
     },
     {
       id: 'notifications',
@@ -1227,10 +1228,10 @@ export default function StudentDashboard() {
             <UserAvatar src={user?.avatarUrl} name={user?.name} size="lg" className="mt-0.5" />
             <div>
               <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight leading-tight">
-                Welcome back, {user?.name || 'Student Developer'}
+                Welcome back, {getPublicDisplayName(user, 'Student Developer')}
               </h1>
               <p className="text-xs text-slate-500 mt-0.5">
-                {profile.college ? `${profile.college}${profile.degree ? ` • ${profile.degree}` : ''}` : 'Showcase verified LeetCode stats, GitHub builds, and compete in the Student Talent Arena.'}
+                {profile.college ? `${toTitleCase(profile.college)}${profile.degree ? ` • ${toTitleCase(profile.degree)}` : ''}` : 'Showcase verified LeetCode stats, GitHub builds, and compete in the Student Talent Arena.'}
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
                 <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
@@ -2554,7 +2555,7 @@ export default function StudentDashboard() {
                   <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200/90 px-3 py-1 text-[11px] font-bold text-amber-900">
                     <Trophy className="h-3.5 w-3.5 text-amber-600 shrink-0" />
                     <span>{t('arena.lastWeekChampion', "Last Week's #1")}:</span>
-                    <span className="font-extrabold">{arenaMeta.lastWeekChampion.name}</span>
+                    <span className="font-extrabold">{toTitleCase(arenaMeta.lastWeekChampion.name)}</span>
                     <span className="text-amber-700">(+{arenaMeta.lastWeekChampion.weeklyXP || 0} XP)</span>
                   </div>
                 )}
@@ -2573,7 +2574,7 @@ export default function StudentDashboard() {
                       #2 SILVER
                     </span>
                     <h3 className="mt-3 font-extrabold text-base text-stone-900 flex items-center justify-center gap-1.5">
-                      <span>{leaderboard[1]?.name}</span>
+                      <span>{getPublicDisplayName(leaderboard[1], 'Student')}</span>
                       {Boolean(leaderboard[1]?.studentProfile?.leetcode?.ownershipVerified || leaderboard[1]?.studentProfile?.codingProfiles?.leetcodeVerified) && (
                         <span title="Verified LeetCode Owner" className="inline-flex text-emerald-600">
                           <ShieldCheck className="h-4 w-4" />

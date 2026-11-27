@@ -1,7 +1,9 @@
+import { toTitleCase } from './textFormat';
+
 export function getPublicDisplayName(entity, fallback = 'Member') {
   if (!entity || typeof entity !== 'object') return fallback;
   if (entity.role === 'admin') return 'Admin';
-  return entity.name || fallback;
+  return toTitleCase(entity.name) || fallback;
 }
 
 export function getPublicAvatar(entity) {

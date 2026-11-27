@@ -58,6 +58,10 @@ import NotificationsSection from '../components/NotificationsSection';
 import FollowButton from '../components/FollowButton';
 import LiveShiftRadarPanel from '../components/employer/LiveShiftRadarPanel';
 import WorkerCard from '../components/employer/WorkerCard';
+import EmptyState from '../components/EmptyState';
+import { WorkerCardGridSkeleton } from '../components/Skeletons';
+import { getPublicDisplayName } from '../utils/displayName';
+import { toTitleCase } from '../utils/textFormat';
 import CompactAudioPlayer from '../components/CompactAudioPlayer';
 import { POPULAR_LOCAL_TRADES } from '../constants/localTradesCatalog';
 import {
@@ -771,7 +775,6 @@ export default function EmployerDashboard() {
       label: t('feed.globalFeed', 'Global Feed'),
       labelKey: 'feed.globalFeed',
       icon: Globe,
-      liveDot: true,
     },
     {
       id: 'notifications',
@@ -905,7 +908,7 @@ export default function EmployerDashboard() {
             />
             <div>
               <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight leading-tight">
-                Welcome back, {user?.employerProfile?.companyName || user?.name || 'Employer'}
+                Welcome back, {toTitleCase(user?.employerProfile?.companyName) || getPublicDisplayName(user, 'Employer')}
               </h1>
               <p className="text-xs text-slate-500 mt-0.5">
                 {t('employer.manageOrgSub', 'Manage your multi-worker job postings and coordinate directly with local applicants')}
@@ -1629,7 +1632,7 @@ export default function EmployerDashboard() {
                                 />
                                 <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                                   <h3 className="text-base font-bold text-gray-900 truncate">
-                                    {app.worker?.name || 'Worker'}
+                                    {getPublicDisplayName(app.worker, 'Worker')}
                                   </h3>
                                   {app.worker?.workerProfile?.isVerifiedWorker && (
                                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
@@ -1768,7 +1771,7 @@ export default function EmployerDashboard() {
                                       key={idx}
                                       className="rounded-md bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700"
                                     >
-                                      {s}
+                                      {toTitleCase(s)}
                                     </span>
                                   ))}
                                 </div>
@@ -1964,9 +1967,7 @@ export default function EmployerDashboard() {
 
                 {/* Workers Grid */}
                 {loadingReadyWorkers ? (
-                  <div className="flex min-h-[280px] items-center justify-center rounded-3xl border border-dashed border-gray-200 bg-white p-12">
-                    <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
-                  </div>
+                  <WorkerCardGridSkeleton count={6} />
                 ) : readyWorkers.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                     {readyWorkers.map((worker) => (
@@ -1989,13 +1990,12 @@ export default function EmployerDashboard() {
                     ))}
                   </div>
                 ) : (
-                  <div className="flex min-h-[250px] flex-col items-center justify-center rounded-3xl border border-dashed border-gray-300 bg-white p-8 text-center">
-                    <Zap className="h-8 w-8 text-gray-300" />
-                    <p className="mt-2 text-sm font-semibold text-gray-700">No workers available today matching filter</p>
-                    <p className="text-xs text-gray-500">
-                      Workers who toggle "Available Now" will immediately appear here for same-day hiring.
-                    </p>
-                  </div>
+                  <EmptyState
+                    icon={Zap}
+                    title="No workers available today matching filter"
+                    description='Workers who toggle "Available Now" will immediately appear here for same-day hiring.'
+                    className="rounded-xl border border-dashed border-slate-200/80 bg-white"
+                  />
                 )}
               </div>
             )}
@@ -2305,8 +2305,14 @@ export default function EmployerDashboard() {
 
                 {/* Student Portfolio Modal for Employer */}
                 {selectedStudent && (
-                  <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/60 backdrop-blur-xs overflow-y-auto">
-                    <div className="relative w-full max-w-2xl rounded-3xl bg-white p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
+                  <div
+                    className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-[2px] overflow-y-auto"
+                    onClick={() => setSelectedStudent(null)}
+                  >
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="relative w-full max-w-2xl rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto"
+                    >
                       <button
                         type="button"
                         onClick={() => setSelectedStudent(null)}
@@ -2320,9 +2326,11 @@ export default function EmployerDashboard() {
                             {selectedStudent.name?.charAt(0)?.toUpperCase()}
                           </div>
                           <div>
-                            <h3 className="text-lg font-bold text-stone-900">{selectedStudent.name}</h3>
+                            <h3 className="text-lg font-bold text-stone-900">
+                              {getPublicDisplayName(selectedStudent, 'Student')}
+                            </h3>
                             <p className="text-xs text-stone-500">
-                              {selectedStudent.studentProfile?.college || 'University'} • {selectedStudent.studentProfile?.degree}
+                              {toTitleCase(selectedStudent.studentProfile?.college || 'University')} • {toTitleCase(selectedStudent.studentProfile?.degree)}
                             </p>
                           </div>
                         </div>
@@ -2341,9 +2349,9 @@ export default function EmployerDashboard() {
                             href={getStudentWhatsAppUrl(selectedStudent.phone, selectedStudent.name)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366]/10 border border-[#25D366]/40 px-3 py-1.5 font-semibold text-[#128C7E] hover:bg-[#25D366]/20"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 transition"
                           >
-                            <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
+                            <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
                             Message on WhatsApp
                           </a>
 
@@ -2482,11 +2490,11 @@ export default function EmployerDashboard() {
                 {/* 1-Tap Worker Endorsement Modal */}
                 {endorseWorkerTarget && (
                   <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]"
                     onClick={() => setEndorseWorkerTarget(null)}
                   >
                     <div
-                      className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-4"
+                      className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xl space-y-4"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="flex items-center justify-between border-b border-stone-100 pb-2">
@@ -2543,8 +2551,14 @@ export default function EmployerDashboard() {
 
                 {/* Edit Organization Modal */}
                 {editCompanyModalOpen && (
-                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-                    <div className="relative w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl space-y-4">
+                  <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]"
+                    onClick={() => setEditCompanyModalOpen(false)}
+                  >
+                    <div
+                      onClick={(e) => e.stopPropagation()}
+                      className="relative w-full max-w-lg rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xl space-y-4"
+                    >
                       <button
                         onClick={() => setEditCompanyModalOpen(false)}
                         className="absolute top-5 right-5 text-stone-400 hover:text-stone-700 transition"

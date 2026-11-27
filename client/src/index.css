@@ -480,3 +480,16 @@ html[data-theme="dark"] .geo-map-road-major {
     transform: none !important;
   }
 }
+
+/* Global accessible keyboard focus-visible rings */
+@layer base {
+  button:focus-visible,
+  a:focus-visible,
+  input:not([data-bare-input="true"]):focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  [role="button"]:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px rgba(22, 163, 74, 0.45);
+  }
+}
