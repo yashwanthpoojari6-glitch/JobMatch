@@ -90,6 +90,7 @@ app.use('/api/users', require('./routes/userRoutes'));
 app.use('/api/feed', require('./routes/feedRoutes'));
 app.use('/api/chat', require('./routes/chatRoutes'));
 app.use('/api/social', require('./routes/socialRoutes'));
+app.use('/api/notifications', require('./routes/notificationRoutes'));
 app.use('/api/radar', require('./routes/shiftRadarRoutes'));
 
 // ---------------------------------------------------------------------------

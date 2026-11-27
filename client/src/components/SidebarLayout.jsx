@@ -7,6 +7,7 @@ import SettingsModal from './SettingsModal';
 import { applyAppTheme } from '../utils/theme';
 import LanguageSwitcher from './LanguageSwitcher';
 import UserAvatar from './UserAvatar';
+import { getPublicDisplayName, getPublicAvatar } from '../utils/displayName';
 import {
   LogOut,
   Menu,
@@ -181,10 +182,13 @@ export default function SidebarLayout({
                       </span>
                     ) : tab.badge !== undefined && tab.badge !== null ? (
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold shrink-0 transition-colors ${isActive
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-slate-100 text-slate-600 group-hover:bg-emerald-50 group-hover:text-emerald-700'
-                          }`}
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 transition-colors ${
+                          tab.badgeVariant === 'danger'
+                            ? 'bg-rose-500 text-white shadow-2xs'
+                            : isActive
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-slate-100 text-slate-600 group-hover:bg-emerald-50 group-hover:text-emerald-700'
+                        }`}
                       >
                         {tab.badge}
                       </span>
@@ -335,17 +339,17 @@ export default function SidebarLayout({
               type="button"
               onClick={() => hasProfileTab && handleSelectTab('profile')}
               className="group flex items-center gap-2 rounded-xl border border-transparent hover:border-emerald-200/80 hover:bg-emerald-50/50 pl-1.5 pr-2.5 py-1 transition-all text-left"
-              title={hasProfileTab ? t('profile.myProfile', 'My Profile') : user?.name}
+              title={hasProfileTab ? t('profile.myProfile', 'My Profile') : getPublicDisplayName(user, 'User')}
             >
               <UserAvatar
-                src={user?.avatarUrl}
-                name={user?.name}
+                src={getPublicAvatar(user)}
+                name={getPublicDisplayName(user, 'User')}
                 size="sm"
                 className="group-hover:scale-105 transition-transform"
               />
               <div className="hidden sm:block leading-tight max-w-[130px]">
                 <div className="text-xs font-bold text-slate-900 truncate">
-                  {user?.name || 'User'}
+                  {getPublicDisplayName(user, 'User')}
                 </div>
                 {userSublabel && (
                   <div className="text-[10.5px] text-slate-400 truncate">

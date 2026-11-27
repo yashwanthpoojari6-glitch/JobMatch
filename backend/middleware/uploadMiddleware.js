@@ -21,6 +21,10 @@ const ALLOWED_AUDIO_MIME_TYPES = new Set([
   'video/webm',
   'video/mp4',
 ]);
+const ALLOWED_CHAT_MIME_TYPES = new Set([
+  ...ALLOWED_FEED_MIME_TYPES,
+  ...ALLOWED_AUDIO_MIME_TYPES,
+]);
 
 function normalizeMime(mimetype) {
   return String(mimetype || '')
@@ -58,6 +62,15 @@ const audioFileFilter = (_req, file, cb) => {
   cb(null, true);
 };
 
+const chatFileFilter = (_req, file, cb) => {
+  if (!ALLOWED_CHAT_MIME_TYPES.has(normalizeMime(file.mimetype))) {
+    const err = new Error('Only JPG, PNG, WebP images, MP4/WebM/MOV videos, or audio notes are allowed.');
+    err.statusCode = 400;
+    return cb(err, false);
+  }
+  cb(null, true);
+};
+
 const upload = multer({
   storage: memoryStorage,
   fileFilter,
@@ -84,9 +97,9 @@ const feedUpload = multer({
 
 const chatMediaUpload = multer({
   storage: memoryStorage,
-  fileFilter: feedFileFilter,
+  fileFilter: chatFileFilter,
   limits: {
-    fileSize: 20 * 1024 * 1024, // 20 MB max for 1-on-1 chat media
+    fileSize: 20 * 1024 * 1024, // 20 MB max for 1-on-1 chat media & voice notes
   },
 });
 
@@ -103,6 +116,14 @@ const voiceIntroUpload = multer({
   fileFilter: audioFileFilter,
   limits: {
     fileSize: 5 * 1024 * 1024, // 5 MB max for 15-second voice intro
+  },
+});
+
+const voiceNoteUpload = multer({
+  storage: memoryStorage,
+  fileFilter: audioFileFilter,
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5 MB max for job application voice note
   },
 });
 
@@ -155,6 +176,11 @@ const handleVoiceIntroUpload = wrapSingleMulter(
   'audio',
   'Voice intro audio exceeds the 5 MB maximum file size limit.'
 );
+const handleVoiceNoteUpload = wrapSingleMulter(
+  voiceNoteUpload,
+  'voiceNote',
+  'Voice note exceeds the 5 MB maximum file size limit.'
+);
 
 module.exports = {
   upload,
@@ -163,10 +189,12 @@ module.exports = {
   chatMediaUpload,
   workSampleUpload,
   voiceIntroUpload,
+  voiceNoteUpload,
   handleSingleUpload,
   handleAvatarUpload,
   handleFeedUpload,
   handleChatMediaUpload,
   handleWorkSampleUpload,
   handleVoiceIntroUpload,
+  handleVoiceNoteUpload,
 };

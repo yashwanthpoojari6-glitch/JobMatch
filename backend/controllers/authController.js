@@ -372,8 +372,14 @@ const loginUser = async (req, res) => {
       }
       query = { phone: cleanPhone };
     } else if (name && name.trim()) {
-      // Case-insensitive exact match for admin username
-      query = { name: new RegExp(`^${name.trim()}$`, 'i') };
+      const cleanName = name.trim();
+      const escaped = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      query = {
+        $or: [
+          { name: new RegExp(`^${escaped}$`, 'i') },
+          { role: 'admin', adminLoginAlias: cleanName.toLowerCase() },
+        ],
+      };
     }
 
     if (!query) {
@@ -429,10 +435,9 @@ const loginUser = async (req, res) => {
 // =============================================================================
 const getMe = async (req, res) => {
   try {
-    // req.user is already attached by the protect middleware (password excluded)
     res.status(200).json({
       success: true,
-      data: req.user,
+      data: serializeUser(req.user),
     });
   } catch (error) {
     console.error('GetMe Error:', error);

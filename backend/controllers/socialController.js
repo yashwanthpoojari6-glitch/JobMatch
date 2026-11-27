@@ -1,6 +1,14 @@
 const mongoose = require('mongoose');
 const User = require('../models/User');
+const Notification = require('../models/Notification');
 const { serializeUser } = require('../utils/profileHelpers');
+const {
+  sanitizeAdminIdentity,
+  isTargetPrivate,
+  canViewPrivateUser,
+  getFollowStatus,
+} = require('../utils/privacyHelpers');
+const { createAndEmitNotification } = require('../utils/notificationHelpers');
 
 // =============================================================================
 // @desc    Instagram-style people search with live followStatus & privacy info
@@ -12,6 +20,7 @@ const searchPeople = async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     const filter = {
       _id: { $ne: req.user._id },
+      role: { $ne: 'admin' },
       status: 'active',
     };
 
@@ -30,52 +39,53 @@ const searchPeople = async (req, res) => {
     const limitNum = q ? 15 : 8;
     const rawUsers = await User.find(filter)
       .select(
-        '_id name role avatarUrl isPrivateAccount followers workerProfile.isVerifiedWorker workerProfile.localTrades employerProfile.companyName studentProfile.college'
+        '_id name role avatarUrl isPrivate isPrivateAccount dmPrivacy followers followRequests followRequestsReceived workerProfile.isVerifiedWorker workerProfile.localTrades employerProfile.companyName studentProfile.college'
       )
       .sort({ updatedAt: -1 })
       .limit(limitNum)
       .lean();
 
-    const myFollowingSet = new Set(
-      (Array.isArray(req.user.following) ? req.user.following : []).map((id) => String(id))
-    );
-    const myRequestedSet = new Set(
-      (Array.isArray(req.user.followRequestsSent) ? req.user.followRequestsSent : []).map((id) =>
-        String(id)
-      )
-    );
     const myFollowersSet = new Set(
       (Array.isArray(req.user.followers) ? req.user.followers : []).map((id) => String(id))
     );
 
-    const users = rawUsers.map((u) => {
+    const users = rawUsers.map((raw) => {
+      const u = sanitizeAdminIdentity(raw);
       const uid = String(u._id);
-      const followStatus = myFollowingSet.has(uid)
-        ? 'following'
-        : myRequestedSet.has(uid)
-          ? 'requested'
-          : 'none';
+      const isPriv = isTargetPrivate(u);
+      const followStatus = getFollowStatus(req.user, u);
+      const canView = canViewPrivateUser(req.user, u);
+      const canMessage =
+        req.user.role === 'admin' ||
+        (canView && ((u.dmPrivacy || 'public') === 'public' || followStatus === 'following'));
       const trades = Array.isArray(u.workerProfile?.localTrades)
         ? u.workerProfile.localTrades
         : [];
+
       return {
         _id: u._id,
         name: u.name,
         role: u.role,
         avatarUrl: u.avatarUrl || '',
-        isPrivateAccount: Boolean(u.isPrivateAccount),
+        avatar: u.avatarUrl || '',
+        isPrivate: isPriv,
+        isPrivateAccount: isPriv,
+        isLocked: !canView,
+        canViewDetails: canView,
+        canMessage,
         followersCount: Array.isArray(u.followers) ? u.followers.length : 0,
         followStatus,
         isFollowedBy: myFollowersSet.has(uid),
-        workerProfile: u.workerProfile
-          ? {
-              isVerifiedWorker: Boolean(u.workerProfile.isVerifiedWorker),
-              trades,
-              localTrades: trades,
-            }
-          : undefined,
-        employerProfile: u.employerProfile,
-        studentProfile: u.studentProfile,
+        workerProfile:
+          canView && u.workerProfile
+            ? {
+                isVerifiedWorker: Boolean(u.workerProfile.isVerifiedWorker),
+                trades,
+                localTrades: trades,
+              }
+            : undefined,
+        employerProfile: canView ? u.employerProfile : undefined,
+        studentProfile: canView ? u.studentProfile : undefined,
       };
     });
 
@@ -104,7 +114,7 @@ const toggleFollow = async (req, res) => {
     }
 
     const target = await User.findById(targetUserId).select(
-      '_id name followers dmPrivacy isPrivateAccount followRequestsReceived'
+      '_id name role followers dmPrivacy isPrivate isPrivateAccount followRequests followRequestsReceived'
     );
     if (!target) {
       return res.status(404).json({ success: false, message: 'Target user not found.' });
@@ -117,6 +127,8 @@ const toggleFollow = async (req, res) => {
     const alreadyRequested =
       (Array.isArray(req.user.followRequestsSent) &&
         req.user.followRequestsSent.some((id) => String(id) === String(targetUserId))) ||
+      (Array.isArray(target.followRequests) &&
+        target.followRequests.some((id) => String(id) === String(myId))) ||
       (Array.isArray(target.followRequestsReceived) &&
         target.followRequestsReceived.some((id) => String(id) === String(myId)));
 
@@ -124,20 +136,22 @@ const toggleFollow = async (req, res) => {
     let followStatus = 'none';
     let updatedMe;
     let updatedTarget;
+    const senderName = req.user.role === 'admin' ? 'Admin' : req.user.name;
 
     if (alreadyFollowing) {
       // Case A: Unfollow
       [updatedMe, updatedTarget] = await Promise.all([
         User.findByIdAndUpdate(
           myId,
-          { $pull: { following: target._id } },
+          { $pull: { following: target._id, followRequestsSent: target._id } },
           { new: true }
         ).select('following followRequestsSent'),
         User.findByIdAndUpdate(
           target._id,
-          { $pull: { followers: myId } },
+          { $pull: { followers: myId, followRequests: myId, followRequestsReceived: myId } },
           { new: true }
-        ).select('followers followRequestsReceived'),
+        ).select('followers followRequests followRequestsReceived'),
+        Notification.deleteMany({ recipient: target._id, sender: myId, type: 'follow_request' }),
       ]);
       followStatus = 'none';
 
@@ -159,20 +173,33 @@ const toggleFollow = async (req, res) => {
         ).select('following followRequestsSent'),
         User.findByIdAndUpdate(
           target._id,
-          { $pull: { followRequestsReceived: myId } },
+          { $pull: { followRequests: myId, followRequestsReceived: myId } },
           { new: true }
-        ).select('followers followRequestsReceived'),
+        ).select('followers followRequests followRequestsReceived'),
+        Notification.deleteMany({ recipient: target._id, sender: myId, type: 'follow_request' }),
       ]);
       followStatus = 'none';
+
+      const pendingCount = Array.from(
+        new Set([
+          ...(updatedTarget?.followRequests || []).map(String),
+          ...(updatedTarget?.followRequestsReceived || []).map(String),
+        ])
+      ).length;
+      const unreadCount = await Notification.countDocuments({ recipient: target._id, isRead: false });
 
       if (io) {
         io.to(`user:${String(target._id)}`).emit('follow_request_received', {
           requesterId: String(myId),
-          pendingCount: updatedTarget?.followRequestsReceived?.length || 0,
+          pendingCount,
           cancelled: true,
         });
+        io.to(`user:${String(target._id)}`).emit('notifications_sync', {
+          unreadCount,
+          pendingCount,
+        });
       }
-    } else if (target.isPrivateAccount) {
+    } else if (isTargetPrivate(target)) {
       // Case C: Private account -> Send follow request
       [updatedMe, updatedTarget] = await Promise.all([
         User.findByIdAndUpdate(
@@ -182,34 +209,63 @@ const toggleFollow = async (req, res) => {
         ).select('following followRequestsSent'),
         User.findByIdAndUpdate(
           target._id,
-          { $addToSet: { followRequestsReceived: myId } },
+          { $addToSet: { followRequests: myId, followRequestsReceived: myId } },
           { new: true }
-        ).select('followers followRequestsReceived'),
+        ).select('followers followRequests followRequestsReceived'),
       ]);
       followStatus = 'requested';
 
+      const pendingCount = Array.from(
+        new Set([
+          ...(updatedTarget?.followRequests || []).map(String),
+          ...(updatedTarget?.followRequestsReceived || []).map(String),
+        ])
+      ).length;
+
+      await createAndEmitNotification({
+        io,
+        recipientId: target._id,
+        senderUser: req.user,
+        type: 'follow_request',
+        message: `${senderName} requested to follow you`,
+        referenceId: String(myId),
+        deduplicateFollowRequest: true,
+      });
+
       if (io) {
-        io.to(`user:${String(target._id)}`).emit('follow_request_received', {
+        const reqPayload = {
           requesterId: String(myId),
-          requesterName: req.user.name,
-          pendingCount: updatedTarget?.followRequestsReceived?.length || 0,
-        });
+          requesterName: senderName,
+          pendingCount,
+        };
+        io.to(`user:${String(target._id)}`).emit('new_follow_request', reqPayload);
+        io.to(`user:${String(target._id)}`).emit('follow_request_received', reqPayload);
       }
     } else {
       // Case D: Public account -> Instant follow
       [updatedMe, updatedTarget] = await Promise.all([
         User.findByIdAndUpdate(
           myId,
-          { $addToSet: { following: target._id } },
+          { $addToSet: { following: target._id }, $pull: { followRequestsSent: target._id } },
           { new: true }
         ).select('following followRequestsSent'),
         User.findByIdAndUpdate(
           target._id,
-          { $addToSet: { followers: myId } },
+          { $addToSet: { followers: myId }, $pull: { followRequests: myId, followRequestsReceived: myId } },
           { new: true }
-        ).select('followers followRequestsReceived'),
+        ).select('followers'),
+        Notification.deleteMany({ recipient: target._id, sender: myId, type: 'follow_request' }),
       ]);
       followStatus = 'following';
+
+      await createAndEmitNotification({
+        io,
+        recipientId: target._id,
+        senderUser: req.user,
+        type: 'new_follower',
+        message: `${senderName} started following you`,
+        referenceId: String(myId),
+      });
 
       if (io) {
         io.to(`user:${String(target._id)}`).emit('follow_updated', {
@@ -300,13 +356,16 @@ const respondToFollowRequest = async (req, res) => {
     }
 
     const myId = req.user._id;
-    const requester = await User.findById(requesterId).select('_id name');
+    const requester = await User.findById(requesterId).select('_id name role avatarUrl isPrivate isPrivateAccount');
     if (!requester) {
-      await User.findByIdAndUpdate(myId, { $pull: { followRequestsReceived: requesterId } });
+      await Promise.all([
+        User.findByIdAndUpdate(myId, { $pull: { followRequests: requesterId, followRequestsReceived: requesterId } }),
+        Notification.deleteMany({ recipient: myId, sender: requesterId, type: 'follow_request' }),
+      ]);
       return res.status(404).json({ success: false, message: 'Requester user not found.' });
     }
 
-    const meUpdate = { $pull: { followRequestsReceived: requester._id } };
+    const meUpdate = { $pull: { followRequests: requester._id, followRequestsReceived: requester._id } };
     const reqUpdate = { $pull: { followRequestsSent: myId } };
     if (action === 'accept') {
       meUpdate.$addToSet = { followers: requester._id };
@@ -315,19 +374,42 @@ const respondToFollowRequest = async (req, res) => {
 
     const [updatedMe, updatedRequester] = await Promise.all([
       User.findByIdAndUpdate(myId, meUpdate, { new: true }).select(
-        'followers followRequestsReceived'
+        'followers followRequests followRequestsReceived'
       ),
       User.findByIdAndUpdate(requester._id, reqUpdate, { new: true }).select(
         'following followRequestsSent'
       ),
+      Notification.deleteMany({ recipient: myId, sender: requester._id, type: 'follow_request' }),
     ]);
 
+    const io = req.app.get('io');
     if (action === 'accept') {
-      const io = req.app.get('io');
+      const accepterName = req.user.role === 'admin' ? 'Admin' : req.user.name;
+      const requesterName = requester.role === 'admin' ? 'Admin' : requester.name;
+      await Promise.all([
+        createAndEmitNotification({
+          io,
+          recipientId: myId,
+          senderUser: requester,
+          type: 'new_follower',
+          message: `${requesterName} started following you`,
+          referenceId: String(requester._id),
+          isRead: true,
+          emit: false,
+        }),
+        createAndEmitNotification({
+          io,
+          recipientId: requester._id,
+          senderUser: req.user,
+          type: 'follow_request_accepted',
+          message: `${accepterName} accepted your follow request`,
+          referenceId: String(myId),
+        }),
+      ]);
       if (io) {
         io.to(`user:${String(requester._id)}`).emit('follow_request_accepted', {
           accepterId: String(myId),
-          accepterName: req.user.name,
+          accepterName,
           myFollowingIds: (updatedRequester?.following || []).map((id) => String(id)),
           myFollowRequestsSent: (updatedRequester?.followRequestsSent || []).map((id) =>
             String(id)
@@ -336,13 +418,28 @@ const respondToFollowRequest = async (req, res) => {
       }
     }
 
-    const remainingRequests = (updatedMe?.followRequestsReceived || []).map((id) => String(id));
+    const remainingRequests = Array.from(
+      new Set([
+        ...(updatedMe?.followRequests || []).map(String),
+        ...(updatedMe?.followRequestsReceived || []).map(String),
+      ])
+    );
+    const unreadCount = await Notification.countDocuments({ recipient: myId, isRead: false });
+    if (io) {
+      io.to(`user:${String(myId)}`).emit('notifications_sync', {
+        unreadCount,
+        pendingCount: remainingRequests.length,
+      });
+    }
     res.status(200).json({
       success: true,
       action,
       remainingCount: remainingRequests.length,
       followersCount: updatedMe?.followers?.length || 0,
+      followersIds: (updatedMe?.followers || []).map(String),
+      followRequests: remainingRequests,
       followRequestsReceived: remainingRequests,
+      unreadCount,
     });
   } catch (error) {
     console.error('respondToFollowRequest Error:', error);
@@ -454,7 +551,12 @@ const updateAccountPrivacy = async (req, res) => {
       updatedMe = await User.findByIdAndUpdate(
         myId,
         {
-          $set: { isPrivateAccount: false, followRequestsReceived: [] },
+          $set: {
+            isPrivate: false,
+            isPrivateAccount: false,
+            followRequests: [],
+            followRequestsReceived: [],
+          },
           $addToSet: { followers: { $each: pendingIds } },
         },
         { new: true }
@@ -473,14 +575,14 @@ const updateAccountPrivacy = async (req, res) => {
         for (const reqId of pendingIds) {
           io.to(`user:${String(reqId)}`).emit('follow_request_accepted', {
             accepterId: String(myId),
-            accepterName: current.name,
+            accepterName: current.role === 'admin' ? 'Admin' : current.name,
           });
         }
       }
     } else {
       updatedMe = await User.findByIdAndUpdate(
         myId,
-        { $set: { isPrivateAccount } },
+        { $set: { isPrivate: isPrivateAccount, isPrivateAccount } },
         { new: true }
       ).select('-password');
     }

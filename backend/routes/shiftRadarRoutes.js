@@ -10,6 +10,11 @@ const {
   computeWorkerReliabilityScore,
   getEffectiveRateCard,
 } = require('../utils/workerHelpers');
+const {
+  isTargetPrivate,
+  canViewPrivateUser,
+  getFollowStatus,
+} = require('../utils/privacyHelpers');
 
 function hasValidCoordinates(lng, lat) {
   const numLng = Number(lng);
@@ -198,7 +203,7 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
     }
 
     let query = User.find(filter).select(
-      'name phone avatarUrl city pincode isAvailableNow lastAvailableAt tradeCategory location locationLabel preferences workerProfile createdAt'
+      'name phone avatarUrl city pincode isAvailableNow lastAvailableAt tradeCategory isPrivate isPrivateAccount dmPrivacy followers followRequests followRequestsReceived location locationLabel preferences workerProfile createdAt'
     );
 
     if (!useGeo) {
@@ -211,11 +216,50 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
     const data = rawWorkers.map((w) => {
       const wp = w.workerProfile || {};
       const prefs = w.preferences || {};
-      const isPrivate = Boolean(prefs.privacyMode);
-      const canWhatsApp = !isPrivate && prefs.allowDirectWhatsApp !== false;
+      const isPrivAccount = isTargetPrivate(w);
+      const canView = canViewPrivateUser(req.user, w);
+      const followStatus = getFollowStatus(req.user, w);
+
+      if (!canView) {
+        return {
+          _id: w._id,
+          name: w.name,
+          avatarUrl: w.avatarUrl || '',
+          phone: null,
+          canWhatsApp: false,
+          canMessage: false,
+          isPrivate: true,
+          isPrivateAccount: true,
+          isLocked: true,
+          canViewDetails: false,
+          followStatus,
+          isAvailableNow: Boolean(w.isAvailableNow || wp.isAvailableNow),
+          lastAvailableAt: w.lastAvailableAt || wp.availabilityUpdatedAt || w.createdAt,
+          tradeCategory: w.tradeCategory || wp.rateCard?.primaryTrade || wp.localTrades?.[0] || 'General',
+          city: '',
+          pincode: '',
+          location: null,
+          distanceKm: null,
+          isVerifiedWorker: Boolean(wp.isVerifiedWorker),
+          reliabilityScore: null,
+          rateCard: null,
+          voiceIntroUrl: '',
+          voiceIntroDuration: 0,
+          localTrades: [],
+        };
+      }
+
+      const hideContact = Boolean(prefs.privacyMode);
+      const canWhatsApp = !hideContact && prefs.allowDirectWhatsApp !== false;
+      const canMessage =
+        req.user.role === 'admin' ||
+        (w.dmPrivacy || 'public') === 'public' ||
+        followStatus === 'following';
       const distKm = originCoords
         ? haversineDistanceKm(originCoords, w.location?.coordinates)
         : null;
+
+      const effectiveRc = getEffectiveRateCard(wp, w);
 
       return {
         _id: w._id,
@@ -223,17 +267,29 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
         avatarUrl: w.avatarUrl || '',
         phone: canWhatsApp ? w.phone : null,
         canWhatsApp,
+        canMessage,
+        isPrivate: isPrivAccount,
+        isPrivateAccount: isPrivAccount,
+        isLocked: false,
+        canViewDetails: true,
+        followStatus,
         isAvailableNow: Boolean(w.isAvailableNow || wp.isAvailableNow),
         lastAvailableAt: w.lastAvailableAt || wp.availabilityUpdatedAt || w.createdAt,
-        tradeCategory: w.tradeCategory || wp.rateCard?.primaryTrade || wp.localTrades?.[0] || 'General',
+        tradeCategory: w.tradeCategory || effectiveRc.primaryTrade || wp.localTrades?.[0] || 'General',
         city: w.city || wp.city || w.locationLabel || '',
         pincode: w.pincode || wp.pincode || '',
         location: w.location || null,
         distanceKm: distKm !== null ? Number(distKm.toFixed(1)) : null,
         isVerifiedWorker: Boolean(wp.isVerifiedWorker),
         reliabilityScore: computeWorkerReliabilityScore(wp),
-        rateCard: getEffectiveRateCard(wp),
-        voiceIntroUrl: wp.voiceIntroUrl || '',
+        rateCard: effectiveRc,
+        dailyRate: effectiveRc.dailyRate,
+        hourlyRate: effectiveRc.hourlyRate,
+        experienceYears: effectiveRc.experienceYears,
+        primaryTrade: effectiveRc.primaryTrade,
+        rateNegotiable: effectiveRc.rateNegotiable,
+        voiceIntroUrl: w.voiceIntroUrl || wp.voiceIntroUrl || '',
+        voiceIntroDuration: Number(w.voiceIntroDuration || wp.voiceIntroDuration || 0),
         localTrades: Array.isArray(wp.localTrades) ? wp.localTrades : [],
       };
     });

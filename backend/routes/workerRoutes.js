@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const express = require('express');
+const jwt = require('jsonwebtoken');
 const router = express.Router();
 const { protect, authorize } = require('../middleware/authMiddleware');
 const {
@@ -20,8 +21,15 @@ const {
   getEffectiveWorkSamples,
   buildPublicWorkerPass,
 } = require('../utils/workerHelpers');
+const {
+  isTargetPrivate,
+  canViewPrivateUser,
+  getFollowStatus,
+} = require('../utils/privacyHelpers');
+const { createAndEmitNotification } = require('../utils/notificationHelpers');
 const User = require('../models/User');
 const Application = require('../models/Application');
+const UrgentShift = require('../models/UrgentShift');
 const { applyBasicFields, serializeUser, cleanStringList } = require('../utils/profileHelpers');
 const {
   stripProtectedPerformanceFields,
@@ -287,21 +295,52 @@ router.patch('/rate-card', protect, authorize('worker'), async (req, res) => {
     }
     if (!user.workerProfile) user.workerProfile = {};
 
-    const hourlyRate = Math.max(0, Number(req.body.hourlyRate) || 0);
-    const dailyRate = Math.max(0, Number(req.body.dailyRate) || 0);
-    const experienceYears = Math.min(60, Math.max(0, Number(req.body.experienceYears) || 0));
+    const rawHourly = Number(req.body.hourlyRate);
+    const rawDaily = Number(req.body.dailyRate);
+    const rawExp = Number(req.body.experienceYears);
+    if (
+      (req.body.hourlyRate !== undefined && (!Number.isFinite(rawHourly) || rawHourly < 0)) ||
+      (req.body.dailyRate !== undefined && (!Number.isFinite(rawDaily) || rawDaily < 0)) ||
+      (req.body.experienceYears !== undefined && (!Number.isFinite(rawExp) || rawExp < 0))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Rates and experience years must be non-negative numbers.',
+      });
+    }
+
+    const hourlyRate = Math.max(0, Number.isFinite(rawHourly) ? rawHourly : 0);
+    const dailyRate = Math.max(0, Number.isFinite(rawDaily) ? rawDaily : 0);
+    const experienceYears = Math.min(60, Math.max(0, Number.isFinite(rawExp) ? rawExp : 0));
     const primaryTrade =
       typeof req.body.primaryTrade === 'string' ? req.body.primaryTrade.trim() : '';
     const secondaryTrades = cleanStringList(req.body.secondaryTrades).filter(
       (t) => t.toLowerCase() !== primaryTrade.toLowerCase()
     );
+    const rateNegotiable =
+      typeof req.body.rateNegotiable === 'boolean' ? req.body.rateNegotiable : true;
 
+    // Sync root fields + workerProfile + workerProfile.rateCard
+    user.hourlyRate = hourlyRate;
+    user.dailyRate = dailyRate;
+    user.experienceYears = experienceYears;
+    user.primaryTrade = primaryTrade;
+    user.secondaryTrades = secondaryTrades;
+    user.rateNegotiable = rateNegotiable;
+    if (primaryTrade) user.tradeCategory = primaryTrade;
+
+    user.workerProfile.hourlyRate = hourlyRate;
+    user.workerProfile.dailyRate = dailyRate;
+    user.workerProfile.primaryTrade = primaryTrade;
+    user.workerProfile.secondaryTrades = secondaryTrades;
+    user.workerProfile.rateNegotiable = rateNegotiable;
     user.workerProfile.rateCard = {
       hourlyRate,
       dailyRate,
       experienceYears,
       primaryTrade,
       secondaryTrades,
+      rateNegotiable,
     };
     if (dailyRate > 0) user.workerProfile.expectedDailyWage = dailyRate;
     user.workerProfile.experienceYears = experienceYears;
@@ -348,13 +387,21 @@ router.post('/voice-intro', protect, authorize('worker'), handleVoiceIntroUpload
     if (!user.workerProfile) user.workerProfile = {};
 
     const uploaded = await uploadBufferToCloudinary(req.file.buffer, {
-      folder: 'jobmatch/voice-intros',
-      resourceType: 'auto',
+      folder: 'jobmatch/voice',
+      resourceType: 'video',
       isAudio: true,
     });
 
-    const previousUrl = user.workerProfile.voiceIntroUrl;
+    const durationSec = Math.min(
+      60,
+      Math.max(0, Math.round(Number(req.body?.duration || req.body?.voiceIntroDuration) || 0))
+    );
+
+    const previousUrl = user.voiceIntroUrl || user.workerProfile.voiceIntroUrl;
+    user.voiceIntroUrl = uploaded.secureUrl;
+    user.voiceIntroDuration = durationSec;
     user.workerProfile.voiceIntroUrl = uploaded.secureUrl;
+    user.workerProfile.voiceIntroDuration = durationSec;
     user.markModified('workerProfile');
     await user.save();
 
@@ -366,6 +413,7 @@ router.post('/voice-intro', protect, authorize('worker'), handleVoiceIntroUpload
       success: true,
       message: 'Voice intro uploaded successfully!',
       voiceIntroUrl: uploaded.secureUrl,
+      voiceIntroDuration: durationSec,
       user: serializeUser(user),
     });
   } catch (err) {
@@ -386,8 +434,11 @@ router.delete('/voice-intro', protect, authorize('worker'), async (req, res) => 
     }
     if (!user.workerProfile) user.workerProfile = {};
 
-    const previousUrl = user.workerProfile.voiceIntroUrl;
+    const previousUrl = user.voiceIntroUrl || user.workerProfile.voiceIntroUrl;
+    user.voiceIntroUrl = '';
+    user.voiceIntroDuration = 0;
     user.workerProfile.voiceIntroUrl = '';
+    user.workerProfile.voiceIntroDuration = 0;
     user.markModified('workerProfile');
     await user.save();
 
@@ -594,7 +645,7 @@ router.get('/nearby', protect, async (req, res) => {
     const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 40));
     const rawWorkers = await User.find(filter)
       .select(
-        'name phone email bio avatarUrl city pincode isAvailableNow location locationLabel preferences workerProfile createdAt'
+        'name phone email bio avatarUrl city pincode isAvailableNow isPrivate isPrivateAccount dmPrivacy followers followRequests followRequestsReceived location locationLabel preferences workerProfile createdAt'
       )
       .limit(limitNum)
       .lean();
@@ -615,16 +666,76 @@ router.get('/nearby', protect, async (req, res) => {
     const workers = rawWorkers.map((w) => {
       const prefs = w.preferences || {};
       const wp = w.workerProfile || {};
-      const isPrivate = Boolean(prefs.privacyMode);
-      const canWhatsApp = !isPrivate && prefs.allowDirectWhatsApp !== false;
-      const canEmail = Boolean(w.email) && !isPrivate && prefs.allowDirectEmail !== false;
-      const sc = computePerformanceScorecard(w, appsByWorker[String(w._id)] || []);
       const isAvail = Boolean(w.isAvailableNow || wp.isAvailableNow || wp.availableToday);
+      const isPrivAccount = isTargetPrivate(w);
+      const canView = canViewPrivateUser(req.user, w);
+      const followStatus = getFollowStatus(req.user, w);
+      const followersCount = Array.isArray(w.followers) ? w.followers.length : 0;
+
+      if (!canView) {
+        return {
+          _id: w._id,
+          name: w.name,
+          role: 'worker',
+          avatarUrl: w.avatarUrl || '',
+          isAvailableNow: isAvail,
+          isPrivate: true,
+          isPrivateAccount: true,
+          isLocked: true,
+          canViewDetails: false,
+          canMessage: false,
+          followStatus,
+          followersCount,
+          city: '',
+          pincode: '',
+          location: null,
+          locationLabel: '',
+          phone: null,
+          email: '',
+          canWhatsApp: false,
+          canEmail: false,
+          reliabilityScore: null,
+          endorsements: null,
+          rateCard: null,
+          voiceIntroUrl: '',
+          voiceIntroDuration: 0,
+          workSamples: [],
+          workerProfile: {
+            workerType: wp.workerType || 'local',
+            isVerifiedWorker: Boolean(wp.isVerifiedWorker),
+            localTrades: [],
+            skills: [],
+            workPhotos: [],
+            workSamples: [],
+          },
+          performanceScore: null,
+          performanceTier: 'Private',
+          createdAt: w.createdAt,
+        };
+      }
+
+      const hideContact = Boolean(prefs.privacyMode);
+      const canWhatsApp = !hideContact && prefs.allowDirectWhatsApp !== false;
+      const canEmail = Boolean(w.email) && !hideContact && prefs.allowDirectEmail !== false;
+      const canMessage =
+        req.user.role === 'admin' ||
+        (w.dmPrivacy || 'public') === 'public' ||
+        followStatus === 'following';
+      const sc = computePerformanceScorecard(w, appsByWorker[String(w._id)] || []);
       const relScore = computeWorkerReliabilityScore(wp);
+
+      const effectiveRc = getEffectiveRateCard(wp, w);
 
       return {
         ...w,
         isAvailableNow: isAvail,
+        isPrivate: isPrivAccount,
+        isPrivateAccount: isPrivAccount,
+        isLocked: false,
+        canViewDetails: true,
+        canMessage,
+        followStatus,
+        followersCount,
         city: w.city || wp.city || '',
         pincode: w.pincode || wp.pincode || '',
         phone: canWhatsApp ? w.phone : null,
@@ -633,8 +744,14 @@ router.get('/nearby', protect, async (req, res) => {
         canEmail,
         reliabilityScore: relScore,
         endorsements: getNormalizedEndorsements(wp),
-        rateCard: getEffectiveRateCard(wp),
-        voiceIntroUrl: wp.voiceIntroUrl || '',
+        rateCard: effectiveRc,
+        dailyRate: effectiveRc.dailyRate,
+        hourlyRate: effectiveRc.hourlyRate,
+        experienceYears: effectiveRc.experienceYears,
+        primaryTrade: effectiveRc.primaryTrade,
+        rateNegotiable: effectiveRc.rateNegotiable,
+        voiceIntroUrl: w.voiceIntroUrl || wp.voiceIntroUrl || '',
+        voiceIntroDuration: Number(w.voiceIntroDuration || wp.voiceIntroDuration || 0),
         workSamples: getEffectiveWorkSamples(wp),
         performanceScore: sc ? sc.overallScore : 0,
         performanceTier: sc ? sc.tier : 'Rising',
@@ -643,7 +760,9 @@ router.get('/nearby', protect, async (req, res) => {
 
     workers.sort((a, b) => {
       if (b.isAvailableNow !== a.isAvailableNow) return b.isAvailableNow ? 1 : -1;
-      if (b.reliabilityScore !== a.reliabilityScore) return b.reliabilityScore - a.reliabilityScore;
+      const relB = typeof b.reliabilityScore === 'number' ? b.reliabilityScore : -1;
+      const relA = typeof a.reliabilityScore === 'number' ? a.reliabilityScore : -1;
+      if (relB !== relA) return relB - relA;
       const tA = new Date(a.workerProfile?.availabilityUpdatedAt || a.createdAt || 0).getTime();
       const tB = new Date(b.workerProfile?.availabilityUpdatedAt || b.createdAt || 0).getTime();
       return tB - tA;
@@ -661,9 +780,9 @@ router.get('/nearby', protect, async (req, res) => {
 });
 
 // =============================================================================
-// @desc    Public Digital Work Pass endpoint (/worker/:id)
+// @desc    Public Digital Work Pass endpoint (/worker/:id) — respects isPrivate
 // @route   GET /api/workers/public/:id
-// @access  Public
+// @access  Public (optionally authenticated via Bearer token)
 // =============================================================================
 router.get('/public/:id', async (req, res) => {
   try {
@@ -672,9 +791,24 @@ router.get('/public/:id', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid worker ID.' });
     }
 
+    let optionalViewer = null;
+    const authHeader = req.headers.authorization || '';
+    if (authHeader.startsWith('Bearer ')) {
+      try {
+        const decoded = jwt.verify(authHeader.slice(7), process.env.JWT_SECRET);
+        if (decoded?.id) {
+          optionalViewer = await User.findById(decoded.id)
+            .select('_id role following followRequestsSent')
+            .lean();
+        }
+      } catch {
+        optionalViewer = null;
+      }
+    }
+
     const worker = await User.findOne({ _id: id, role: 'worker', status: 'active' })
       .select(
-        'name phone email bio avatarUrl city pincode isAvailableNow location locationLabel preferences workerProfile createdAt updatedAt'
+        'name role phone email bio avatarUrl city pincode isAvailableNow isPrivate isPrivateAccount isPhoneVerified dailyRate hourlyRate experienceYears primaryTrade secondaryTrades rateNegotiable completedJobsCount voiceIntroUrl voiceIntroDuration followers following followRequests followRequestsReceived location locationLabel preferences workerProfile createdAt updatedAt'
       )
       .lean();
 
@@ -682,9 +816,63 @@ router.get('/public/:id', async (req, res) => {
       return res.status(404).json({ success: false, message: 'Worker Digital Work Pass not found.' });
     }
 
+    if (isTargetPrivate(worker) && !canViewPrivateUser(optionalViewer, worker)) {
+      return res.status(200).json({
+        success: true,
+        isLocked: true,
+        data: {
+          _id: worker._id,
+          name: worker.name,
+          role: 'worker',
+          avatarUrl: worker.avatarUrl || '',
+          avatar: worker.avatarUrl || '',
+          isPrivate: true,
+          isPrivateAccount: true,
+          isLocked: true,
+          canViewDetails: false,
+          canMessage: false,
+          followStatus: getFollowStatus(optionalViewer, worker),
+          followersCount: Array.isArray(worker.followers) ? worker.followers.length : 0,
+          followingCount: Array.isArray(worker.following) ? worker.following.length : 0,
+          isAvailableNow: Boolean(worker.isAvailableNow || worker.workerProfile?.isAvailableNow),
+          isPhoneVerified: false,
+          phone: null,
+          email: '',
+          canWhatsApp: false,
+          canEmail: false,
+          rateCard: null,
+          voiceIntroUrl: '',
+          voiceIntroDuration: 0,
+          workSamples: [],
+          workPhotos: [],
+          endorsements: null,
+          reliabilityScore: null,
+        },
+      });
+    }
+
+    const [completedAppsCount, completedShiftsAcceptedCount] = await Promise.all([
+      Application.countDocuments({ worker: worker._id, status: 'completed' }),
+      UrgentShift.countDocuments({
+        acceptedBy: worker._id,
+        status: { $in: ['accepted', 'completed'] },
+      }),
+    ]);
+
     res.status(200).json({
       success: true,
-      data: buildPublicWorkerPass(worker),
+      isLocked: false,
+      data: {
+        ...buildPublicWorkerPass(worker, {
+          completedJobsCount: completedAppsCount + completedShiftsAcceptedCount,
+        }),
+        isPrivate: isTargetPrivate(worker),
+        isLocked: false,
+        canViewDetails: true,
+        followStatus: getFollowStatus(optionalViewer, worker),
+        followersCount: Array.isArray(worker.followers) ? worker.followers.length : 0,
+        followingCount: Array.isArray(worker.following) ? worker.following.length : 0,
+      },
     });
   } catch (err) {
     console.error('getPublicWorkerPass error:', err);
@@ -1040,6 +1228,16 @@ router.post('/:workerId/endorse', protect, authorize('employer', 'admin'), async
     worker.workerProfile.reliabilityScore = computeWorkerReliabilityScore(worker.workerProfile);
     worker.markModified('workerProfile');
     await worker.save();
+
+    const senderName = req.user.role === 'admin' ? 'Admin' : req.user.name;
+    await createAndEmitNotification({
+      io: req.app.get('io'),
+      recipientId: worker._id,
+      senderUser: req.user,
+      type: 'endorsement',
+      message: `${senderName} endorsed your work`,
+      referenceId: String(worker._id),
+    });
 
     res.status(200).json({
       success: true,

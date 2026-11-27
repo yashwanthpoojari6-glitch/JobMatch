@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
@@ -13,6 +14,7 @@ import PerformanceScorecardModal from '../components/PerformanceScorecardModal';
 import UserAvatar from '../components/UserAvatar';
 import GlobalFeedSection from '../components/GlobalFeedSection';
 import ChatSection from '../components/ChatSection';
+import NotificationsSection from '../components/NotificationsSection';
 import FollowButton from '../components/FollowButton';
 import {
   DEGREE_CATEGORIES,
@@ -52,6 +54,7 @@ import {
   LayoutGrid,
   Globe,
   MessageSquare,
+  Bell,
 } from 'lucide-react';
 
 const GithubIcon = ({ className = 'h-4 w-4' }) => (
@@ -82,17 +85,42 @@ const ARENA_AVAIL_SELECT_OPTIONS = [
 export default function StudentDashboard() {
   const { t } = useTranslation();
   const { user, login, token, updateUser } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const socketCtx = useSocket();
   const totalUnreadMessages = socketCtx?.totalUnreadMessages || 0;
+  const unreadNotificationsCount = socketCtx?.unreadNotificationsCount || 0;
+  const pendingFollowRequestsCount = socketCtx?.pendingFollowRequestsCount || 0;
+  const notifBadgeCount = Math.max(unreadNotificationsCount, pendingFollowRequestsCount);
 
-  // Active dashboard tab: 'overview' | 'portfolio' | 'arena' | 'jobs' | 'feed' | 'messages' | 'profile'
-  const [activeTab, setActiveTab] = useState('overview');
-  const [chatRecipientId, setChatRecipientId] = useState(null);
+  // Active dashboard tab: 'overview' | 'portfolio' | 'arena' | 'jobs' | 'feed' | 'notifications' | 'messages' | 'profile'
+  const [activeTab, setActiveTab] = useState(() => {
+    if (searchParams.get('chatWith')) return 'messages';
+    const tabParam = searchParams.get('tab');
+    const validTabs = new Set(['overview', 'portfolio', 'arena', 'jobs', 'feed', 'notifications', 'messages', 'profile']);
+    return tabParam && validTabs.has(tabParam) ? tabParam : 'overview';
+  });
+  const [chatRecipientId, setChatRecipientId] = useState(() => searchParams.get('chatWith'));
   const handleStartChat = (targetUserId) => {
     if (!targetUserId) return;
     setChatRecipientId(targetUserId);
     setActiveTab('messages');
   };
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    const chatParam = searchParams.get('chatWith');
+    if (!tabParam && !chatParam) return;
+    const validTabs = new Set(['overview', 'portfolio', 'arena', 'jobs', 'feed', 'notifications', 'messages', 'profile']);
+    queueMicrotask(() => {
+      if (chatParam) {
+        setChatRecipientId(chatParam);
+        setActiveTab('messages');
+      } else if (tabParam && validTabs.has(tabParam)) {
+        setActiveTab(tabParam);
+      }
+      setSearchParams({}, { replace: true });
+    });
+  }, [searchParams, setSearchParams]);
 
   // Student Profile state (initialized from auth user)
   const [profile, setProfile] = useState(user?.studentProfile || {});
@@ -1131,6 +1159,14 @@ export default function StudentDashboard() {
       labelKey: 'feed.globalFeed',
       icon: Globe,
       liveDot: true,
+    },
+    {
+      id: 'notifications',
+      label: t('notifications.title', 'Notifications'),
+      labelKey: 'notifications.title',
+      icon: Bell,
+      badge: notifBadgeCount > 0 ? notifBadgeCount : undefined,
+      badgeVariant: 'danger',
     },
     {
       id: 'messages',
@@ -3011,6 +3047,11 @@ export default function StudentDashboard() {
         {/* TAB: GLOBAL COMMUNITY FEED                                           */}
         {/* ==================================================================== */}
         {activeTab === 'feed' && <GlobalFeedSection onStartChat={handleStartChat} />}
+
+        {/* ==================================================================== */}
+        {/* TAB: NOTIFICATIONS                                                   */}
+        {/* ==================================================================== */}
+        {activeTab === 'notifications' && <NotificationsSection />}
 
         {/* ==================================================================== */}
         {/* TAB: MESSAGES (1-on-1 Real-Time Chat)                                */}

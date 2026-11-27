@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
@@ -17,11 +18,14 @@ import PerformanceScorecardModal from '../components/PerformanceScorecardModal';
 import UserAvatar from '../components/UserAvatar';
 import GlobalFeedSection from '../components/GlobalFeedSection';
 import ChatSection from '../components/ChatSection';
+import NotificationsSection from '../components/NotificationsSection';
 import WorkerAvailabilityBar from '../components/worker/WorkerAvailabilityBar';
 import UrgentShiftAlertBanner from '../components/worker/UrgentShiftAlertBanner';
 import VoiceIntroRecorder from '../components/worker/VoiceIntroRecorder';
 import WorkSamplesManager from '../components/worker/WorkSamplesManager';
 import RateCardWorkPassCard from '../components/worker/RateCardWorkPassCard';
+import VoiceApplyModal from '../components/worker/VoiceApplyModal';
+import CompactAudioPlayer from '../components/CompactAudioPlayer';
 import {
   startVoiceRecognition,
   isSpeechRecognitionSupported,
@@ -56,6 +60,7 @@ import {
   Clock,
   Globe,
   MessageSquare,
+  Bell,
   Award,
 } from 'lucide-react';
 import {
@@ -79,8 +84,12 @@ export default function WorkerDashboard() {
   const { user, updateUser } = useAuth();
   const socketCtx = useSocket();
   const totalUnreadMessages = socketCtx?.totalUnreadMessages || 0;
+  const unreadNotificationsCount = socketCtx?.unreadNotificationsCount || 0;
+  const pendingFollowRequestsCount = socketCtx?.pendingFollowRequestsCount || 0;
+  const notifBadgeCount = Math.max(unreadNotificationsCount, pendingFollowRequestsCount);
   const { t, i18n } = useTranslation();
-  const [chatRecipientId, setChatRecipientId] = useState(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [chatRecipientId, setChatRecipientId] = useState(() => searchParams.get('chatWith'));
   const handleStartChat = (targetUserId) => {
     if (!targetUserId) return;
     setChatRecipientId(targetUserId);
@@ -117,9 +126,31 @@ export default function WorkerDashboard() {
   const [loadingMyApps, setLoadingMyApps] = useState(false);
   const [ratingTargetApp, setRatingTargetApp] = useState(null);
   const [scorecardModalOpen, setScorecardModalOpen] = useState(false);
+  const [applyModalJob, setApplyModalJob] = useState(null);
 
-  // ── Tab: 'overview' | 'nearby' | 'saved' | 'profile' ────────────────────────
-  const [activeTab, setActiveTab] = useState('overview');
+  // ── Tab: 'overview' | 'nearby' | 'saved' | 'feed' | 'notifications' | 'messages' | 'profile' ──
+  const [activeTab, setActiveTab] = useState(() => {
+    if (searchParams.get('chatWith')) return 'messages';
+    const tabParam = searchParams.get('tab');
+    const validTabs = new Set(['overview', 'nearby', 'saved', 'applications', 'feed', 'notifications', 'messages', 'profile', 'workpass']);
+    return tabParam && validTabs.has(tabParam) ? tabParam : 'overview';
+  });
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    const chatParam = searchParams.get('chatWith');
+    if (!tabParam && !chatParam) return;
+    const validTabs = new Set(['overview', 'nearby', 'saved', 'applications', 'feed', 'notifications', 'messages', 'profile', 'workpass']);
+    queueMicrotask(() => {
+      if (chatParam) {
+        setChatRecipientId(chatParam);
+        setActiveTab('messages');
+      } else if (tabParam && validTabs.has(tabParam)) {
+        setActiveTab(tabParam);
+      }
+      setSearchParams({}, { replace: true });
+    });
+  }, [searchParams, setSearchParams]);
 
   // ── Work Track Switcher: 'local' | 'skilled' | 'all' ────────────────────────
   const workerType = user?.workerProfile?.workerType || 'local';
@@ -268,10 +299,36 @@ export default function WorkerDashboard() {
     }
   }, [banner]);
 
-  // ── Handle Apply ─────────────────────────────────────────────────────────────
-  const handleApply = async (jobId) => {
+  // ── Handle Apply (Direct 1-Tap OR Voice-First Modal payload) ───────────────
+  const handleApply = async (payloadOrJobId) => {
+    const isPayload = payloadOrJobId && typeof payloadOrJobId === 'object';
+    const jobId = isPayload ? payloadOrJobId.jobId : payloadOrJobId;
+    if (!jobId) return;
+
     try {
-      const res = await API.post('/applications', { jobId });
+      let res;
+      if (isPayload && payloadOrJobId.voiceBlob) {
+        const blob = payloadOrJobId.voiceBlob;
+        const ext = blob.type.includes('mp4')
+          ? 'm4a'
+          : blob.type.includes('ogg')
+            ? 'ogg'
+            : 'webm';
+        const formData = new FormData();
+        formData.append('jobId', String(jobId));
+        if (payloadOrJobId.coverNote) formData.append('coverNote', payloadOrJobId.coverNote);
+        formData.append('voiceNoteDuration', String(payloadOrJobId.voiceDuration || 0));
+        formData.append('voiceNote', blob, `job-pitch.${ext}`);
+        res = await API.post('/applications', formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+      } else {
+        res = await API.post('/applications', {
+          jobId,
+          coverNote: isPayload ? payloadOrJobId.coverNote || '' : '',
+        });
+      }
+
       if (res.data?.success) {
         saveAppliedJob(jobId);
         setBanner({ type: 'success', message: 'Application submitted! The employer has been notified.' });
@@ -285,6 +342,17 @@ export default function WorkerDashboard() {
       } else {
         setBanner({ type: 'error', message });
       }
+    }
+  };
+
+  const handleOpenApplyModal = (jobId) => {
+    const found =
+      jobs.find((j) => String(j._id) === String(jobId)) ||
+      savedJobs.find((j) => String(j._id) === String(jobId));
+    if (found) {
+      setApplyModalJob(found);
+    } else {
+      handleApply(jobId);
     }
   };
 
@@ -518,6 +586,14 @@ export default function WorkerDashboard() {
       liveDot: true,
     },
     {
+      id: 'notifications',
+      label: t('notifications.title', 'Notifications'),
+      labelKey: 'notifications.title',
+      icon: Bell,
+      badge: notifBadgeCount > 0 ? notifBadgeCount : undefined,
+      badgeVariant: 'danger',
+    },
+    {
       id: 'messages',
       label: t('chat.messages', 'Messages'),
       labelKey: 'chat.messages',
@@ -706,7 +782,7 @@ export default function WorkerDashboard() {
             savedJobs={savedJobs}
             appliedJobIds={appliedJobIds}
             radiusKm={radiusKm}
-            onApply={handleApply}
+            onApply={handleOpenApplyModal}
             onSwitchTab={setActiveTab}
           />
         )}
@@ -994,7 +1070,7 @@ export default function WorkerDashboard() {
                     <JobCard
                       key={job._id}
                       job={job}
-                      onApply={handleApply}
+                      onApply={handleOpenApplyModal}
                       isApplied={appliedJobIds.includes(job._id)}
                       onBookmark={handleBookmark}
                       isBookmarked={bookmarkedIds.has(job._id)}
@@ -1115,6 +1191,16 @@ export default function WorkerDashboard() {
                               {app.status}
                             </span>
                           </div>
+                          {app.voiceNoteUrl && (
+                            <div className="mt-3">
+                              <CompactAudioPlayer
+                                src={app.voiceNoteUrl}
+                                duration={app.voiceNoteDuration}
+                                label="Your Voice Pitch"
+                                variant="compact"
+                              />
+                            </div>
+                          )}
                         </div>
 
                         <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
@@ -1149,6 +1235,9 @@ export default function WorkerDashboard() {
 
           {/* ── GLOBAL FEED tab ─────────────────────────────────────────────────── */}
           {activeTab === 'feed' && <GlobalFeedSection onStartChat={handleStartChat} />}
+
+          {/* ── NOTIFICATIONS tab ───────────────────────────────────────────────── */}
+          {activeTab === 'notifications' && <NotificationsSection />}
 
           {/* ── MESSAGES (1-on-1 Real-Time Chat) tab ────────────────────────────── */}
           {activeTab === 'messages' && (
@@ -1351,6 +1440,13 @@ export default function WorkerDashboard() {
           userId={user?._id}
           onClose={() => setScorecardModalOpen(false)}
           onNavigateAction={() => setActiveTab('profile')}
+        />
+        {/* Voice-First Job Application Modal */}
+        <VoiceApplyModal
+          job={applyModalJob}
+          isOpen={Boolean(applyModalJob)}
+          onClose={() => setApplyModalJob(null)}
+          onSubmit={handleApply}
         />
       </div>
     </SidebarLayout>

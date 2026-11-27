@@ -8,6 +8,7 @@ export default function FollowButton({
   targetUserId,
   initialFollowing = false,
   initialStatus,
+  isFollowedBy = false,
   size = 'sm',
   onToggle,
   className = '',
@@ -26,6 +27,9 @@ export default function FollowButton({
   const targetStr = String(targetUserId);
   const hasFollowingArr = Array.isArray(user?.following);
   const hasRequestedArr = Array.isArray(user?.followRequestsSent);
+  const followsMe =
+    Boolean(isFollowedBy) ||
+    (Array.isArray(user?.followers) && user.followers.some((id) => String(id) === targetStr));
 
   let followStatus = localStatus;
   if (hasFollowingArr && user.following.some((id) => String(id) === targetStr)) {
@@ -41,7 +45,11 @@ export default function FollowButton({
     if (busy) return;
     setBusy(true);
     try {
-      const res = await API.post(`/social/follow/${targetStr}`);
+      const res =
+        followStatus === 'none'
+          ? await API.post(`/users/${targetStr}/follow`)
+          : await API.delete(`/users/${targetStr}/follow`);
+
       if (res.data?.success) {
         const nextStatus =
           res.data.followStatus || (res.data.isFollowing ? 'following' : 'none');
@@ -85,11 +93,28 @@ export default function FollowButton({
         ? 'bg-amber-50 border-amber-200 text-amber-800 hover:bg-amber-100/80'
         : 'bg-[#16A34A] border-[#16A34A] text-white hover:bg-[#15803D] shadow-2xs';
 
+  const labelText =
+    followStatus === 'following'
+      ? t('social.following', 'Following')
+      : followStatus === 'requested'
+        ? t('social.requested', 'Requested')
+        : followsMe
+          ? t('social.followBack', 'Follow Back')
+          : t('social.follow', 'Follow');
+
   return (
     <button
       type="button"
+      onMouseDown={(e) => e.stopPropagation()}
       onClick={handleToggle}
       disabled={busy}
+      title={
+        followStatus === 'requested'
+          ? t('social.cancelFollowRequest', 'Cancel follow request')
+          : followStatus === 'following'
+            ? t('social.unfollow', 'Click to unfollow')
+            : undefined
+      }
       className={`inline-flex items-center justify-center font-bold border transition shrink-0 cursor-pointer disabled:opacity-60 ${sizeClasses} ${variantClasses} ${className}`}
     >
       {busy ? (
@@ -101,13 +126,7 @@ export default function FollowButton({
       ) : (
         <UserPlus className={iconClass} />
       )}
-      <span>
-        {followStatus === 'following'
-          ? t('social.following', 'Following')
-          : followStatus === 'requested'
-            ? t('social.requested', 'Requested')
-            : t('social.follow', 'Follow')}
-      </span>
+      <span>{labelText}</span>
     </button>
   );
 }

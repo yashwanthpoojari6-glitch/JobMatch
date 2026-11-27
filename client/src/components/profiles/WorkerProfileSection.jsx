@@ -9,6 +9,7 @@ import LocationGpsField from './LocationGpsField';
 import WorkerTrustProofCards from './WorkerTrustProofCards';
 import ProfileAvatarUploader from './ProfileAvatarUploader';
 import DmPrivacyCard from './DmPrivacyCard';
+import VoiceIntroRecorder from '../worker/VoiceIntroRecorder';
 import {
   User as UserIcon,
   Mail,
@@ -381,6 +382,9 @@ export default function WorkerProfileSection({ user, updateUser, onSaved, onNoti
           </button>
         </div>
       </div>
+
+      {/* 15-Second Voice Intro Recorder */}
+      <VoiceIntroRecorder user={user} updateUser={updateUser} onNotify={onNotify} />
 
       {/* Visual Work Portfolio (2-4 Photos) & ID Verification Shield */}
       <WorkerTrustProofCards user={user} updateUser={updateUser} onNotify={onNotify} />

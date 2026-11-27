@@ -2,6 +2,7 @@ const Application = require('../models/Application');
 const JobPost = require('../models/JobPost');
 const User = require('../models/User');
 const { computePerformanceScorecard } = require('../utils/scorecardEngine');
+const { uploadBufferToCloudinary } = require('../utils/cloudinary');
 
 // =============================================================================
 // @desc    Apply for a job
@@ -59,12 +60,31 @@ const applyForJob = async (req, res) => {
       });
     }
 
+    // ------ Optional Voice Note Pitch upload / URL -------------------------
+    let voiceNoteUrl =
+      typeof req.body?.voiceNoteUrl === 'string' ? req.body.voiceNoteUrl.trim() : '';
+    let voiceNoteDuration = Math.min(
+      120,
+      Math.max(0, Math.round(Number(req.body?.voiceNoteDuration || req.body?.duration) || 0))
+    );
+
+    if (req.file) {
+      const uploaded = await uploadBufferToCloudinary(req.file.buffer, {
+        folder: 'jobmatch/voice',
+        resourceType: 'video',
+        isAudio: true,
+      });
+      voiceNoteUrl = uploaded.secureUrl;
+    }
+
     // ------ Create the application ------------------------------------------
     const application = await Application.create({
       worker: req.user._id,
       job: jobId,
       employer: job.employer, // pulled from the job document
-      coverNote: coverNote || '',
+      coverNote: typeof coverNote === 'string' ? coverNote.trim() : '',
+      voiceNoteUrl,
+      voiceNoteDuration,
     });
 
     res.status(201).json({

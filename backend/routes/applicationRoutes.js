@@ -7,9 +7,10 @@ const {
   updateApplicationStatus,
 } = require('../controllers/applicationController');
 const { protect, authorize } = require('../middleware/authMiddleware');
+const { handleVoiceNoteUpload } = require('../middleware/uploadMiddleware');
 
-// POST  /api/applications              — Worker applies for a job
-router.post('/', protect, authorize('worker', 'student'), applyForJob);
+// POST  /api/applications              — Worker applies for a job (optional voice note audio)
+router.post('/', protect, authorize('worker', 'student'), handleVoiceNoteUpload, applyForJob);
 
 // GET   /api/applications/my           — Worker/Student views their own applications & completed shifts
 router.get('/my', protect, authorize('worker', 'student'), getWorkerApplications);

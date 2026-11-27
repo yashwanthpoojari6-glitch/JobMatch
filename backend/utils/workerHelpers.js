@@ -64,22 +64,42 @@ function haversineDistanceKm(coordsA, coordsB) {
   return R * c;
 }
 
-function getEffectiveRateCard(wp = {}) {
+function getEffectiveRateCard(wp = {}, rootUser = {}) {
   const rc = wp.rateCard || {};
   const primaryTrade =
-    rc.primaryTrade || (Array.isArray(wp.localTrades) && wp.localTrades[0]) || '';
+    rc.primaryTrade ||
+    wp.primaryTrade ||
+    rootUser.primaryTrade ||
+    (Array.isArray(wp.localTrades) && wp.localTrades[0]) ||
+    '';
   const secondaryTrades =
     Array.isArray(rc.secondaryTrades) && rc.secondaryTrades.length > 0
       ? rc.secondaryTrades
-      : Array.isArray(wp.localTrades)
-        ? wp.localTrades.slice(1)
-        : [];
+      : Array.isArray(wp.secondaryTrades) && wp.secondaryTrades.length > 0
+        ? wp.secondaryTrades
+        : Array.isArray(rootUser.secondaryTrades) && rootUser.secondaryTrades.length > 0
+          ? rootUser.secondaryTrades
+          : Array.isArray(wp.localTrades)
+            ? wp.localTrades.slice(1)
+            : [];
+  const rateNegotiable =
+    typeof rc.rateNegotiable === 'boolean'
+      ? rc.rateNegotiable
+      : typeof wp.rateNegotiable === 'boolean'
+        ? wp.rateNegotiable
+        : typeof rootUser.rateNegotiable === 'boolean'
+          ? rootUser.rateNegotiable
+          : true;
+
   return {
-    hourlyRate: Number(rc.hourlyRate) || 0,
-    dailyRate: Number(rc.dailyRate || wp.expectedDailyWage) || 0,
-    experienceYears: Number(rc.experienceYears ?? wp.experienceYears) || 0,
+    hourlyRate: Number(rc.hourlyRate || wp.hourlyRate || rootUser.hourlyRate) || 0,
+    dailyRate: Number(rc.dailyRate || wp.dailyRate || rootUser.dailyRate || wp.expectedDailyWage) || 0,
+    experienceYears: Number(
+      rc.experienceYears ?? wp.experienceYears ?? rootUser.experienceYears
+    ) || 0,
     primaryTrade,
     secondaryTrades,
+    rateNegotiable,
   };
 }
 
@@ -98,7 +118,7 @@ function getEffectiveWorkSamples(wp = {}) {
   }));
 }
 
-function buildPublicWorkerPass(user) {
+function buildPublicWorkerPass(user, { completedJobsCount: liveCompletedJobs } = {}) {
   const plain = user.toObject ? user.toObject() : { ...user };
   const wp = plain.workerProfile || {};
   const prefs = plain.preferences || {};
@@ -108,6 +128,12 @@ function buildPublicWorkerPass(user) {
   const isAvailableNow = Boolean(
     plain.isAvailableNow || wp.isAvailableNow || wp.availableToday
   );
+  const effectiveRateCard = getEffectiveRateCard(wp, plain);
+  const storedCompleted = Math.max(
+    Number(plain.completedJobsCount || wp.completedJobsCount || 0),
+    Number(wp.completedShiftsCount || 0)
+  );
+  const completedJobsCount = Math.max(storedCompleted, Number(liveCompletedJobs) || 0);
   const reliabilityScore =
     typeof wp.reliabilityScore === 'number' && wp.endorsements
       ? Math.max(computeWorkerReliabilityScore(wp), wp.reliabilityScore)
@@ -137,11 +163,19 @@ function buildPublicWorkerPass(user) {
     previousCompany: wp.previousCompany || '',
     companyIndustry: wp.companyIndustry || '',
     isVerifiedWorker: Boolean(wp.isVerifiedWorker),
-    completedShiftsCount: Number(wp.completedShiftsCount) || 0,
+    completedShiftsCount: completedJobsCount,
+    completedJobsCount,
     averageRating: Number(wp.averageRating) || 0,
     totalRatings: Number(wp.totalRatings) || 0,
-    rateCard: getEffectiveRateCard(wp),
-    voiceIntroUrl: wp.voiceIntroUrl || '',
+    primaryTrade: effectiveRateCard.primaryTrade,
+    secondaryTrades: effectiveRateCard.secondaryTrades,
+    dailyRate: effectiveRateCard.dailyRate,
+    hourlyRate: effectiveRateCard.hourlyRate,
+    experienceYears: effectiveRateCard.experienceYears,
+    rateNegotiable: effectiveRateCard.rateNegotiable,
+    rateCard: effectiveRateCard,
+    voiceIntroUrl: plain.voiceIntroUrl || wp.voiceIntroUrl || '',
+    voiceIntroDuration: Number(plain.voiceIntroDuration || wp.voiceIntroDuration || 0),
     workSamples: getEffectiveWorkSamples(wp),
     workPhotos: Array.isArray(wp.workPhotos) ? wp.workPhotos : [],
     endorsements: getNormalizedEndorsements(wp),

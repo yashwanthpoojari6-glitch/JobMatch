@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import API from '../api/axios';
 import { useAuth } from '../context/AuthContext';
@@ -8,6 +9,7 @@ import CustomSelect from './CustomSelect';
 import WorkPhotoLightbox from './WorkPhotoLightbox';
 import FollowButton from './FollowButton';
 import { resolveUploadUrl } from '../utils/mediaUrl';
+import { getPublicDisplayName, getPublicAvatar } from '../utils/displayName';
 import {
   Globe,
   Image as ImageIcon,
@@ -54,6 +56,7 @@ function formatRelativeTime(dateInput) {
 
 export default function GlobalFeedSection({ onStartChat }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { user, updateUser } = useAuth();
   const socketCtx = useSocket();
   const socket = socketCtx?.socket || null;
@@ -181,7 +184,7 @@ export default function GlobalFeedSection({ onStartChat }) {
   const loadFollowRequests = useCallback(async () => {
     setLoadingRequests(true);
     try {
-      const res = await API.get('/social/follow-requests');
+      const res = await API.get('/users/follow-requests');
       if (res.data?.success) {
         setFollowRequests(res.data.requests || []);
         setPendingFollowRequestsCount?.(Number(res.data.count) || 0);
@@ -199,8 +202,10 @@ export default function GlobalFeedSection({ onStartChat }) {
       loadFollowRequests();
     };
     socket.on('follow_request_received', handleIncomingReq);
+    socket.on('new_follow_request', handleIncomingReq);
     return () => {
       socket.off('follow_request_received', handleIncomingReq);
+      socket.off('new_follow_request', handleIncomingReq);
     };
   }, [socket, requestsOpen, loadFollowRequests]);
 
@@ -216,14 +221,13 @@ export default function GlobalFeedSection({ onStartChat }) {
     if (!requesterId || respondingId) return;
     setRespondingId(requesterId);
     try {
-      const res = await API.post(`/social/follow-requests/${requesterId}/respond`, {
-        action,
-      });
+      const res = await API.post(`/users/follow-requests/${requesterId}/${action}`);
       if (res.data?.success) {
         setFollowRequests((prev) => prev.filter((r) => String(r._id) !== String(requesterId)));
         setPendingFollowRequestsCount?.(Number(res.data.remainingCount) || 0);
         updateUser({
           followersCount: res.data.followersCount,
+          followRequests: res.data.followRequests,
           followRequestsReceived: res.data.followRequestsReceived,
         });
       }
@@ -236,19 +240,22 @@ export default function GlobalFeedSection({ onStartChat }) {
 
   const handleToggleAccountPrivacy = async () => {
     if (privacyBusy) return;
-    const nextPrivate = !user?.isPrivateAccount;
+    const nextPrivate = !(user?.isPrivate || user?.isPrivateAccount);
     setPrivacyBusy(true);
     try {
-      const res = await API.patch('/social/account-privacy', {
-        isPrivateAccount: nextPrivate,
+      const res = await API.patch('/users/privacy', {
+        isPrivate: nextPrivate,
       });
       if (res.data?.success) {
         if (res.data.user) {
           updateUser(res.data.user);
         } else {
-          updateUser({ isPrivateAccount: res.data.isPrivateAccount });
+          updateUser({
+            isPrivate: res.data.isPrivate,
+            isPrivateAccount: res.data.isPrivate,
+          });
         }
-        if (!res.data.isPrivateAccount) {
+        if (!res.data.isPrivate) {
           setFollowRequests([]);
           setPendingFollowRequestsCount?.(0);
         }
@@ -572,6 +579,8 @@ export default function GlobalFeedSection({ onStartChat }) {
                   ) : (
                     followRequests.map((reqUser) => {
                       const rBadge = ROLE_BADGES[reqUser.role] || ROLE_BADGES.worker;
+                      const reqName = getPublicDisplayName(reqUser);
+                      const reqAvatar = getPublicAvatar(reqUser);
                       const sub =
                         reqUser.employerProfile?.companyName ||
                         reqUser.studentProfile?.college ||
@@ -583,12 +592,18 @@ export default function GlobalFeedSection({ onStartChat }) {
                           key={reqUser._id}
                           className="px-4 py-3 flex items-center justify-between gap-2.5"
                         >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <UserAvatar src={reqUser.avatarUrl} name={reqUser.name} size="sm" />
+                          <div
+                            onClick={() => {
+                              setRequestsOpen(false);
+                              navigate(`/profile/${reqUser._id}`);
+                            }}
+                            className="flex items-center gap-2.5 min-w-0 cursor-pointer group"
+                          >
+                            <UserAvatar src={reqAvatar} name={reqName} size="sm" />
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
-                                <span className="text-xs font-bold text-slate-900 truncate">
-                                  {reqUser.name}
+                                <span className="text-xs font-bold text-slate-900 truncate group-hover:underline">
+                                  {reqName}
                                 </span>
                                 <span
                                   className={`rounded-full border px-1.5 py-0.2 text-[9px] font-bold shrink-0 ${rBadge.cls}`}
@@ -660,11 +675,14 @@ export default function GlobalFeedSection({ onStartChat }) {
           )}
 
           {peopleDropdownOpen && (
-            <div className="absolute left-0 right-0 mt-1.5 z-30 rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden">
+            <div
+              onMouseDown={(e) => e.preventDefault()}
+              className="absolute left-0 right-0 mt-1.5 z-30 rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden"
+            >
               <div className="px-3.5 py-2 bg-[#F8FAFC] border-b border-slate-100 flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wide">
                 <span>
                   {peopleQuery.trim()
-                    ? `${peopleResults.length} matches`
+                    ? `${peopleResults.filter((p) => p.role !== 'admin').length} matches`
                     : t('social.suggestedPeople', 'Suggested People')}
                 </span>
                 <button
@@ -681,88 +699,107 @@ export default function GlobalFeedSection({ onStartChat }) {
                   <div className="flex items-center justify-center py-6">
                     <Loader2 className="h-5 w-5 animate-spin text-[#16A34A]" />
                   </div>
-                ) : peopleResults.length === 0 ? (
+                ) : peopleResults.filter((p) => p.role !== 'admin').length === 0 ? (
                   <div className="px-4 py-6 text-center text-xs text-slate-400">
                     No members found matching your search.
                   </div>
                 ) : (
-                  peopleResults.map((person) => {
-                    const pBadge = ROLE_BADGES[person.role] || ROLE_BADGES.worker;
-                    const pSub =
-                      person.employerProfile?.companyName ||
-                      person.studentProfile?.college ||
-                      person.workerProfile?.trades?.[0] ||
-                      '';
-                    return (
-                      <div
-                        key={person._id}
-                        className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-slate-50/70 transition"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <UserAvatar src={person.avatarUrl} name={person.name} size="sm" />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-xs font-bold text-slate-900 truncate">
-                                {person.name}
-                              </span>
-                              <span
-                                className={`rounded-full border px-1.5 py-0.2 text-[9px] font-bold ${pBadge.cls}`}
-                              >
-                                {pBadge.label}
-                              </span>
-                              {person.isPrivateAccount && (
-                                <Lock
-                                  className="h-3 w-3 text-slate-400 shrink-0"
-                                  title={t('social.privateAccount', 'Private Account')}
-                                />
-                              )}
-                              {person.workerProfile?.isVerifiedWorker && (
-                                <ShieldCheck className="h-3 w-3 text-[#16A34A] shrink-0" />
-                              )}
-                            </div>
-                            <div className="text-[11px] text-slate-500 truncate">
-                              {pSub ? `${pSub} • ` : ''}
-                              {person.followersCount || 0} {t('social.followers', 'Followers')}
+                  peopleResults
+                    .filter((p) => p.role !== 'admin')
+                    .map((person) => {
+                      const pBadge = ROLE_BADGES[person.role] || ROLE_BADGES.worker;
+                      const pName = getPublicDisplayName(person);
+                      const pAvatar = getPublicAvatar(person);
+                      const pSub =
+                        person.employerProfile?.companyName ||
+                        person.studentProfile?.college ||
+                        person.workerProfile?.trades?.[0] ||
+                        '';
+                      const isPrivLocked = Boolean(
+                        (person.isPrivate || person.isPrivateAccount) &&
+                          person.followStatus !== 'following' &&
+                          user?.role !== 'admin'
+                      );
+                      return (
+                        <div
+                          key={person._id}
+                          onClick={() => {
+                            setPeopleDropdownOpen(false);
+                            navigate(`/profile/${person._id}`);
+                          }}
+                          className="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-emerald-50/50 cursor-pointer transition group"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <UserAvatar src={pAvatar} name={pName} size="sm" />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-xs font-bold text-slate-900 truncate group-hover:underline">
+                                  {pName}
+                                </span>
+                                <span
+                                  className={`rounded-full border px-1.5 py-0.2 text-[9px] font-bold ${pBadge.cls}`}
+                                >
+                                  {pBadge.label}
+                                </span>
+                                {(person.isPrivate || person.isPrivateAccount) && (
+                                  <Lock
+                                    className="h-3 w-3 text-slate-400 shrink-0"
+                                    title={t('social.privateAccount', 'Private Account')}
+                                  />
+                                )}
+                                {person.workerProfile?.isVerifiedWorker && (
+                                  <ShieldCheck className="h-3 w-3 text-[#16A34A] shrink-0" />
+                                )}
+                              </div>
+                              <div className="text-[11px] text-slate-500 truncate">
+                                {pSub && !isPrivLocked ? `${pSub} • ` : ''}
+                                {person.followersCount || 0} {t('social.followers', 'Followers')}
+                              </div>
                             </div>
                           </div>
-                        </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <FollowButton
-                            targetUserId={person._id}
-                            initialStatus={person.followStatus}
-                            size="xs"
-                            onToggle={({ followStatus, targetFollowersCount }) => {
-                              setPeopleResults((prev) =>
-                                prev.map((item) =>
-                                  String(item._id) === String(person._id)
-                                    ? {
-                                        ...item,
-                                        followStatus,
-                                        followersCount: targetFollowersCount,
-                                      }
-                                    : item
-                                )
-                              );
-                            }}
-                          />
-                          {onStartChat && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setPeopleDropdownOpen(false);
-                                onStartChat(person._id);
+                          <div
+                            className="flex items-center gap-1.5 shrink-0"
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <FollowButton
+                              targetUserId={person._id}
+                              initialStatus={person.followStatus}
+                              isFollowedBy={Boolean(person.isFollowedBy)}
+                              size="xs"
+                              onToggle={({ followStatus, targetFollowersCount }) => {
+                                setPeopleResults((prev) =>
+                                  prev.map((item) =>
+                                    String(item._id) === String(person._id)
+                                      ? {
+                                          ...item,
+                                          followStatus,
+                                          followersCount: targetFollowersCount,
+                                        }
+                                      : item
+                                  )
+                                );
                               }}
-                              title={t('chat.messageUser', 'Message')}
-                              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-200 text-slate-600 hover:text-[#15803D] transition"
-                            >
-                              <MessageSquare className="h-3.5 w-3.5 text-[#16A34A]" />
-                            </button>
-                          )}
+                            />
+                            {onStartChat && !isPrivLocked && person.canMessage !== false && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setPeopleDropdownOpen(false);
+                                  onStartChat(person._id);
+                                }}
+                                title={t('chat.messageUser', 'Message')}
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-200 text-slate-600 hover:text-[#15803D] transition"
+                              >
+                                <MessageSquare className="h-3.5 w-3.5 text-[#16A34A]" />
+                              </button>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    );
-                  })
+                      );
+                    })
                 )}
               </div>
             </div>
@@ -922,6 +959,8 @@ export default function GlobalFeedSection({ onStartChat }) {
             const author = post.author || {};
             const roleKey = author.role || post.authorRole || 'worker';
             const badge = ROLE_BADGES[roleKey] || ROLE_BADGES.worker;
+            const authorName = getPublicDisplayName(author, 'JobMatch Member');
+            const authorAvatar = getPublicAvatar(author);
             const myId = String(user?._id || '');
             const isAuthor = Boolean(myId && author._id && String(author._id) === myId);
             const isAdmin = user?.role === 'admin';
@@ -929,6 +968,12 @@ export default function GlobalFeedSection({ onStartChat }) {
             const likesCount = (post.likes || []).length;
             const comments = post.comments || [];
             const isCommentsOpen = Boolean(openComments[post._id]);
+            const isAuthorLocked = Boolean(
+              (author.isPrivate || author.isPrivateAccount) &&
+                post.followStatus !== 'following' &&
+                !isAuthor &&
+                !isAdmin
+            );
             const subtitle =
               author.employerProfile?.companyName ||
               author.studentProfile?.college ||
@@ -943,22 +988,31 @@ export default function GlobalFeedSection({ onStartChat }) {
               >
                 {/* Post Header */}
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3 min-w-0">
+                  <div
+                    onClick={() => author._id && navigate(`/profile/${author._id}`)}
+                    className={`flex items-start gap-3 min-w-0 ${author._id ? 'cursor-pointer group' : ''}`}
+                  >
                     <UserAvatar
-                      src={author.avatarUrl}
-                      name={author.name || 'JobMatch Member'}
+                      src={authorAvatar}
+                      name={authorName}
                       size="md"
                     />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-sm font-bold text-slate-900 truncate">
-                          {author.name || 'JobMatch Member'}
+                        <span className="text-sm font-bold text-slate-900 truncate group-hover:underline">
+                          {authorName}
                         </span>
                         <span
                           className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${badge.cls}`}
                         >
                           {badge.label}
                         </span>
+                        {roleKey === 'admin' && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                            <ShieldCheck className="h-3 w-3 text-amber-600" />
+                            Official
+                          </span>
+                        )}
                         {author.workerProfile?.isVerifiedWorker && (
                           <span
                             title="Verified Worker"
@@ -989,14 +1043,16 @@ export default function GlobalFeedSection({ onStartChat }) {
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
-                    {!isAuthor && author._id && (
+                    {!isAuthor && author._id && roleKey !== 'admin' && (
                       <FollowButton
                         targetUserId={author._id}
+                        initialStatus={post.followStatus}
                         initialFollowing={Boolean(post.isFollowingAuthor)}
+                        isFollowedBy={Boolean(post.isFollowedByAuthor || author.isFollowedBy)}
                         size="xs"
                       />
                     )}
-                    {!isAuthor && author._id && onStartChat && (
+                    {!isAuthor && author._id && onStartChat && !isAuthorLocked && post.canMessageAuthor !== false && (
                       <button
                         type="button"
                         onClick={() => onStartChat(author._id)}
@@ -1102,6 +1158,8 @@ export default function GlobalFeedSection({ onStartChat }) {
                         {comments.map((c) => {
                           const cUser = c.user || {};
                           const cRole = ROLE_BADGES[cUser.role] || ROLE_BADGES.worker;
+                          const cName = getPublicDisplayName(cUser, 'Member');
+                          const cAvatar = getPublicAvatar(cUser);
                           const canDeleteComment =
                             isAdmin ||
                             isAuthor ||
@@ -1112,17 +1170,27 @@ export default function GlobalFeedSection({ onStartChat }) {
                               key={c._id}
                               className="flex items-start gap-2 rounded-xl bg-[#F8FAFC] border border-slate-200/70 p-2.5"
                             >
-                              <UserAvatar
-                                src={cUser.avatarUrl}
-                                name={cUser.name || 'Member'}
-                                size="xs"
-                                className="mt-0.5"
-                              />
+                              <div
+                                onClick={() => cUser._id && navigate(`/profile/${cUser._id}`)}
+                                className={cUser._id ? 'cursor-pointer shrink-0' : 'shrink-0'}
+                              >
+                                <UserAvatar
+                                  src={cAvatar}
+                                  name={cName}
+                                  size="xs"
+                                  className="mt-0.5"
+                                />
+                              </div>
                               <div className="flex-1 min-w-0">
                                 <div className="flex flex-wrap items-center justify-between gap-1">
                                   <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="text-xs font-bold text-slate-900">
-                                      {cUser.name || 'Member'}
+                                    <span
+                                      onClick={() => cUser._id && navigate(`/profile/${cUser._id}`)}
+                                      className={`text-xs font-bold text-slate-900 ${
+                                        cUser._id ? 'cursor-pointer hover:underline' : ''
+                                      }`}
+                                    >
+                                      {cName}
                                     </span>
                                     <span
                                       className={`rounded-full border px-1.5 py-0.2 text-[9px] font-bold ${cRole.cls}`}

@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Message = require('../models/Message');
 const { corsOriginChecker } = require('../utils/corsConfig');
+const { isTargetPrivate, canViewPrivateUser } = require('../utils/privacyHelpers');
 
 function cleanCityRoom(city) {
   return typeof city === 'string' ? city.trim().toLowerCase() : '';
@@ -172,12 +173,53 @@ function initChatSocket(httpServer, app) {
       }
     });
 
-    socket.on('typing', ({ toUserId, conversationId } = {}) => {
+    socket.on('typing', async ({ toUserId, conversationId } = {}) => {
       if (!toUserId || !conversationId) return;
+      try {
+        const target = await User.findById(toUserId)
+          .select('_id role isPrivate isPrivateAccount dmPrivacy followers')
+          .lean();
+        if (
+          target &&
+          isTargetPrivate(target) &&
+          !canViewPrivateUser({ _id: userId, role: socket.userRole }, target)
+        ) {
+          socket.emit('chat_error', {
+            status: 403,
+            code: 'PRIVATE_ACCOUNT',
+            message: 'This account is private. Follow them to send messages.',
+          });
+          return;
+        }
+      } catch {
+        return;
+      }
       io.to(`user:${String(toUserId)}`).emit('typing', {
         fromUserId: userId,
         conversationId: String(conversationId),
       });
+    });
+
+    socket.on('send_message', async ({ toUserId } = {}) => {
+      if (!toUserId) return;
+      try {
+        const target = await User.findById(toUserId)
+          .select('_id role isPrivate isPrivateAccount dmPrivacy followers')
+          .lean();
+        if (
+          target &&
+          isTargetPrivate(target) &&
+          !canViewPrivateUser({ _id: userId, role: socket.userRole }, target)
+        ) {
+          socket.emit('chat_error', {
+            status: 403,
+            code: 'PRIVATE_ACCOUNT',
+            message: 'This account is private. Follow them to send messages.',
+          });
+        }
+      } catch {
+        // ignore invalid id
+      }
     });
 
     socket.on('stop_typing', ({ toUserId, conversationId } = {}) => {

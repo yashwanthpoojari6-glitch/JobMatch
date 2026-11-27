@@ -4,7 +4,10 @@ import API from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { resolveMediaUrl } from '../utils/mediaUrl';
 import { buildWhatsAppUrl, normalizeIndianPhone } from '../utils/contactLinks';
+import { QRCodeSVG } from 'qrcode.react';
 import UserAvatar from '../components/UserAvatar';
+import FollowButton from '../components/FollowButton';
+import CompactAudioPlayer from '../components/CompactAudioPlayer';
 import {
   ShieldCheck,
   Phone,
@@ -24,7 +27,17 @@ import {
   Loader2,
   ArrowLeft,
   Hammer,
+  Lock,
+  MessageSquare,
+  QrCode,
 } from 'lucide-react';
+
+const DASHBOARD_BY_ROLE = {
+  worker: '/worker/dashboard',
+  employer: '/employer/dashboard',
+  student: '/student/dashboard',
+  admin: '/admin/dashboard',
+};
 
 const ENDORSEMENT_OPTIONS = [
   { key: 'onTime', label: 'On-Time Arrival' },
@@ -177,6 +190,34 @@ export default function PublicWorkerPass() {
     );
   }
 
+  const rc = worker.rateCard || {};
+  const primaryTrade = worker.primaryTrade || rc.primaryTrade || worker.localTrades?.[0] || '';
+  const secondaryTrades =
+    Array.isArray(worker.secondaryTrades) && worker.secondaryTrades.length > 0
+      ? worker.secondaryTrades
+      : Array.isArray(rc.secondaryTrades)
+        ? rc.secondaryTrades
+        : [];
+  const dailyRate = Number(worker.dailyRate ?? rc.dailyRate ?? 0);
+  const hourlyRate = Number(worker.hourlyRate ?? rc.hourlyRate ?? 0);
+  const experienceYears = Number(worker.experienceYears ?? rc.experienceYears ?? 0);
+  const completedJobsCount = Number(
+    worker.completedJobsCount ?? worker.completedShiftsCount ?? 0
+  );
+  const rateNegotiable =
+    typeof worker.rateNegotiable === 'boolean'
+      ? worker.rateNegotiable
+      : typeof rc.rateNegotiable === 'boolean'
+        ? rc.rateNegotiable
+        : true;
+  const publicPassUrl = `${window.location.origin}/worker/${worker._id}`;
+  const rateText = [
+    dailyRate > 0 ? `₹${dailyRate}/day` : '',
+    hourlyRate > 0 ? `₹${hourlyRate}/hr` : '',
+  ]
+    .filter(Boolean)
+    .join(' | ');
+
   const contact = normalizeIndianPhone(worker.phone);
   const whatsappHireUrl = worker.phone
     ? buildWhatsAppUrl(
@@ -185,13 +226,74 @@ export default function PublicWorkerPass() {
       )
     : '';
   const whatsappSharePassUrl = `https://wa.me/?text=${encodeURIComponent(
-    `Check out ${worker.name}'s verified Digital Work Pass on JobMatch: ${pageUrl}`
+    `Verified JobMatch Digital Work Pass: ${worker.name}${primaryTrade ? ` (${primaryTrade})` : ''}${experienceYears > 0 ? ` • ${experienceYears}+ yrs exp` : ''}${rateText ? ` • ${rateText}` : ''}. View Work Pass & Voice Intro: ${publicPassUrl}`
   )}`;
 
-  const rc = worker.rateCard || {};
+  const isLocked = Boolean(worker.isLocked);
   const endorsements = worker.endorsements || {};
   const reliabilityScore = worker.reliabilityScore ?? 50;
   const samples = Array.isArray(worker.workSamples) ? worker.workSamples : [];
+
+  if (isLocked) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] pb-14">
+        <div className="border-b border-slate-200 bg-white">
+          <div className="mx-auto max-w-4xl px-4 sm:px-6 py-4 flex items-center justify-between">
+            <Link
+              to={user ? '/' : '/login'}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              {user ? 'Dashboard' : 'JobMatch Home'}
+            </Link>
+            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+              Private Work Pass
+            </span>
+          </div>
+        </div>
+        <div className="mx-auto max-w-3xl px-4 pt-8 space-y-5">
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <UserAvatar src={worker.avatarUrl} name={worker.name} size="xl" />
+              <div>
+                <h1 className="text-xl font-extrabold text-slate-900">{worker.name}</h1>
+                <div className="mt-1 flex items-center gap-2 text-xs text-slate-500">
+                  <span className="rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                    Worker
+                  </span>
+                  <span>{worker.followersCount || 0} Followers</span>
+                  <span>•</span>
+                  <span>{worker.followingCount || 0} Following</span>
+                </div>
+              </div>
+            </div>
+            {user ? (
+              <FollowButton
+                targetUserId={worker._id}
+                initialStatus={worker.followStatus}
+              />
+            ) : (
+              <Link
+                to="/login"
+                className="inline-flex items-center justify-center rounded-xl bg-[#16A34A] px-4 py-2 text-xs font-bold text-white"
+              >
+                Sign in to Follow
+              </Link>
+            )}
+          </div>
+          <div className="rounded-3xl border border-slate-200 bg-white p-10 text-center space-y-3 shadow-xs">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border-2 border-slate-300 bg-slate-50 text-slate-700">
+              <Lock className="h-6 w-6" />
+            </div>
+            <h2 className="text-base font-extrabold text-slate-900">This Work Pass is Private</h2>
+            <p className="mx-auto max-w-md text-xs sm:text-sm text-slate-500">
+              This Work Pass is Private — Log in to JobMatch and follow this worker to view their rates and contact details.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] pb-14">
@@ -255,9 +357,9 @@ export default function PublicWorkerPass() {
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">{worker.name}</h1>
                   {worker.isPhoneVerified && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 border border-sky-200 px-2.5 py-0.5 text-[11px] font-bold text-sky-700">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Verified 10-Digit Mobile
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-[#15803D]">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#16A34A]" />
+                      10-Digit Verified
                     </span>
                   )}
                   {worker.isVerifiedWorker && (
@@ -283,10 +385,10 @@ export default function PublicWorkerPass() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
-                  {rc.primaryTrade && (
+                  {primaryTrade && (
                     <span className="inline-flex items-center gap-1 font-bold text-slate-800">
                       <Hammer className="h-3.5 w-3.5 text-amber-600" />
-                      {rc.primaryTrade}
+                      {primaryTrade}
                     </span>
                   )}
                   {(worker.city || worker.pincode || worker.locationLabel) && (
@@ -296,7 +398,7 @@ export default function PublicWorkerPass() {
                     </span>
                   )}
                   <span>
-                    {rc.experienceYears || 0} yrs experience • {worker.completedShiftsCount || 0} shifts completed
+                    {experienceYears || 0}+ yrs experience • {completedJobsCount} jobs completed
                   </span>
                   {worker.totalRatings > 0 && (
                     <span className="inline-flex items-center gap-0.5 font-bold text-amber-600">
@@ -343,6 +445,17 @@ export default function PublicWorkerPass() {
                     WhatsApp
                   </a>
                 )}
+                <Link
+                  to={
+                    user
+                      ? `${DASHBOARD_BY_ROLE[user.role] || '/'}?tab=messages&chatWith=${worker._id}`
+                      : '/login'
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-800"
+                >
+                  <MessageSquare className="h-3.5 w-3.5 text-[#16A34A]" />
+                  {user ? 'Message on JobMatch' : 'Message on JobMatch'}
+                </Link>
                 {isEmployerOrAdmin && (
                   <button
                     type="button"
@@ -372,37 +485,56 @@ export default function PublicWorkerPass() {
           </div>
         </div>
 
-        {/* Rate Card & Voice Intro Row */}
+        {/* Rate Card, Voice Intro & Scannable QR Row */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-          <div className="md:col-span-6 rounded-2xl border border-slate-200 bg-white p-5 space-y-3 shadow-2xs">
-            <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-              <IndianRupee className="h-4 w-4 text-[#16A34A]" />
-              Rate Card &amp; Trades
-            </h2>
-            <div className="grid grid-cols-3 gap-2.5">
-              <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
-                <span className="text-[10px] font-bold uppercase text-slate-500">Hourly Rate</span>
-                <p className="text-base font-extrabold text-slate-900 mt-0.5">
-                  {rc.hourlyRate > 0 ? `₹${rc.hourlyRate}/hr` : 'Negotiable'}
-                </p>
-              </div>
+          <div className="md:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 space-y-3.5 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <IndianRupee className="h-4 w-4 text-[#16A34A]" />
+                Transparent Rate Card &amp; Trades
+              </h2>
+              <span
+                className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold ${
+                  rateNegotiable
+                    ? 'bg-emerald-50 border-emerald-200 text-[#15803D]'
+                    : 'bg-slate-100 border-slate-200 text-slate-700'
+                }`}
+              >
+                {rateNegotiable ? 'Rates Negotiable' : 'Fixed Rate'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3">
                 <span className="text-[10px] font-bold uppercase text-emerald-700">Daily Rate</span>
                 <p className="text-base font-extrabold text-emerald-900 mt-0.5">
-                  {rc.dailyRate > 0 ? `₹${rc.dailyRate}/day` : 'Negotiable'}
+                  {dailyRate > 0 ? `₹${dailyRate} / day` : 'Negotiable'}
+                </p>
+              </div>
+              <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+                <span className="text-[10px] font-bold uppercase text-slate-500">Hourly Rate</span>
+                <p className="text-base font-extrabold text-slate-900 mt-0.5">
+                  {hourlyRate > 0 ? `₹${hourlyRate} / hr` : '—'}
                 </p>
               </div>
               <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
                 <span className="text-[10px] font-bold uppercase text-slate-500">Experience</span>
                 <p className="text-base font-extrabold text-slate-900 mt-0.5">
-                  {rc.experienceYears || 0} yrs
+                  {experienceYears > 0 ? `${experienceYears}+ yrs` : 'Fresher'}
+                </p>
+              </div>
+              <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+                <span className="text-[10px] font-bold uppercase text-slate-500">Completed Jobs</span>
+                <p className="text-base font-extrabold text-slate-900 mt-0.5">
+                  {completedJobsCount}
                 </p>
               </div>
             </div>
-            {(worker.localTrades?.length > 0 || rc.secondaryTrades?.length > 0) && (
+
+            {(primaryTrade || secondaryTrades.length > 0 || worker.localTrades?.length > 0) && (
               <div className="flex flex-wrap gap-1.5 pt-1">
                 {Array.from(
-                  new Set([rc.primaryTrade, ...(rc.secondaryTrades || []), ...(worker.localTrades || [])].filter(Boolean))
+                  new Set([primaryTrade, ...secondaryTrades, ...(worker.localTrades || [])].filter(Boolean))
                 ).map((trade) => (
                   <span
                     key={trade}
@@ -415,7 +547,42 @@ export default function PublicWorkerPass() {
             )}
           </div>
 
-          <div className="md:col-span-6 rounded-2xl border border-slate-200 bg-white p-5 space-y-3 shadow-2xs flex flex-col justify-between">
+          {/* Scannable QR Code Card */}
+          <div className="md:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs flex flex-col sm:flex-row items-center gap-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-2.5 shadow-2xs shrink-0">
+              <QRCodeSVG value={publicPassUrl} size={120} level="M" includeMargin />
+            </div>
+            <div className="space-y-2.5 text-center sm:text-left min-w-0 flex-1">
+              <div className="flex items-center justify-center sm:justify-start gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#15803D]">
+                <QrCode className="h-4 w-4" />
+                <span>Scan Work Pass</span>
+              </div>
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Scan this QR code on-site to verify {worker.name}&apos;s rates, phone status, and work history.
+              </p>
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-[11px] font-bold text-slate-700"
+                >
+                  {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copied ? 'Copied' : 'Copy Pass Link'}
+                </button>
+                <a
+                  href={whatsappSharePassUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] px-3 py-1.5 text-[11px] font-bold text-white"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  Share on WhatsApp
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div className="md:col-span-12 rounded-2xl border border-slate-200 bg-white p-5 space-y-3 shadow-2xs flex flex-col justify-between">
             <div>
               <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                 <Volume2 className="h-4 w-4 text-[#16A34A]" />
@@ -426,7 +593,11 @@ export default function PublicWorkerPass() {
               </p>
             </div>
             {worker.voiceIntroUrl ? (
-              <audio src={resolveMediaUrl(worker.voiceIntroUrl)} controls className="w-full h-10" />
+              <CompactAudioPlayer
+                src={worker.voiceIntroUrl}
+                duration={worker.voiceIntroDuration}
+                label="15-Second Voice Intro"
+              />
             ) : (
               <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">
                 Voice introduction not recorded yet.

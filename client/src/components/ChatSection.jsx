@@ -6,7 +6,10 @@ import { useSocket } from '../context/SocketContext';
 import UserAvatar from './UserAvatar';
 import FollowButton from './FollowButton';
 import WorkPhotoLightbox from './WorkPhotoLightbox';
+import VoiceRecorder from './VoiceRecorder';
+import CompactAudioPlayer from './CompactAudioPlayer';
 import { resolveUploadUrl } from '../utils/mediaUrl';
+import { getPublicDisplayName, getPublicAvatar } from '../utils/displayName';
 import {
   MessageSquare,
   Search,
@@ -25,6 +28,7 @@ import {
   AlertCircle,
   Trash2,
   ChevronDown,
+  Mic,
 } from 'lucide-react';
 
 const MAX_CHAT_BYTES = 25 * 1024 * 1024;
@@ -88,6 +92,7 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
   const [privacyBusy, setPrivacyBusy] = useState(false);
   const [openDeleteMenuId, setOpenDeleteMenuId] = useState(null);
   const [deletingMsgId, setDeletingMsgId] = useState(null);
+  const [voiceRecorderOpen, setVoiceRecorderOpen] = useState(false);
 
   const imageInputRef = useRef(null);
   const videoInputRef = useRef(null);
@@ -203,6 +208,7 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
     async (conv) => {
       if (!conv?._id) return;
       setActiveConv(conv);
+      setVoiceRecorderOpen(false);
       setLoadingMessages(true);
       try {
         const res = await API.get(`/chat/conversations/${conv._id}/messages`);
@@ -242,10 +248,12 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
               : [conv, ...prev];
           });
           setNewChatOpen(false);
+          setMediaError('');
           await loadThreadMessages(conv);
         }
       } catch (err) {
         console.error('openOrStartConversation Error:', err);
+        setMediaError(err.response?.data?.message || 'Unable to open conversation.');
       }
     },
     [loadThreadMessages]
@@ -575,11 +583,56 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
     } catch (err) {
       console.error('sendMessage Error:', err);
       setMessageInput(clean);
-      if (err.response?.data?.code === 'FOLLOW_REQUIRED') {
+      if (err.response?.data?.code === 'FOLLOW_REQUIRED' || err.response?.data?.code === 'PRIVATE_ACCOUNT') {
         setActiveConv((prev) => (prev ? { ...prev, canMessage: false, isFollowing: false } : prev));
-        setMediaError(err.response?.data?.message || 'Follow required to message this user.');
+        setMediaError(
+          err.response?.data?.message || 'This account is private. Follow them to send messages.'
+        );
       } else {
         setMediaError(err.response?.data?.message || 'Failed to send message.');
+      }
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const handleSendVoiceNote = async ({ blob, duration }) => {
+    if (!blob || !activeConv?._id || sending || activeConv.canMessage === false) return;
+    setSending(true);
+    setMediaError('');
+    try {
+      const ext = blob.type.includes('mp4')
+        ? 'm4a'
+        : blob.type.includes('ogg')
+          ? 'ogg'
+          : 'webm';
+      const formData = new FormData();
+      formData.append('media', blob, `voice-note.${ext}`);
+      formData.append('mediaType', 'audio');
+      formData.append('audioDuration', String(duration || 0));
+
+      const res = await API.post(`/chat/conversations/${activeConv._id}/messages`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+
+      if (res.data?.success && res.data.message) {
+        const savedMsg = res.data.message;
+        setMessages((prev) => {
+          if (prev.some((m) => String(m._id) === String(savedMsg._id))) return prev;
+          return [...prev, savedMsg];
+        });
+        setVoiceRecorderOpen(false);
+        scrollToBottom();
+      }
+    } catch (err) {
+      console.error('handleSendVoiceNote Error:', err);
+      if (err.response?.data?.code === 'FOLLOW_REQUIRED' || err.response?.data?.code === 'PRIVATE_ACCOUNT') {
+        setActiveConv((prev) => (prev ? { ...prev, canMessage: false, isFollowing: false } : prev));
+        setMediaError(
+          err.response?.data?.message || 'This account is private. Follow them to send messages.'
+        );
+      } else {
+        setMediaError(err.response?.data?.message || 'Failed to send voice note.');
       }
     } finally {
       setSending(false);
@@ -685,6 +738,8 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
               ) : (
                 directoryUsers.map((u) => {
                   const rPill = ROLE_PILLS[u.role] || ROLE_PILLS.worker;
+                  const uName = getPublicDisplayName(u);
+                  const uAvatar = getPublicAvatar(u);
                   const uOnline = onlineUserIds.has(String(u._id)) || u.isOnline;
                   const sub =
                     u.employerProfile?.companyName ||
@@ -700,7 +755,7 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="relative shrink-0">
-                          <UserAvatar src={u.avatarUrl} name={u.name} size="md" />
+                          <UserAvatar src={uAvatar} name={uName} size="md" />
                           {uOnline && (
                             <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-[#22C55E] border-2 border-white" />
                           )}
@@ -708,7 +763,7 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
                             <span className="text-xs font-bold text-slate-900 truncate">
-                              {u.name}
+                              {uName}
                             </span>
                             <span
                               className={`rounded-full border px-1.5 py-0.2 text-[9px] font-bold ${rPill.cls}`}
@@ -768,6 +823,8 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
               ) : (
                 filteredConversations.map((conv) => {
                   const other = conv.otherParticipant || {};
+                  const otherName = getPublicDisplayName(other, 'User');
+                  const otherAvatar = getPublicAvatar(other);
                   const rPill = ROLE_PILLS[other.role] || ROLE_PILLS.worker;
                   const isSelected = activeConv && String(activeConv._id) === String(conv._id);
                   const isOnline =
@@ -784,7 +841,7 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                       }`}
                     >
                       <div className="relative shrink-0">
-                        <UserAvatar src={other.avatarUrl} name={other.name || 'User'} size="md" />
+                        <UserAvatar src={otherAvatar} name={otherName} size="md" />
                         {isOnline && (
                           <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-[#22C55E] border-2 border-white" />
                         )}
@@ -794,7 +851,7 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <span className="text-xs font-bold text-slate-900 truncate">
-                              {other.name || 'User'}
+                              {otherName}
                             </span>
                             <span
                               className={`rounded-full border px-1.5 py-0.2 text-[9px] font-bold shrink-0 ${rPill.cls}`}
@@ -876,8 +933,8 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
 
                 <div className="relative shrink-0">
                   <UserAvatar
-                    src={activeOther?.avatarUrl}
-                    name={activeOther?.name || 'User'}
+                    src={getPublicAvatar(activeOther)}
+                    name={getPublicDisplayName(activeOther, 'User')}
                     size="md"
                   />
                   {isOtherOnline && (
@@ -888,7 +945,7 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-sm font-bold text-slate-900 truncate">
-                      {activeOther?.name || 'User'}
+                      {getPublicDisplayName(activeOther, 'User')}
                     </span>
                     <span
                       className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${activeRolePill.cls}`}
@@ -1043,6 +1100,17 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                                 className="mb-1.5 max-h-60 w-full rounded-xl bg-slate-950 border border-black/15"
                               />
                             )}
+
+                            {resolvedMedia &&
+                              (msg.mediaType === 'audio' || msg.messageType === 'audio') && (
+                                <div className="mb-1.5 min-w-[200px] sm:min-w-[235px]">
+                                  <CompactAudioPlayer
+                                    src={resolvedMedia}
+                                    duration={msg.audioDuration}
+                                    variant={isMine ? 'chat-sent' : 'chat-received'}
+                                  />
+                                </div>
+                              )}
 
                             {msg.text && (
                               <p className="whitespace-pre-wrap break-words leading-relaxed">
@@ -1225,6 +1293,20 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                   onChange={(e) => handleSelectChatMedia(e, 'video')}
                 />
 
+                {voiceRecorderOpen && (
+                  <div className="px-3 pt-2.5 pb-1 border-b border-slate-100 bg-emerald-50/35">
+                    <VoiceRecorder
+                      maxDuration={30}
+                      compact
+                      recordLabel="Tap to Record Voice Note (30s)"
+                      submitLabel={t('chat.sendVoice', 'Send Voice Note')}
+                      submitting={sending}
+                      onSubmit={handleSendVoiceNote}
+                      onDiscard={() => setVoiceRecorderOpen(false)}
+                    />
+                  </div>
+                )}
+
                 <form
                   onSubmit={handleSendMessage}
                   className="p-3 flex items-center gap-1.5 sm:gap-2"
@@ -1244,6 +1326,18 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                     className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-[#F8FAFC] hover:bg-emerald-50 hover:border-emerald-200 text-slate-600 hover:text-[#15803D] transition"
                   >
                     <Video className="h-4 w-4 text-sky-600" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setVoiceRecorderOpen((prev) => !prev)}
+                    title={t('chat.recordVoiceNote', 'Record Voice Note')}
+                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${
+                      voiceRecorderOpen
+                        ? 'border-[#16A34A] bg-emerald-50 text-[#15803D]'
+                        : 'border-slate-200 bg-[#F8FAFC] hover:bg-emerald-50 hover:border-emerald-200 text-slate-600 hover:text-[#15803D]'
+                    }`}
+                  >
+                    <Mic className="h-4 w-4 text-[#16A34A]" />
                   </button>
                   <input
                     type="text"

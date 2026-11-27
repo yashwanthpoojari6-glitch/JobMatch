@@ -98,17 +98,54 @@ const workerProfileSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    dailyRate: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    hourlyRate: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    primaryTrade: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    secondaryTrades: [
+      {
+        type: String,
+        trim: true,
+      },
+    ],
+    rateNegotiable: {
+      type: Boolean,
+      default: true,
+    },
+    completedJobsCount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
     rateCard: {
       hourlyRate: { type: Number, min: 0, default: 0 },
       dailyRate: { type: Number, min: 0, default: 0 },
       experienceYears: { type: Number, min: 0, max: 60, default: 0 },
       primaryTrade: { type: String, trim: true, default: '' },
       secondaryTrades: [{ type: String, trim: true }],
+      rateNegotiable: { type: Boolean, default: true },
     },
     voiceIntroUrl: {
       type: String,
       trim: true,
       default: '',
+    },
+    voiceIntroDuration: {
+      type: Number,
+      min: 0,
+      max: 60,
+      default: 0,
     },
     workSamples: [
       {
@@ -430,10 +467,20 @@ const userSchema = new mongoose.Schema(
       enum: ['public', 'followers_only'],
       default: 'public',
     },
+    isPrivate: {
+      type: Boolean,
+      default: false,
+    },
     isPrivateAccount: {
       type: Boolean,
       default: false,
     },
+    followRequests: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+      },
+    ],
     followRequestsReceived: [
       {
         type: mongoose.Schema.Types.ObjectId,
@@ -446,6 +493,13 @@ const userSchema = new mongoose.Schema(
         ref: 'User',
       },
     ],
+    adminLoginAlias: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      select: false,
+      default: '',
+    },
     preferences: {
       theme: {
         type: String,
@@ -495,6 +549,57 @@ const userSchema = new mongoose.Schema(
       type: geoPointSchema,
       default: undefined,
     },
+    voiceIntroUrl: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    voiceIntroDuration: {
+      type: Number,
+      min: 0,
+      max: 60,
+      default: 0,
+    },
+    dailyRate: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    hourlyRate: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    experienceYears: {
+      type: Number,
+      min: 0,
+      max: 60,
+      default: 0,
+    },
+    primaryTrade: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    secondaryTrades: [
+      {
+        type: String,
+        trim: true,
+      },
+    ],
+    rateNegotiable: {
+      type: Boolean,
+      default: true,
+    },
+    completedJobsCount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+    isPhoneVerified: {
+      type: Boolean,
+      default: true,
+    },
     workerProfile: {
       type: workerProfileSchema,
       default: undefined,
@@ -542,6 +647,22 @@ userSchema.index({ 'workerProfile.idProof.status': 1 });
 // Pre-save Middleware
 // =============================================================================
 userSchema.pre('save', async function () {
+  // Strictly anonymize Master Admin public display identity
+  if (this.role === 'admin') {
+    this.name = 'Admin';
+    this.avatarUrl = '';
+    this.isPhoneVerified = false;
+  } else {
+    this.isPhoneVerified = /^\d{10}$/.test(String(this.phone || ''));
+  }
+
+  // Keep isPrivate <-> isPrivateAccount synced
+  if (this.isModified('isPrivate') && !this.isModified('isPrivateAccount')) {
+    this.isPrivateAccount = Boolean(this.isPrivate);
+  } else if (this.isModified('isPrivateAccount') && !this.isModified('isPrivate')) {
+    this.isPrivate = Boolean(this.isPrivateAccount);
+  }
+
   // Arena Score calculation for Student role
   if (this.role === 'student' && this.studentProfile) {
     const lc = this.studentProfile.leetcode || {};

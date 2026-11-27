@@ -1,0 +1,527 @@
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import API from '../api/axios';
+import { useAuth } from '../context/AuthContext';
+import { resolveMediaUrl } from '../utils/mediaUrl';
+import { normalizeIndianPhone, buildWhatsAppUrl } from '../utils/contactLinks';
+import { getPublicDisplayName, getPublicAvatar } from '../utils/displayName';
+import UserAvatar from '../components/UserAvatar';
+import FollowButton from '../components/FollowButton';
+import CompactAudioPlayer from '../components/CompactAudioPlayer';
+import {
+  ArrowLeft,
+  Lock,
+  ShieldCheck,
+  Award,
+  Phone,
+  Mail,
+  MapPin,
+  IndianRupee,
+  Briefcase,
+  Building2,
+  GraduationCap,
+  Code2,
+  ExternalLink,
+  Loader2,
+  CheckCircle2,
+  Star,
+  Hammer,
+  Film,
+  MessageSquare,
+} from 'lucide-react';
+
+const DASHBOARD_BY_ROLE = {
+  worker: '/worker/dashboard',
+  employer: '/employer/dashboard',
+  student: '/student/dashboard',
+  admin: '/admin/dashboard',
+};
+
+export default function UserProfilePage() {
+  const { userId } = useParams();
+  const navigate = useNavigate();
+  const { user: viewer } = useAuth();
+
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadProfile = async () => {
+      try {
+        const res = await API.get(`/users/${userId}/profile`);
+        if (!cancelled && res.data?.success) {
+          setData(res.data);
+          setError('');
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.response?.data?.message || 'Unable to load profile.');
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+    loadProfile();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  const handleFollowToggle = ({ followStatus, targetFollowersCount }) => {
+    setData((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        followStatus,
+        profile: {
+          ...prev.profile,
+          followStatus,
+          followersCount:
+            typeof targetFollowersCount === 'number'
+              ? targetFollowersCount
+              : prev.profile?.followersCount || 0,
+        },
+      };
+    });
+    API.get(`/users/${userId}/profile`)
+      .then((res) => {
+        if (res.data?.success) setData(res.data);
+      })
+      .catch(() => {});
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC]">
+        <Loader2 className="h-9 w-9 animate-spin text-[#16A34A]" />
+      </div>
+    );
+  }
+
+  if (error || !data?.profile) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8FAFC] p-6 text-center">
+        <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm space-y-4">
+          <h1 className="text-lg font-extrabold text-slate-900">Profile Unavailable</h1>
+          <p className="text-sm text-slate-500">{error || 'This profile could not be loaded.'}</p>
+          <button
+            type="button"
+            onClick={() => navigate(DASHBOARD_BY_ROLE[viewer?.role] || '/')}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#16A34A] px-4 py-2 text-xs font-bold text-white"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back to Dashboard
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const profile = data.profile;
+  const scorecard = data.scorecard;
+  const recentPosts = Array.isArray(data.recentPosts) ? data.recentPosts : [];
+  const isLocked = Boolean(data.isLocked);
+  const displayName = getPublicDisplayName(profile);
+  const displayAvatar = getPublicAvatar(profile);
+  const contact = normalizeIndianPhone(profile.phone);
+  const whatsappUrl = profile.phone
+    ? buildWhatsAppUrl(profile.phone, `Hello ${displayName}, I connected with you on JobMatch.`)
+    : '';
+
+  return (
+    <div className="min-h-screen bg-[#F8FAFC] pb-14">
+      {/* Top Navigation */}
+      <div className="border-b border-slate-200 bg-white">
+        <div className="mx-auto max-w-4xl px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() =>
+              window.history.length > 1
+                ? navigate(-1)
+                : navigate(DASHBOARD_BY_ROLE[viewer?.role] || '/')
+            }
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back
+          </button>
+          <Link
+            to={DASHBOARD_BY_ROLE[viewer?.role] || '/'}
+            className="text-xs font-extrabold text-[#16A34A] hover:underline"
+          >
+            Go to Dashboard
+          </Link>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-4xl px-4 sm:px-6 pt-6 space-y-6">
+        {/* Identity Header */}
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-4">
+              <UserAvatar src={displayAvatar} name={displayName} size="xl" />
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
+                    {displayName}
+                  </h1>
+                  <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-bold uppercase text-slate-700">
+                    {profile.role}
+                  </span>
+                  {profile.role === 'admin' && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                      <ShieldCheck className="h-3.5 w-3.5" />
+                      Official Admin
+                    </span>
+                  )}
+                  {(profile.isPrivate || profile.isPrivateAccount) && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                      <Lock className="h-3 w-3" />
+                      Private Account
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-600">
+                  <span>
+                    <strong className="text-slate-900">{profile.followersCount || 0}</strong>{' '}
+                    Followers
+                  </span>
+                  <span>•</span>
+                  <span>
+                    <strong className="text-slate-900">{profile.followingCount || 0}</strong>{' '}
+                    Following
+                  </span>
+                  {!isLocked && (profile.city || profile.locationLabel) && (
+                    <>
+                      <span>•</span>
+                      <span className="inline-flex items-center gap-1 capitalize">
+                        <MapPin className="h-3.5 w-3.5 text-[#16A34A]" />
+                        {[profile.city || profile.locationLabel, profile.pincode]
+                          .filter(Boolean)
+                          .join(' • ')}
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                {!isLocked && profile.bio && (
+                  <p className="text-xs sm:text-sm text-slate-600 max-w-2xl">{profile.bio}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {profile.role !== 'admin' && (
+                <FollowButton
+                  targetUserId={profile._id}
+                  initialStatus={data.followStatus}
+                  isFollowedBy={Boolean(profile.isFollowedBy)}
+                  onToggle={handleFollowToggle}
+                />
+              )}
+              {!isLocked &&
+                data.canMessage &&
+                String(viewer?._id) !== String(profile._id) &&
+                profile.role !== 'admin' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate(`${DASHBOARD_BY_ROLE[viewer?.role] || '/'}?tab=messages&chatWith=${profile._id}`)
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition"
+                  >
+                    <MessageSquare className="h-3.5 w-3.5" />
+                    Message
+                  </button>
+                )}
+              {!isLocked && contact.valid && (
+                <a
+                  href={contact.telHref}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 px-3.5 py-2 text-xs font-bold text-white"
+                >
+                  <Phone className="h-3.5 w-3.5" />
+                  Call
+                </a>
+              )}
+              {!isLocked && whatsappUrl && (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] px-3.5 py-2 text-xs font-bold text-white"
+                >
+                  WhatsApp
+                </a>
+              )}
+              {!isLocked && profile.email && (
+                <a
+                  href={`mailto:${profile.email}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700"
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  Email
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Instagram-Style Locked Screen when Private & Non-Follower */}
+        {isLocked ? (
+          <div className="rounded-3xl border border-slate-200 bg-white p-10 text-center space-y-3 shadow-xs">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border-2 border-slate-300 bg-slate-50 text-slate-700">
+              <Lock className="h-6 w-6" />
+            </div>
+            <h2 className="text-base font-extrabold text-slate-900">This Account is Private</h2>
+            <p className="mx-auto max-w-md text-xs sm:text-sm text-slate-500">
+              This Account is Private — Follow this account to see their scorecard, posts, and contact details.
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Performance Scorecard Summary (Worker / Student) */}
+            {scorecard && (
+              <div className="rounded-2xl border border-emerald-200 bg-gradient-to-r from-emerald-50/80 via-white to-teal-50/60 p-5 shadow-2xs space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Award className="h-5 w-5 text-[#16A34A]" />
+                    <h2 className="text-sm font-extrabold text-slate-900">
+                      Verified Performance Scorecard
+                    </h2>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-[#16A34A] px-3 py-0.5 text-xs font-extrabold text-white">
+                      {scorecard.overallScore}/100 • {scorecard.tier}
+                    </span>
+                  </div>
+                </div>
+                {Array.isArray(scorecard.pillars) && scorecard.pillars.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    {scorecard.pillars.map((pillar) => (
+                      <div
+                        key={pillar.key}
+                        className="rounded-xl border border-slate-200/80 bg-white p-3"
+                      >
+                        <p className="text-[11px] font-bold text-slate-500">{pillar.label}</p>
+                        <p className="text-sm font-extrabold text-slate-900 mt-0.5">
+                          {pillar.score}/{pillar.maxScore}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* WORKER DETAILS */}
+            {profile.role === 'worker' && profile.workerProfile && (
+              <div className="space-y-5">
+                <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-2xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                      <Hammer className="h-4 w-4 text-[#16A34A]" />
+                      Worker Rate Card &amp; Credentials
+                    </h2>
+                    <Link
+                      to={`/worker/${profile._id}`}
+                      className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                    >
+                      <span>Open Full Digital Work Pass</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                    <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+                      <span className="text-[10px] font-bold uppercase text-slate-500">
+                        Daily Rate
+                      </span>
+                      <p className="text-sm font-extrabold text-slate-900 mt-0.5 flex items-center gap-0.5">
+                        <IndianRupee className="h-3.5 w-3.5" />
+                        {profile.workerProfile.rateCard?.dailyRate || 'Negotiable'}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+                      <span className="text-[10px] font-bold uppercase text-slate-500">
+                        Reliability
+                      </span>
+                      <p className="text-sm font-extrabold text-emerald-800 mt-0.5">
+                        {profile.workerProfile.reliabilityScore}/100
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+                      <span className="text-[10px] font-bold uppercase text-slate-500">
+                        Completed Shifts
+                      </span>
+                      <p className="text-sm font-extrabold text-slate-900 mt-0.5">
+                        {profile.workerProfile.completedShiftsCount || 0}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+                      <span className="text-[10px] font-bold uppercase text-slate-500">
+                        Rating
+                      </span>
+                      <p className="text-sm font-extrabold text-amber-600 mt-0.5 flex items-center gap-1">
+                        <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                        {profile.workerProfile.totalRatings > 0
+                          ? Number(profile.workerProfile.averageRating).toFixed(1)
+                          : 'New'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {profile.workerProfile.voiceIntroUrl && (
+                    <CompactAudioPlayer
+                      src={profile.workerProfile.voiceIntroUrl}
+                      duration={profile.workerProfile.voiceIntroDuration}
+                      label="15-Second Voice Intro"
+                    />
+                  )}
+
+                  {profile.workerProfile.workSamples?.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      {profile.workerProfile.workSamples.slice(0, 6).map((sample, idx) => (
+                        <div
+                          key={sample._id || idx}
+                          className="rounded-xl border border-slate-200 overflow-hidden bg-white"
+                        >
+                          <div className="h-32 bg-slate-100 relative">
+                            {sample.mediaType === 'video' ? (
+                              <video
+                                src={resolveMediaUrl(sample.mediaUrl)}
+                                controls
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <img
+                                src={resolveMediaUrl(sample.mediaUrl)}
+                                alt={sample.caption || sample.tradeTag}
+                                className="h-full w-full object-cover"
+                              />
+                            )}
+                            {sample.mediaType === 'video' && (
+                              <Film className="absolute top-2 left-2 h-3.5 w-3.5 text-white" />
+                            )}
+                            {sample.verifiedByEmployer && (
+                              <span className="absolute top-2 right-2 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                Verified Work
+                              </span>
+                            )}
+                          </div>
+                          {sample.caption && (
+                            <p className="p-2 text-[11px] text-slate-700 truncate">
+                              {sample.caption}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* STUDENT DETAILS */}
+            {profile.role === 'student' && profile.studentProfile && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-2xs">
+                <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <GraduationCap className="h-4 w-4 text-violet-600" />
+                  Academic &amp; Developer Profile
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+                    <span className="text-[10px] font-bold uppercase text-slate-500">College</span>
+                    <p className="font-bold text-slate-900 mt-0.5">
+                      {profile.studentProfile.college || 'Not specified'}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+                    <span className="text-[10px] font-bold uppercase text-slate-500">
+                      Arena Score
+                    </span>
+                    <p className="font-extrabold text-violet-700 mt-0.5">
+                      {profile.studentProfile.arenaScore || 0} XP
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+                    <span className="text-[10px] font-bold uppercase text-slate-500">
+                      LeetCode Solved
+                    </span>
+                    <p className="font-extrabold text-slate-900 mt-0.5 flex items-center gap-1">
+                      <Code2 className="h-3.5 w-3.5 text-[#16A34A]" />
+                      {profile.studentProfile.leetcode?.totalSolved || 0}
+                    </p>
+                  </div>
+                </div>
+                {profile.studentProfile.skills?.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {profile.studentProfile.skills.map((s) => (
+                      <span
+                        key={s}
+                        className="rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-0.5 text-xs font-semibold text-violet-800"
+                      >
+                        {s}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* EMPLOYER DETAILS */}
+            {profile.role === 'employer' && profile.employerProfile && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2 shadow-2xs">
+                <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <Building2 className="h-4 w-4 text-sky-600" />
+                  {profile.employerProfile.companyName || displayName}
+                </h2>
+                {profile.employerProfile.industry && (
+                  <p className="text-xs font-semibold text-sky-700">
+                    {profile.employerProfile.industry}
+                  </p>
+                )}
+                {profile.employerProfile.description && (
+                  <p className="text-xs sm:text-sm text-slate-600">
+                    {profile.employerProfile.description}
+                  </p>
+                )}
+                <div className="pt-1 flex items-center gap-3 text-xs text-slate-500">
+                  <span className="inline-flex items-center gap-1">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#16A34A]" />
+                    {profile.employerProfile.completedShiftsCount || 0} shifts completed
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Recent Global Feed Posts */}
+            {recentPosts.length > 0 && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 shadow-2xs">
+                <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <Briefcase className="h-4 w-4 text-[#16A34A]" />
+                  Recent Community Updates ({recentPosts.length})
+                </h2>
+                <div className="space-y-2.5">
+                  {recentPosts.map((post) => (
+                    <div
+                      key={post._id}
+                      className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-xs text-slate-700"
+                    >
+                      {post.content && <p className="whitespace-pre-wrap">{post.content}</p>}
+                      <p className="mt-1 text-[10px] text-slate-400">
+                        {new Date(post.createdAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

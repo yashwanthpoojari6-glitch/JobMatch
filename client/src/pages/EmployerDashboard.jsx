@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
@@ -14,7 +14,6 @@ import {
   CheckCircle2,
   XCircle,
   Phone,
-  Building2,
   Loader2,
   AlertCircle,
   Calendar,
@@ -39,9 +38,7 @@ import {
   ExternalLink,
   Globe,
   MessageSquare,
-  Award,
-  ThumbsUp,
-  Volume2,
+  Bell,
   Radio,
 } from 'lucide-react';
 import { normalizeIndianPhone, buildWhatsAppUrl } from '../utils/contactLinks';
@@ -57,8 +54,11 @@ import PerformanceScorecardModal, { ScoreTierBadge } from '../components/Perform
 import UserAvatar from '../components/UserAvatar';
 import GlobalFeedSection from '../components/GlobalFeedSection';
 import ChatSection from '../components/ChatSection';
+import NotificationsSection from '../components/NotificationsSection';
 import FollowButton from '../components/FollowButton';
 import LiveShiftRadarPanel from '../components/employer/LiveShiftRadarPanel';
+import WorkerCard from '../components/employer/WorkerCard';
+import CompactAudioPlayer from '../components/CompactAudioPlayer';
 import { POPULAR_LOCAL_TRADES } from '../constants/localTradesCatalog';
 import {
   PAYOUT_OPTIONS,
@@ -91,19 +91,44 @@ const LinkedinIcon = ({ className = 'h-4 w-4' }) => (
 export default function EmployerDashboard() {
   const { t } = useTranslation();
   const { user, updateUser } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const socketCtx = useSocket();
   const totalUnreadMessages = socketCtx?.totalUnreadMessages || 0;
+  const unreadNotificationsCount = socketCtx?.unreadNotificationsCount || 0;
+  const pendingFollowRequestsCount = socketCtx?.pendingFollowRequestsCount || 0;
+  const notifBadgeCount = Math.max(unreadNotificationsCount, pendingFollowRequestsCount);
   const acceptedShiftAlerts = socketCtx?.acceptedShiftAlerts || [];
   const dismissAcceptedShiftAlert = socketCtx?.dismissAcceptedShiftAlert;
 
-  // Tab State: 'overview' | 'jobs' | 'applications' | 'readyToday' | 'students' | 'feed' | 'messages' | 'profile'
-  const [activeTab, setActiveTab] = useState('overview');
-  const [chatRecipientId, setChatRecipientId] = useState(null);
+  // Tab State: 'overview' | 'liveRadar' | 'readyToday' | 'jobs' | 'applications' | 'students' | 'feed' | 'notifications' | 'messages' | 'profile'
+  const [activeTab, setActiveTab] = useState(() => {
+    if (searchParams.get('chatWith')) return 'messages';
+    const tabParam = searchParams.get('tab');
+    const validTabs = new Set(['overview', 'liveRadar', 'readyToday', 'jobs', 'applications', 'students', 'feed', 'notifications', 'messages', 'profile']);
+    return tabParam && validTabs.has(tabParam) ? tabParam : 'overview';
+  });
+  const [chatRecipientId, setChatRecipientId] = useState(() => searchParams.get('chatWith'));
   const handleStartChat = (targetUserId) => {
     if (!targetUserId) return;
     setChatRecipientId(targetUserId);
     setActiveTab('messages');
   };
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    const chatParam = searchParams.get('chatWith');
+    if (!tabParam && !chatParam) return;
+    const validTabs = new Set(['overview', 'liveRadar', 'readyToday', 'jobs', 'applications', 'students', 'feed', 'notifications', 'messages', 'profile']);
+    queueMicrotask(() => {
+      if (chatParam) {
+        setChatRecipientId(chatParam);
+        setActiveTab('messages');
+      } else if (tabParam && validTabs.has(tabParam)) {
+        setActiveTab(tabParam);
+      }
+      setSearchParams({}, { replace: true });
+    });
+  }, [searchParams, setSearchParams]);
 
   // Banner Notifications
   const [banner, setBanner] = useState(null); // { type: 'success' | 'error', message: string }
@@ -747,6 +772,14 @@ export default function EmployerDashboard() {
       labelKey: 'feed.globalFeed',
       icon: Globe,
       liveDot: true,
+    },
+    {
+      id: 'notifications',
+      label: t('notifications.title', 'Notifications'),
+      labelKey: 'notifications.title',
+      icon: Bell,
+      badge: notifBadgeCount > 0 ? notifBadgeCount : undefined,
+      badgeVariant: 'danger',
     },
     {
       id: 'messages',
@@ -1742,11 +1775,21 @@ export default function EmployerDashboard() {
                               </div>
                             )}
 
-                            {/* Cover Note */}
+                            {/* Cover Note & Applicant Voice Pitch */}
                             {app.coverNote && (
                               <p className="mt-3 rounded-xl bg-gray-50 p-2.5 text-xs text-gray-600 italic">
                                 &ldquo;{app.coverNote}&rdquo;
                               </p>
+                            )}
+                            {app.voiceNoteUrl && (
+                              <div className="mt-2.5">
+                                <CompactAudioPlayer
+                                  src={app.voiceNoteUrl}
+                                  duration={app.voiceNoteDuration}
+                                  label="Applicant Voice Pitch"
+                                  variant="compact"
+                                />
+                              </div>
                             )}
                           </div>
 
@@ -1926,241 +1969,24 @@ export default function EmployerDashboard() {
                   </div>
                 ) : readyWorkers.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                    {readyWorkers.map((worker) => {
-                      const contact = normalizeIndianPhone(worker.phone);
-                      const waUrl = buildWhatsAppUrl(
-                        worker.phone,
-                        `Hello ${worker.name}, I found your profile on JobMatch and have an immediate shift available today. Are you free to report?`
-                      );
-                      const trades = worker.workerProfile?.localTrades || [];
-                      const skills = worker.workerProfile?.skills || [];
-                      const workerType = worker.workerProfile?.workerType || 'local';
-
-                      return (
-                        <div
-                          key={worker._id}
-                          className="glass-card flex flex-col justify-between p-5 transition hover:shadow-md border-l-4 border-l-emerald-500"
-                        >
-                          <div>
-                            {/* Top Row: Track & Live Status */}
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                Available Now
-                              </span>
-                              <span className="rounded-lg bg-stone-100 px-2 py-0.5 text-[10px] font-semibold text-stone-600 uppercase">
-                                {workerType === 'skilled' ? 'Skilled' : workerType === 'both' ? 'Dual-Track' : 'Local Daily'}
-                              </span>
-                            </div>
-
-                            {/* Worker Name & Workplace */}
-                            <div className="mt-3">
-                              <div className="flex items-center gap-2.5">
-                                <UserAvatar
-                                  src={worker.avatarUrl}
-                                  name={worker.name}
-                                  size="md"
-                                />
-                                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                                  <h3 className="text-base font-bold text-gray-900 truncate">{worker.name}</h3>
-                                  {worker.workerProfile?.isVerifiedWorker && (
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                                      <ShieldCheck className="h-3 w-3 text-[#16A34A]" />
-                                      {t('trustProof.verifiedWorker', 'Verified Worker')}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
-                                <ScoreTierBadge
-                                  score={worker.performanceScore ?? 0}
-                                  tier={worker.performanceTier || 'Rising'}
-                                  onClick={() => setScorecardUserId(worker._id)}
-                                />
-                                {(worker.workerProfile?.completedShiftsCount || 0) > 0 ? (
-                                  <>
-                                    <span>{worker.workerProfile.completedShiftsCount} {t('trustProof.shiftsCompleted', 'Shifts Completed')}</span>
-                                    {(worker.workerProfile?.totalRatings || 0) > 0 && (
-                                      <span className="inline-flex items-center gap-0.5 text-amber-600 font-bold">
-                                        • <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                                        {Number(worker.workerProfile.averageRating || 0).toFixed(1)}
-                                      </span>
-                                    )}
-                                  </>
-                                ) : (
-                                  <span className="text-slate-400">{t('trustProof.newWorker', 'New Worker')}</span>
-                                )}
-                              </div>
-                              {worker.workerProfile?.workPhotos?.length > 0 && (
-                                <div className="mt-2 flex items-center gap-1.5">
-                                  {worker.workerProfile.workPhotos.slice(0, 4).map((photo, idx) => (
-                                    <button
-                                      key={photo._id || idx}
-                                      type="button"
-                                      onClick={() =>
-                                        setLightboxPhoto({
-                                          url: photo.url,
-                                          caption: photo.caption || `${worker.name}'s Work Photo`,
-                                        })
-                                      }
-                                      className="h-10 w-12 rounded-lg overflow-hidden border border-slate-200 hover:border-[#16A34A] transition shrink-0"
-                                    >
-                                      <img
-                                        src={resolveUploadUrl(photo.url)}
-                                        alt={photo.caption || 'Work proof'}
-                                        className="h-full w-full object-cover"
-                                      />
-                                    </button>
-                                  ))}
-                                </div>
-                              )}
-                              {worker.workerProfile?.previousCompany && (
-                                <div className="flex items-center gap-1 text-xs text-gray-500 mt-0.5">
-                                  <Building2 className="h-3 w-3 text-gray-400 shrink-0" />
-                                  <span className="truncate">
-                                    {worker.workerProfile.previousCompany}
-                                    {worker.workerProfile.companyIndustry && ` (${worker.workerProfile.companyIndustry})`}
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-
-                            {/* Trades List */}
-                            {trades.length > 0 && (
-                              <div className="mt-3">
-                                <span className="text-[10px] uppercase font-bold text-amber-700 block mb-1">Trades:</span>
-                                <div className="flex flex-wrap gap-1">
-                                  {trades.map((trade, idx) => (
-                                    <span
-                                      key={idx}
-                                      className="rounded-md bg-amber-50 border border-amber-200/60 px-2 py-0.5 text-[11px] font-semibold text-amber-800"
-                                    >
-                                      {trade}
-                                    </span>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-
-                            {/* Technical Skills List */}
-                            {skills.length > 0 && (
-                              <div className="mt-2">
-                                <span className="text-[10px] uppercase font-bold text-teal-700 block mb-1">Skills:</span>
-                                <div className="flex flex-wrap gap-1">
-                                  {skills.map((s, idx) => (
-                                    <span
-                                      key={idx}
-                                      className="rounded-md bg-teal-50 border border-teal-200/60 px-2 py-0.5 text-[11px] font-semibold text-teal-800"
-                                    >
-                                      {s}
-                                    </span>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-
-                            {/* Bio */}
-                            {worker.workerProfile?.bio && (
-                              <p className="mt-3 text-xs text-gray-600 line-clamp-2 italic">
-                                &ldquo;{worker.workerProfile.bio}&rdquo;
-                              </p>
-                            )}
-
-                            {/* Rate Card, Reliability & Voice Intro */}
-                            <div className="mt-3 rounded-xl border border-slate-100 bg-slate-50/80 p-2.5 space-y-2">
-                              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                                <span className="inline-flex items-center gap-1 font-extrabold text-emerald-800">
-                                  <Award className="h-3.5 w-3.5 text-[#16A34A]" />
-                                  Reliability {worker.reliabilityScore ?? 50}/100
-                                </span>
-                                <span className="font-bold text-slate-700">
-                                  {(worker.rateCard?.dailyRate || worker.workerProfile?.expectedDailyWage) > 0
-                                    ? `₹${worker.rateCard?.dailyRate || worker.workerProfile?.expectedDailyWage}/day`
-                                    : 'Daily rate open'}
-                                  {worker.rateCard?.hourlyRate > 0 ? ` • ₹${worker.rateCard.hourlyRate}/hr` : ''}
-                                </span>
-                              </div>
-                              {worker.voiceIntroUrl && (
-                                <div className="flex items-center gap-1.5">
-                                  <Volume2 className="h-3.5 w-3.5 text-[#16A34A] shrink-0" />
-                                  <audio
-                                    src={resolveUploadUrl(worker.voiceIntroUrl)}
-                                    controls
-                                    className="w-full h-7"
-                                  />
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Bottom Action: Scorecard + Work Pass + Endorse + Message + Follow + Call/WhatsApp */}
-                          <div className="mt-5 pt-3 border-t border-stone-200/60 space-y-2">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <Link
-                                to={`/worker/${worker._id}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 py-1.5 px-2.5 text-xs font-bold text-[#15803D] transition"
-                              >
-                                <ExternalLink className="h-3.5 w-3.5 text-[#16A34A]" />
-                                <span>Work Pass</span>
-                              </Link>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEndorseWorkerTarget(worker);
-                                  setEndorseTags(['onTime']);
-                                }}
-                                className="inline-flex items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 py-1.5 px-2.5 text-xs font-bold text-amber-800 transition"
-                              >
-                                <ThumbsUp className="h-3.5 w-3.5 text-amber-600" />
-                                <span>Endorse</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setScorecardUserId(worker._id)}
-                                className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 py-1.5 px-2 text-xs font-bold text-[#15803D] transition"
-                              >
-                                <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
-                                <span className="truncate">{t('scorecard.viewScorecard', 'Scorecard')}</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleStartChat(worker._id)}
-                                className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-200 py-1.5 px-2 text-xs font-bold text-slate-700 hover:text-[#15803D] transition"
-                              >
-                                <MessageSquare className="h-3.5 w-3.5 text-[#16A34A]" />
-                                <span>{t('chat.messageUser', 'Message')}</span>
-                              </button>
-                              <FollowButton targetUserId={worker._id} size="xs" />
-                            </div>
-                            <div className="flex items-center gap-2">
-                              {contact.valid && (
-                                <a
-                                  href={contact.telHref}
-                                  className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2 px-3 text-xs font-bold text-white transition hover:bg-emerald-700 active:scale-95 shadow-2xs"
-                                >
-                                  <Phone className="h-3.5 w-3.5" />
-                                  Call ({contact.clean10})
-                                </a>
-                              )}
-                              {waUrl && (
-                                <a
-                                  href={waUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366] py-2 px-3 text-xs font-bold text-white transition hover:bg-[#1ebd5a] active:scale-95 shadow-2xs"
-                                  title="Message on WhatsApp"
-                                >
-                                  <MessageCircle className="h-3.5 w-3.5" />
-                                  WhatsApp
-                                </a>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
+                    {readyWorkers.map((worker) => (
+                      <WorkerCard
+                        key={worker._id}
+                        worker={worker}
+                        onMessage={handleStartChat}
+                        onEndorse={(w) => {
+                          setEndorseWorkerTarget(w);
+                          setEndorseTags(['onTime']);
+                        }}
+                        onPhotoClick={(photo) =>
+                          setLightboxPhoto({
+                            url: photo.url,
+                            caption: photo.caption || `${worker.name}'s Work Photo`,
+                          })
+                        }
+                        waMessage={`Hello ${worker.name}, I found your profile on JobMatch and have an immediate shift available today. Are you free to report?`}
+                      />
+                    ))}
                   </div>
                 ) : (
                   <div className="flex min-h-[250px] flex-col items-center justify-center rounded-3xl border border-dashed border-gray-300 bg-white p-8 text-center">
@@ -2611,6 +2437,9 @@ export default function EmployerDashboard() {
                 )}
                 {/* TAB: GLOBAL COMMUNITY FEED */}
                 {activeTab === 'feed' && <GlobalFeedSection onStartChat={handleStartChat} />}
+
+                {/* TAB: NOTIFICATIONS */}
+                {activeTab === 'notifications' && <NotificationsSection />}
 
                 {/* TAB: MESSAGES (1-on-1 Real-Time Chat) */}
                 {activeTab === 'messages' && (

@@ -5,6 +5,7 @@ import { Loader2 } from 'lucide-react';
 
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
+import NotificationToastStack from './components/NotificationToastStack';
 
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
@@ -14,6 +15,7 @@ const StudentDashboard = lazy(() => import('./pages/StudentDashboard'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const VerifyProfileRedirect = lazy(() => import('./pages/VerifyProfileRedirect'));
 const PublicWorkerPass = lazy(() => import('./pages/PublicWorkerPass'));
+const UserProfilePage = lazy(() => import('./pages/UserProfilePage'));
 
 const DASHBOARD_ROUTES = {
   worker: '/worker/dashboard',
@@ -81,6 +83,16 @@ function AppRoutes() {
         {/* ---------- Public Worker Digital Work Pass ---------- */}
         <Route path="/worker/:id" element={<PublicWorkerPass />} />
 
+        {/* ---------- Authenticated User Profile / Scorecard View ---------- */}
+        <Route
+          path="/profile/:userId"
+          element={
+            <ProtectedRoute allowedRoles={['worker', 'employer', 'student', 'admin']}>
+              <UserProfilePage />
+            </ProtectedRoute>
+          }
+        />
+
         {/* ---------- Worker routes ---------- */}
         <Route
           path="/worker/dashboard"
@@ -138,11 +150,13 @@ function AppRoutes() {
 }
 
 export default function App() {
+  const { user } = useAuth();
   const location = useLocation();
   const hideNavbar =
     ['/login', '/admin/login', '/register'].includes(location.pathname) ||
     location.pathname.startsWith('/verify/') ||
     location.pathname.startsWith('/worker/') ||
+    location.pathname.startsWith('/profile/') ||
     [
       '/student/dashboard',
       '/worker/dashboard',
@@ -153,6 +167,7 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
       {!hideNavbar && <Navbar />}
+      {user && <NotificationToastStack />}
       <main className="flex-1">
         <AppRoutes />
       </main>

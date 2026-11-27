@@ -103,50 +103,83 @@ const applyBasicFields = async (user, body = {}) => {
 };
 
 /** Consistent safe user payload for API responses. */
-const serializeUser = (user) => ({
-  _id: user._id,
-  name: user.name,
-  phone: user.phone,
-  email: user.email || '',
-  bio: user.bio || user.workerProfile?.bio || '',
-  avatarUrl: user.avatarUrl || '',
-  isAvailableNow: Boolean(
-    user.isAvailableNow || user.workerProfile?.isAvailableNow || user.workerProfile?.availableToday
-  ),
-  lastAvailableAt: user.lastAvailableAt || user.workerProfile?.availabilityUpdatedAt || null,
-  tradeCategory: user.tradeCategory || user.workerProfile?.rateCard?.primaryTrade || 'General',
-  city: user.city || user.workerProfile?.city || '',
-  pincode: user.pincode || user.workerProfile?.pincode || '',
-  followers: Array.isArray(user.followers) ? user.followers : [],
-  following: Array.isArray(user.following) ? user.following : [],
-  followersCount: Array.isArray(user.followers) ? user.followers.length : 0,
-  followingCount: Array.isArray(user.following) ? user.following.length : 0,
-  dmPrivacy: user.dmPrivacy || 'public',
-  isPrivateAccount: Boolean(user.isPrivateAccount),
-  followRequestsReceived: Array.isArray(user.followRequestsReceived)
-    ? user.followRequestsReceived
-    : [],
-  followRequestsSent: Array.isArray(user.followRequestsSent) ? user.followRequestsSent : [],
-  pendingFollowRequestsCount: Array.isArray(user.followRequestsReceived)
-    ? user.followRequestsReceived.length
-    : 0,
-  preferences: {
-    theme: user.preferences?.theme || 'light',
-    privacyMode: Boolean(user.preferences?.privacyMode),
-    allowDirectWhatsApp: user.preferences?.allowDirectWhatsApp !== false,
-    allowDirectEmail: user.preferences?.allowDirectEmail !== false,
-    emailNotifications: user.preferences?.emailNotifications !== false,
-  },
-  role: user.role,
-  status: user.status,
-  location: user.location || null,
-  locationLabel: user.locationLabel || '',
-  workerProfile: user.workerProfile || null,
-  employerProfile: user.employerProfile || null,
-  studentProfile: user.studentProfile || null,
-  savedJobs: user.savedJobs || [],
-  createdAt: user.createdAt,
-});
+const serializeUser = (user) => {
+  const isAdmin = user.role === 'admin';
+  const isPriv = Boolean(user.isPrivate || user.isPrivateAccount);
+  const incomingReqs =
+    Array.isArray(user.followRequests) && user.followRequests.length > 0
+      ? user.followRequests
+      : Array.isArray(user.followRequestsReceived)
+        ? user.followRequestsReceived
+        : [];
+
+  return {
+    _id: user._id,
+    name: isAdmin ? 'Admin' : user.name,
+    phone: isAdmin ? '' : user.phone,
+    email: isAdmin ? '' : user.email || '',
+    bio: isAdmin ? '' : user.bio || user.workerProfile?.bio || '',
+    avatarUrl: isAdmin ? '' : user.avatarUrl || '',
+    avatar: isAdmin ? '' : user.avatarUrl || '',
+    voiceIntroUrl: isAdmin ? '' : user.voiceIntroUrl || user.workerProfile?.voiceIntroUrl || '',
+    voiceIntroDuration: isAdmin ? 0 : Number(user.voiceIntroDuration || user.workerProfile?.voiceIntroDuration || 0),
+    isPhoneVerified: isAdmin ? false : /^\d{10}$/.test(String(user.phone || '')),
+    dailyRate: Number(
+      user.dailyRate || user.workerProfile?.dailyRate || user.workerProfile?.rateCard?.dailyRate || user.workerProfile?.expectedDailyWage || 0
+    ),
+    hourlyRate: Number(
+      user.hourlyRate || user.workerProfile?.hourlyRate || user.workerProfile?.rateCard?.hourlyRate || 0
+    ),
+    experienceYears: Number(
+      user.experienceYears ?? user.workerProfile?.rateCard?.experienceYears ?? user.workerProfile?.experienceYears ?? 0
+    ),
+    primaryTrade:
+      user.primaryTrade || user.workerProfile?.primaryTrade || user.workerProfile?.rateCard?.primaryTrade || user.workerProfile?.localTrades?.[0] || '',
+    secondaryTrades: Array.isArray(user.secondaryTrades) && user.secondaryTrades.length > 0
+      ? user.secondaryTrades
+      : user.workerProfile?.rateCard?.secondaryTrades || user.workerProfile?.secondaryTrades || [],
+    rateNegotiable:
+      user.rateNegotiable ?? user.workerProfile?.rateCard?.rateNegotiable ?? user.workerProfile?.rateNegotiable ?? true,
+    completedJobsCount: Math.max(
+      Number(user.completedJobsCount || user.workerProfile?.completedJobsCount || 0),
+      Number(user.workerProfile?.completedShiftsCount || 0)
+    ),
+    isAvailableNow: Boolean(
+      user.isAvailableNow || user.workerProfile?.isAvailableNow || user.workerProfile?.availableToday
+    ),
+    lastAvailableAt: user.lastAvailableAt || user.workerProfile?.availabilityUpdatedAt || null,
+    tradeCategory: user.tradeCategory || user.workerProfile?.rateCard?.primaryTrade || 'General',
+    city: user.city || user.workerProfile?.city || '',
+    pincode: user.pincode || user.workerProfile?.pincode || '',
+    followers: Array.isArray(user.followers) ? user.followers : [],
+    following: Array.isArray(user.following) ? user.following : [],
+    followersCount: Array.isArray(user.followers) ? user.followers.length : 0,
+    followingCount: Array.isArray(user.following) ? user.following.length : 0,
+    dmPrivacy: user.dmPrivacy || 'public',
+    isPrivate: isPriv,
+    isPrivateAccount: isPriv,
+    followRequests: incomingReqs,
+    followRequestsReceived: incomingReqs,
+    followRequestsSent: Array.isArray(user.followRequestsSent) ? user.followRequestsSent : [],
+    pendingFollowRequestsCount: incomingReqs.length,
+    preferences: {
+      theme: user.preferences?.theme || 'light',
+      privacyMode: Boolean(user.preferences?.privacyMode),
+      allowDirectWhatsApp: user.preferences?.allowDirectWhatsApp !== false,
+      allowDirectEmail: user.preferences?.allowDirectEmail !== false,
+      emailNotifications: user.preferences?.emailNotifications !== false,
+    },
+    role: user.role,
+    status: user.status,
+    location: user.location || null,
+    locationLabel: isAdmin ? '' : user.locationLabel || '',
+    workerProfile: user.workerProfile || null,
+    employerProfile: user.employerProfile || null,
+    studentProfile: user.studentProfile || null,
+    savedJobs: user.savedJobs || [],
+    createdAt: user.createdAt,
+  };
+};
 
 module.exports = {
   INDIAN_MOBILE_REGEX,

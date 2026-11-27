@@ -39,6 +39,17 @@ const applicationSchema = new mongoose.Schema(
       maxlength: [1000, 'Cover note cannot exceed 1000 characters.'],
       default: '',
     },
+    voiceNoteUrl: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    voiceNoteDuration: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 120,
+    },
     completedAt: {
       type: Date,
       default: null,

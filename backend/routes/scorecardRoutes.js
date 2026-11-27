@@ -5,11 +5,17 @@ const { protect } = require('../middleware/authMiddleware');
 const User = require('../models/User');
 const Application = require('../models/Application');
 const { computePerformanceScorecard } = require('../utils/scorecardEngine');
+const {
+  sanitizeAdminIdentity,
+  isTargetPrivate,
+  canViewPrivateUser,
+  getFollowStatus,
+} = require('../utils/privacyHelpers');
 
 // =============================================================================
 // @desc    Inspect a Worker's or Student's Tamper-Proof Performance Scorecard
 // @route   GET /api/scorecard/:userId
-// @access  Private — Employer, Admin, or Self (read-only dossier)
+// @access  Private (Strictly gated by Instagram-style Privacy when isPrivate=true)
 // =============================================================================
 router.get('/:userId', protect, async (req, res) => {
   try {
@@ -19,26 +25,52 @@ router.get('/:userId', protect, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid user ID.' });
     }
 
-    const viewerRole = req.user?.role;
-    const isSelf = String(req.user?._id) === String(userId);
-    const isAuthorized = viewerRole === 'employer' || viewerRole === 'admin' || isSelf;
-
-    if (!isAuthorized) {
-      return res.status(403).json({
-        success: false,
-        message: 'Only employers, administrators, or the account owner can view this scorecard.',
-      });
-    }
-
-    const targetUser = await User.findById(userId).select('-password').lean();
-    if (!targetUser) {
+    const rawTarget = await User.findById(userId).select('-password').lean();
+    if (!rawTarget) {
       return res.status(404).json({ success: false, message: 'Candidate not found.' });
     }
 
+    const targetUser = sanitizeAdminIdentity(rawTarget);
     if (targetUser.role !== 'worker' && targetUser.role !== 'student') {
       return res.status(400).json({
         success: false,
         message: 'Performance scorecards are generated for Worker and Student accounts.',
+      });
+    }
+
+    const viewerRole = req.user?.role;
+    const isSelf = String(req.user?._id) === String(userId);
+    const isPriv = isTargetPrivate(targetUser);
+    const canViewPriv = canViewPrivateUser(req.user, targetUser);
+    const followStatus = getFollowStatus(req.user, targetUser);
+    const targetFollowers = Array.isArray(targetUser.followers) ? targetUser.followers : [];
+    const targetFollowing = Array.isArray(targetUser.following) ? targetUser.following : [];
+
+    if (!canViewPriv) {
+      return res.status(200).json({
+        success: true,
+        isLocked: true,
+        canViewDetails: false,
+        scorecard: null,
+        candidate: {
+          _id: targetUser._id,
+          name: targetUser.name,
+          avatarUrl: targetUser.avatarUrl || '',
+          avatar: targetUser.avatarUrl || '',
+          role: targetUser.role,
+          isPrivate: true,
+          isPrivateAccount: true,
+          isLocked: true,
+          followersCount: targetFollowers.length,
+          followingCount: targetFollowing.length,
+          followStatus,
+          isFollowing: false,
+          phone: null,
+          email: '',
+          canWhatsApp: false,
+          canEmail: false,
+          canMessage: false,
+        },
       });
     }
 
@@ -55,41 +87,50 @@ router.get('/:userId', protect, async (req, res) => {
 
     const scorecard = computePerformanceScorecard(targetUser, completedApps);
 
-    // Privacy check: include phone/email only for authorized viewers AND respect user privacy preferences
     const prefs = targetUser.preferences || {};
-    const isPrivate = Boolean(prefs.privacyMode);
-    const canWhatsApp = isSelf || viewerRole === 'admin' || (!isPrivate && prefs.allowDirectWhatsApp !== false);
+    const hideContact = Boolean(prefs.privacyMode) && !isSelf && viewerRole !== 'admin';
+    const canWhatsApp =
+      !hideContact && (isSelf || viewerRole === 'admin' || prefs.allowDirectWhatsApp !== false);
     const canEmail =
       Boolean(targetUser.email) &&
-      (isSelf || viewerRole === 'admin' || (!isPrivate && prefs.allowDirectEmail !== false));
+      !hideContact &&
+      (isSelf || viewerRole === 'admin' || prefs.allowDirectEmail !== false);
 
     const includePhone =
       (viewerRole === 'employer' || viewerRole === 'admin' || isSelf) && canWhatsApp;
 
-    const targetFollowers = Array.isArray(targetUser.followers) ? targetUser.followers : [];
-    const targetFollowing = Array.isArray(targetUser.following) ? targetUser.following : [];
-    const viewerIdStr = String(req.user._id);
-    const isFollowing = targetFollowers.some((id) => String(id) === viewerIdStr);
+    const dmPriv = targetUser.dmPrivacy || 'public';
+    const isFollowing = followStatus === 'following';
+    const canMessage =
+      viewerRole === 'admin' || isSelf || dmPriv === 'public' || isFollowing;
 
     res.status(200).json({
       success: true,
+      isLocked: false,
+      canViewDetails: true,
       scorecard,
       candidate: {
         _id: targetUser._id,
         name: targetUser.name,
         avatarUrl: targetUser.avatarUrl || '',
+        avatar: targetUser.avatarUrl || '',
         phone: includePhone ? targetUser.phone : null,
         email: canEmail ? targetUser.email : '',
         canWhatsApp,
         canEmail,
+        canMessage,
         bio: targetUser.bio || targetUser.workerProfile?.bio || '',
         role: targetUser.role,
         location: targetUser.location || null,
         locationLabel: targetUser.locationLabel || '',
+        isPrivate: isPriv,
+        isPrivateAccount: isPriv,
+        isLocked: false,
         followersCount: targetFollowers.length,
         followingCount: targetFollowing.length,
+        followStatus,
         isFollowing,
-        dmPrivacy: targetUser.dmPrivacy || 'public',
+        dmPrivacy: dmPriv,
       },
     });
   } catch (error) {

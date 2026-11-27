@@ -24,15 +24,26 @@ const messageSchema = new mongoose.Schema(
       maxlength: [2000, 'Message cannot exceed 2000 characters.'],
       default: '',
     },
+    messageType: {
+      type: String,
+      enum: ['text', 'image', 'video', 'audio'],
+      default: 'text',
+    },
     mediaType: {
       type: String,
-      enum: ['none', 'image', 'video'],
+      enum: ['none', 'image', 'video', 'audio'],
       default: 'none',
     },
     mediaUrl: {
       type: String,
       trim: true,
       default: '',
+    },
+    audioDuration: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 300,
     },
     readAt: {
       type: Date,

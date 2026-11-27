@@ -7,6 +7,7 @@ import { resolveUploadUrl } from '../utils/mediaUrl';
 import WorkPhotoLightbox from './WorkPhotoLightbox';
 import UserAvatar from './UserAvatar';
 import FollowButton from './FollowButton';
+import { getPublicDisplayName, getPublicAvatar } from '../utils/displayName';
 import {
   X,
   Lock,
@@ -261,17 +262,17 @@ export default function PerformanceScorecardModal({
           <div className="bg-white border-b border-slate-200 px-5 py-4 flex items-start justify-between gap-3 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
               <UserAvatar
-                src={candidate?.avatarUrl}
-                name={candidate?.name}
+                src={getPublicAvatar(candidate)}
+                name={getPublicDisplayName(candidate)}
                 size="md"
                 shape="rounded"
               />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base font-extrabold text-slate-900 truncate">
-                    {candidate?.name || t('scorecard.performanceScorecard', 'Verified Performance Scorecard')}
+                    {candidate ? getPublicDisplayName(candidate) : t('scorecard.performanceScorecard', 'Verified Performance Scorecard')}
                   </h2>
-                  {summary.isVerifiedWorker && (
+                  {!data?.isLocked && summary.isVerifiedWorker && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10.5px] font-bold text-[#15803D]">
                       <ShieldCheck className="h-3 w-3 text-[#16A34A]" />
                       {t('trustProof.verifiedWorker', 'Verified Worker')}
@@ -280,13 +281,17 @@ export default function PerformanceScorecardModal({
                 </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                   <span className="font-semibold text-slate-600 capitalize">
-                    {scorecard?.role === 'student'
-                      ? summary.college || 'Student Developer'
-                      : summary.track === 'skilled'
-                        ? 'Skilled / Technical Professional'
-                        : 'Verified Trade / Daily-Wage Worker'}
+                    {candidate?.role === 'admin'
+                      ? 'Official Admin'
+                      : (scorecard?.role || candidate?.role) === 'student'
+                        ? summary.college || 'Student Developer'
+                        : summary.track === 'skilled'
+                          ? 'Skilled / Technical Professional'
+                          : candidate?.role === 'employer'
+                            ? 'Verified Employer'
+                            : 'Verified Trade / Daily-Wage Worker'}
                   </span>
-                  {candidate?.locationLabel && (
+                  {!data?.isLocked && candidate?.locationLabel && (
                     <span className="inline-flex items-center gap-1 text-slate-400">
                       • <MapPin className="h-3 w-3 text-emerald-600" /> {candidate.locationLabel}
                     </span>
@@ -303,10 +308,18 @@ export default function PerformanceScorecardModal({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              {candidate?._id && !isSelf && (
+              {candidate?._id && !isSelf && candidate.role !== 'admin' && (
                 <FollowButton
                   targetUserId={candidate._id}
                   initialFollowing={Boolean(candidate.isFollowing)}
+                  initialStatus={
+                    candidate.followStatus ||
+                    (candidate.isFollowing
+                      ? 'following'
+                      : candidate.hasRequestedFollow
+                        ? 'requested'
+                        : 'none')
+                  }
                   size="xs"
                   onToggle={({ targetFollowersCount }) => {
                     setData((prev) =>
@@ -363,6 +376,51 @@ export default function PerformanceScorecardModal({
               <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">
                 <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
                 <span>{error}</span>
+              </div>
+            ) : data?.isLocked ? (
+              <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-2xs space-y-3">
+                <div className="mx-auto h-14 w-14 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center">
+                  <Lock className="h-6 w-6 text-slate-600" />
+                </div>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  {t('privacy.accountPrivateTitle', 'This Account is Private')}
+                </h3>
+                <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+                  {t(
+                    'privacy.scorecardLockedDesc',
+                    'Follow this account to view their Verified Performance Scorecard, work proof, and contact details.'
+                  )}
+                </p>
+                {candidate?._id && !isSelf && (
+                  <div className="pt-2 flex justify-center">
+                    <FollowButton
+                      targetUserId={candidate._id}
+                      initialFollowing={Boolean(candidate.isFollowing)}
+                      initialStatus={
+                        candidate.followStatus ||
+                        (candidate.isFollowing
+                          ? 'following'
+                          : candidate.hasRequestedFollow
+                            ? 'requested'
+                            : 'none')
+                      }
+                      size="sm"
+                      onToggle={({ targetFollowersCount }) => {
+                        setData((prev) =>
+                          prev
+                            ? {
+                              ...prev,
+                              candidate: {
+                                ...prev.candidate,
+                                followersCount: targetFollowersCount,
+                              },
+                            }
+                            : prev
+                        );
+                      }}
+                    />
+                  </div>
+                )}
               </div>
             ) : scorecard ? (
               <>
@@ -830,9 +888,9 @@ export default function PerformanceScorecardModal({
 
           {/* Sticky Footer: Direct Hiring Actions (for Employer/Admin) + Close */}
           <div className="bg-white border-t border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
-            {!isSelf && candidate ? (
+            {!isSelf && candidate && !data?.isLocked && candidate.role !== 'admin' ? (
               <div className="flex flex-wrap items-center gap-2">
-                {candidate._id && onStartChat && (
+                {candidate._id && onStartChat && candidate.canMessage !== false && (
                   <button
                     type="button"
                     onClick={() => {

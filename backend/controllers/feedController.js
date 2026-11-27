@@ -4,12 +4,71 @@ const {
   uploadBufferToCloudinary,
   deleteFromCloudinaryByUrl,
 } = require('../utils/cloudinary');
+const {
+  sanitizeAdminIdentity,
+  isTargetPrivate,
+  canViewPrivateUser,
+  getFollowStatus,
+} = require('../utils/privacyHelpers');
+const { createAndEmitNotification } = require('../utils/notificationHelpers');
 
 const ALLOWED_ROLES = new Set(['worker', 'employer', 'student', 'admin']);
 const ALLOWED_TAGS = new Set(['general', 'work_showcase', 'hiring_update', 'project_demo', 'tips']);
 const AUTHOR_POPULATE =
-  'name role avatarUrl workerProfile.isVerifiedWorker workerProfile.localTrades employerProfile.companyName studentProfile.college';
+  'name role avatarUrl isPrivate isPrivateAccount dmPrivacy followers followRequests followRequestsReceived workerProfile.isVerifiedWorker workerProfile.localTrades employerProfile.companyName studentProfile.college';
 const COMMENT_USER_POPULATE = 'name role avatarUrl';
+
+function sanitizeFeedPost(post, viewer) {
+  if (!post) return post;
+  const rawAuthor = post.author && typeof post.author === 'object' ? post.author : null;
+  const safeAuthor = rawAuthor ? sanitizeAdminIdentity(rawAuthor) : null;
+  const isPriv = isTargetPrivate(safeAuthor);
+  const canView = safeAuthor ? canViewPrivateUser(viewer, safeAuthor) : true;
+  const followStatus = safeAuthor ? getFollowStatus(viewer, safeAuthor) : 'none';
+  const dmPriv = safeAuthor?.dmPrivacy || 'public';
+  const isSelf = Boolean(viewer?._id && safeAuthor?._id && String(viewer._id) === String(safeAuthor._id));
+  const canMessage =
+    viewer?.role === 'admin' ||
+    isSelf ||
+    (canView && (dmPriv === 'public' || followStatus === 'following'));
+  const isFollowedByAuthor = Boolean(
+    safeAuthor?._id &&
+      Array.isArray(viewer?.followers) &&
+      viewer.followers.some((id) => String(id) === String(safeAuthor._id))
+  );
+
+  if (safeAuthor) {
+    delete safeAuthor.followers;
+    delete safeAuthor.followRequests;
+    delete safeAuthor.followRequestsReceived;
+    safeAuthor.isPrivate = isPriv;
+    safeAuthor.isPrivateAccount = isPriv;
+    safeAuthor.isLocked = !canView;
+    safeAuthor.canViewDetails = canView;
+    safeAuthor.canMessage = canMessage;
+    safeAuthor.followStatus = followStatus;
+    safeAuthor.isFollowedBy = isFollowedByAuthor;
+  }
+
+  const safeComments = Array.isArray(post.comments)
+    ? post.comments.map((c) => ({
+        ...c,
+        user: c.user && typeof c.user === 'object' ? sanitizeAdminIdentity(c.user) : c.user,
+      }))
+    : [];
+
+  return {
+    ...post,
+    author: safeAuthor || post.author,
+    comments: safeComments,
+    isFollowingAuthor: followStatus === 'following',
+    isFollowedByAuthor,
+    followStatus,
+    isAuthorPrivate: isPriv,
+    canViewAuthor: canView,
+    canMessageAuthor: canMessage,
+  };
+}
 
 // =============================================================================
 // @desc    Get paginated global community feed posts (with optional role filter)
@@ -26,7 +85,6 @@ const getFeedPosts = async (req, res) => {
     const myFollowingIds = (Array.isArray(req.user?.following) ? req.user.following : []).map(
       (id) => String(id)
     );
-    const myFollowingSet = new Set(myFollowingIds);
 
     const filter = {};
     if (role && ALLOWED_ROLES.has(role)) {
@@ -45,13 +103,9 @@ const getFeedPosts = async (req, res) => {
       .populate('comments.user', COMMENT_USER_POPULATE)
       .lean();
 
-    const enrichedPosts = posts.map((post) => {
-      const authorId = post.author?._id ? String(post.author._id) : String(post.author || '');
-      return {
-        ...post,
-        isFollowingAuthor: Boolean(authorId && myFollowingSet.has(authorId)),
-      };
-    });
+    const enrichedPosts = posts
+      .filter((post) => !post.author || canViewPrivateUser(req.user, post.author))
+      .map((post) => sanitizeFeedPost(post, req.user));
 
     res.status(200).json({
       success: true,
@@ -123,7 +177,7 @@ const createFeedPost = async (req, res) => {
     res.status(201).json({
       success: true,
       message: 'Post published to Global Feed!',
-      post,
+      post: sanitizeFeedPost(post, req.user),
     });
   } catch (error) {
     console.error('createFeedPost Error:', error);
@@ -162,6 +216,18 @@ const toggleLikePost = async (req, res) => {
     }
 
     await post.save();
+
+    if (!alreadyLiked && String(post.author) !== uid) {
+      const senderName = req.user.role === 'admin' ? 'Admin' : req.user.name;
+      await createAndEmitNotification({
+        io: req.app.get('io'),
+        recipientId: post.author,
+        senderUser: req.user,
+        type: 'post_like',
+        message: `${senderName} liked your post`,
+        referenceId: String(post._id),
+      });
+    }
 
     res.status(200).json({
       success: true,
@@ -204,6 +270,18 @@ const addComment = async (req, res) => {
     post.comments.push({ user: req.user._id, text, createdAt: new Date() });
     await post.save();
     await post.populate('comments.user', COMMENT_USER_POPULATE);
+
+    if (String(post.author) !== String(req.user._id)) {
+      const senderName = req.user.role === 'admin' ? 'Admin' : req.user.name;
+      await createAndEmitNotification({
+        io: req.app.get('io'),
+        recipientId: post.author,
+        senderUser: req.user,
+        type: 'post_comment',
+        message: `${senderName} commented on your post`,
+        referenceId: String(post._id),
+      });
+    }
 
     res.status(201).json({
       success: true,

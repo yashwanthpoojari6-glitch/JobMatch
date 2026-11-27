@@ -6,9 +6,14 @@ const {
   uploadBufferToCloudinary,
   deleteFromCloudinaryByUrl,
 } = require('../utils/cloudinary');
+const {
+  sanitizeAdminIdentity,
+  isTargetPrivate,
+  canViewPrivateUser,
+} = require('../utils/privacyHelpers');
 
 const USER_SELECT =
-  '_id name role avatarUrl dmPrivacy followers workerProfile.localTrades workerProfile.isVerifiedWorker employerProfile.companyName studentProfile.college';
+  '_id name role avatarUrl dmPrivacy isPrivate isPrivateAccount followers workerProfile.localTrades workerProfile.isVerifiedWorker employerProfile.companyName studentProfile.college';
 
 function getUnreadFromMap(unreadCounts, userId) {
   if (!unreadCounts) return 0;
@@ -20,7 +25,7 @@ function getUnreadFromMap(unreadCounts, userId) {
 
 function sanitizeParticipant(participant) {
   if (!participant || typeof participant !== 'object') return participant;
-  const plain = participant.toObject ? participant.toObject() : { ...participant };
+  const plain = sanitizeAdminIdentity(participant);
   delete plain.followers;
   return plain;
 }
@@ -29,13 +34,18 @@ function computeChatPermissions(viewerUserOrId, viewerRole, otherParticipant) {
   const viewerIdStr = String(viewerUserOrId?._id || viewerUserOrId);
   const effectiveRole = viewerRole || viewerUserOrId?.role || '';
   const dmPrivacy = otherParticipant?.dmPrivacy || 'public';
+  const isPrivateAcc = isTargetPrivate(otherParticipant);
   const isFollowing =
     (Array.isArray(otherParticipant?.followers) &&
       otherParticipant.followers.some((id) => String(id) === viewerIdStr)) ||
     (Array.isArray(viewerUserOrId?.following) &&
       viewerUserOrId.following.some((id) => String(id) === String(otherParticipant?._id)));
-  const canMessage = effectiveRole === 'admin' || dmPrivacy === 'public' || isFollowing;
-  return { dmPrivacy, isFollowing, canMessage };
+  const canViewPriv = canViewPrivateUser(viewerUserOrId, otherParticipant);
+  const blockedByPrivate = isPrivateAcc && !canViewPriv;
+  const canMessage =
+    effectiveRole === 'admin' ||
+    (!blockedByPrivate && (dmPrivacy === 'public' || isFollowing));
+  return { dmPrivacy, isPrivate: isPrivateAcc, isFollowing, blockedByPrivate, canMessage };
 }
 
 function serializeConversation(convDoc, viewerUserOrId, onlineUsersMap) {
@@ -81,6 +91,7 @@ const searchChatUsers = async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     const filter = {
       _id: { $ne: req.user._id },
+      role: { $ne: 'admin' },
       status: 'active',
     };
 
@@ -172,6 +183,21 @@ const startConversation = async (req, res) => {
     const recipient = await User.findById(recipientId).select(USER_SELECT).lean();
     if (!recipient) {
       return res.status(404).json({ success: false, message: 'Recipient user not found.' });
+    }
+
+    const { blockedByPrivate, canMessage } = computeChatPermissions(
+      req.user,
+      req.user.role,
+      recipient
+    );
+    if (blockedByPrivate || !canMessage) {
+      return res.status(403).json({
+        success: false,
+        code: blockedByPrivate ? 'PRIVATE_ACCOUNT' : 'FOLLOW_REQUIRED',
+        message: blockedByPrivate
+          ? 'This account is private. Follow them to send messages.'
+          : `${recipient.role === 'admin' ? 'Admin' : recipient.name} only accepts direct messages from followers.`,
+      });
     }
 
     const participantsKey = [String(req.user._id), String(recipientId)].sort().join('_');
@@ -295,7 +321,9 @@ const sendMessage = async (req, res) => {
     }
 
     const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
-    if (!text && !req.file) {
+    const preUploadedAudioUrl =
+      typeof req.body?.voiceNoteUrl === 'string' ? req.body.voiceNoteUrl.trim() : '';
+    if (!text && !req.file && !preUploadedAudioUrl) {
       return res.status(400).json({
         success: false,
         message: 'Message text or media attachment is required.',
@@ -319,27 +347,68 @@ const sendMessage = async (req, res) => {
     const receiverDoc = conv.participants.find((p) => String(p._id || p) !== myId);
     const receiverId = receiverDoc?._id ? String(receiverDoc._id) : myId;
 
-    const { canMessage } = computeChatPermissions(req.user, req.user.role, receiverDoc);
+    const { blockedByPrivate, canMessage } = computeChatPermissions(
+      req.user,
+      req.user.role,
+      receiverDoc
+    );
     if (!canMessage) {
       return res.status(403).json({
         success: false,
-        code: 'FOLLOW_REQUIRED',
-        message: `${receiverDoc?.name || 'This user'} only accepts direct messages from followers.`,
+        code: blockedByPrivate ? 'PRIVATE_ACCOUNT' : 'FOLLOW_REQUIRED',
+        message: blockedByPrivate
+          ? 'This account is private. Follow them to send messages.'
+          : `${receiverDoc?.role === 'admin' ? 'Admin' : receiverDoc?.name || 'This user'} only accepts direct messages from followers.`,
       });
     }
 
     let mediaType = 'none';
+    let messageType = 'text';
     let mediaUrl = '';
+    let audioDuration = 0;
+
     if (req.file) {
-      const uploaded = await uploadBufferToCloudinary(req.file.buffer, {
-        folder: 'jobmatch/chat',
-        resourceType: 'auto',
-      });
-      mediaType =
-        req.file.mimetype.startsWith('video/') || uploaded.resourceType === 'video'
-          ? 'video'
-          : 'image';
-      mediaUrl = uploaded.secureUrl;
+      const mimeLower = String(req.file.mimetype || '').toLowerCase();
+      const isAudio = mimeLower.startsWith('audio/') || req.body?.mediaType === 'audio';
+      if (isAudio) {
+        if (req.file.size > 5 * 1024 * 1024) {
+          return res.status(400).json({
+            success: false,
+            message: 'Voice note cannot exceed 5 MB.',
+          });
+        }
+        const uploaded = await uploadBufferToCloudinary(req.file.buffer, {
+          folder: 'jobmatch/voice',
+          resourceType: 'video',
+          isAudio: true,
+        });
+        mediaType = 'audio';
+        messageType = 'audio';
+        mediaUrl = uploaded.secureUrl;
+        audioDuration = Math.min(
+          300,
+          Math.max(0, Math.round(Number(req.body?.audioDuration || req.body?.duration) || 0))
+        );
+      } else {
+        const uploaded = await uploadBufferToCloudinary(req.file.buffer, {
+          folder: 'jobmatch/chat',
+          resourceType: 'auto',
+        });
+        mediaType =
+          mimeLower.startsWith('video/') || uploaded.resourceType === 'video'
+            ? 'video'
+            : 'image';
+        messageType = mediaType;
+        mediaUrl = uploaded.secureUrl;
+      }
+    } else if (preUploadedAudioUrl) {
+      mediaType = 'audio';
+      messageType = 'audio';
+      mediaUrl = preUploadedAudioUrl;
+      audioDuration = Math.min(
+        300,
+        Math.max(0, Math.round(Number(req.body?.audioDuration || req.body?.duration) || 0))
+      );
     }
 
     const onlineUsers = req.app.get('onlineUsers');
@@ -350,18 +419,22 @@ const sendMessage = async (req, res) => {
       sender: req.user._id,
       receiver: receiverId,
       text,
+      messageType,
       mediaType,
       mediaUrl,
+      audioDuration,
       deliveredAt,
     });
 
     conv.lastMessageText = text
       ? text.slice(0, 120)
-      : mediaType === 'video'
-        ? '🎥 Sent a video'
-        : mediaType === 'image'
-          ? '📷 Sent a photo'
-          : '';
+      : mediaType === 'audio'
+        ? '🎤 Voice note'
+        : mediaType === 'video'
+          ? '🎥 Sent a video'
+          : mediaType === 'image'
+            ? '📷 Sent a photo'
+            : '';
     conv.lastMessageSender = req.user._id;
     conv.lastMessageAt = msg.createdAt;
     const currentReceiverUnread = getUnreadFromMap(conv.unreadCounts, receiverId);
@@ -516,8 +589,10 @@ const deleteMessage = async (req, res) => {
     msg.deletedForEveryone = true;
     msg.deletedForEveryoneAt = new Date();
     msg.text = '';
+    msg.messageType = 'text';
     msg.mediaType = 'none';
     msg.mediaUrl = '';
+    msg.audioDuration = 0;
     await msg.save();
 
     if (oldMediaUrl) {

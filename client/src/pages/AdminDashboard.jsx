@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
@@ -8,9 +9,10 @@ import SidebarLayout from '../components/SidebarLayout';
 import AdminOverview from '../components/dashboard/AdminOverview';
 import AdminIdVerificationPanel from '../components/dashboard/AdminIdVerificationPanel';
 import UserAvatar from '../components/UserAvatar';
-import ProfileAvatarUploader from '../components/profiles/ProfileAvatarUploader';
 import GlobalFeedSection from '../components/GlobalFeedSection';
 import ChatSection from '../components/ChatSection';
+import NotificationsSection from '../components/NotificationsSection';
+import { getPublicDisplayName, getPublicAvatar } from '../utils/displayName';
 
 const USER_ROLE_OPTIONS = [
   { value: 'all', label: 'All Roles' },
@@ -71,22 +73,48 @@ import {
   RefreshCw,
   Globe,
   MessageSquare,
+  Bell,
 } from 'lucide-react';
 
 export default function AdminDashboard() {
   const { t } = useTranslation();
-  const { user: currentUser, updateUser } = useAuth();
+  const { user: currentUser } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const socketCtx = useSocket();
   const totalUnreadMessages = socketCtx?.totalUnreadMessages || 0;
+  const unreadNotificationsCount = socketCtx?.unreadNotificationsCount || 0;
+  const pendingFollowRequestsCount = socketCtx?.pendingFollowRequestsCount || 0;
+  const notifBadgeCount = Math.max(unreadNotificationsCount, pendingFollowRequestsCount);
 
-  // Active Tab: 'overview' | 'users' | 'jobs' | 'verifications' | 'feedback' | 'feed' | 'messages'
-  const [activeTab, setActiveTab] = useState('overview');
-  const [chatRecipientId, setChatRecipientId] = useState(null);
+  // Active Tab: 'overview' | 'users' | 'jobs' | 'verifications' | 'feedback' | 'feed' | 'notifications' | 'messages'
+  const [activeTab, setActiveTab] = useState(() => {
+    if (searchParams.get('chatWith')) return 'messages';
+    const tabParam = searchParams.get('tab');
+    const validTabs = new Set(['overview', 'users', 'jobs', 'verifications', 'feedback', 'feed', 'notifications', 'messages']);
+    return tabParam && validTabs.has(tabParam) ? tabParam : 'overview';
+  });
+  const [chatRecipientId, setChatRecipientId] = useState(() => searchParams.get('chatWith'));
   const handleStartChat = (targetUserId) => {
     if (!targetUserId) return;
     setChatRecipientId(targetUserId);
     setActiveTab('messages');
   };
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    const chatParam = searchParams.get('chatWith');
+    if (!tabParam && !chatParam) return;
+    const validTabs = new Set(['overview', 'users', 'jobs', 'verifications', 'feedback', 'feed', 'notifications', 'messages']);
+    queueMicrotask(() => {
+      if (chatParam) {
+        setChatRecipientId(chatParam);
+        setActiveTab('messages');
+      } else if (tabParam && validTabs.has(tabParam)) {
+        setActiveTab(tabParam);
+      }
+      setSearchParams({}, { replace: true });
+    });
+  }, [searchParams, setSearchParams]);
 
   // KPI Analytics State
   const [stats, setStats] = useState(null);
@@ -517,6 +545,14 @@ export default function AdminDashboard() {
       liveDot: true,
     },
     {
+      id: 'notifications',
+      label: t('notifications.title', 'Notifications'),
+      labelKey: 'notifications.title',
+      icon: Bell,
+      badge: notifBadgeCount > 0 ? notifBadgeCount : undefined,
+      badgeVariant: 'danger',
+    },
+    {
       id: 'messages',
       label: t('chat.messages', 'Messages'),
       labelKey: 'chat.messages',
@@ -574,16 +610,17 @@ export default function AdminDashboard() {
         {/* Clean Executive Page Header Row */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3.5">
-            <ProfileAvatarUploader
-              user={currentUser}
-              updateUser={updateUser}
-              onNotify={(type, message) => setBanner({ type, message })}
-              compact={true}
-            />
+            <UserAvatar src="" name="Admin" size="lg" shape="rounded" className="mt-0.5" />
             <div>
-              <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight leading-tight">
-                {t('admin.adminGovernance', 'Admin Governance Portal')}
-              </h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight leading-tight">
+                  {t('admin.adminGovernance', 'Admin Governance Portal')}
+                </h1>
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                  <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
+                  Admin
+                </span>
+              </div>
               <p className="text-xs text-slate-500 mt-0.5">
                 {t('admin.systemGovernance', 'System-wide oversight, user account moderation, and job post compliance')}
               </p>
@@ -619,6 +656,9 @@ export default function AdminDashboard() {
 
         {/* GLOBAL COMMUNITY FEED TAB */}
         {activeTab === 'feed' && <GlobalFeedSection onStartChat={handleStartChat} />}
+
+        {/* NOTIFICATIONS TAB */}
+        {activeTab === 'notifications' && <NotificationsSection />}
 
         {/* REAL-TIME 1-ON-1 CHAT TAB */}
         {activeTab === 'messages' && (
@@ -705,13 +745,15 @@ export default function AdminDashboard() {
                         const isSuspended = u.status === 'suspended';
                         const isUpdating = actionUserId === u._id;
 
+                        const displayName = getPublicDisplayName(u);
+                        const displayAvatar = getPublicAvatar(u);
                         return (
                           <tr key={u._id} className="transition hover:bg-gray-50/60">
                             <td className="px-6 py-4">
                               <div className="flex items-center gap-3">
-                                <UserAvatar src={u.avatarUrl} name={u.name} size="sm" shape="rounded" />
+                                <UserAvatar src={displayAvatar} name={displayName} size="sm" shape="rounded" />
                                 <div>
-                                  <div className="font-semibold text-gray-900">{u.name}</div>
+                                  <div className="font-semibold text-gray-900">{displayName}</div>
                                   {isSelf && (
                                     <span className="text-[11px] font-medium text-purple-600">
                                       (You)
@@ -724,7 +766,7 @@ export default function AdminDashboard() {
                             <td className="px-6 py-4">
                               <div className="flex items-center gap-1.5 font-medium text-gray-700">
                                 <Phone className="h-3.5 w-3.5 text-gray-400" />
-                                <span>{u.phone}</span>
+                                <span>{u.role === 'admin' ? 'Protected' : u.phone}</span>
                               </div>
                             </td>
 
@@ -816,12 +858,12 @@ export default function AdminDashboard() {
                       <div key={u._id} className="p-4 space-y-3">
                         <div className="flex items-start justify-between">
                           <div className="flex items-center gap-2.5">
-                            <UserAvatar src={u.avatarUrl} name={u.name} size="sm" shape="rounded" />
+                            <UserAvatar src={getPublicAvatar(u)} name={getPublicDisplayName(u)} size="sm" shape="rounded" />
                             <div>
-                              <div className="font-semibold text-gray-900">{u.name}</div>
+                              <div className="font-semibold text-gray-900">{getPublicDisplayName(u)}</div>
                               <div className="flex items-center gap-1 text-xs text-gray-500">
                                 <Phone className="h-3 w-3 text-gray-400" />
-                                <span>{u.phone}</span>
+                                <span>{u.role === 'admin' ? 'Protected' : u.phone}</span>
                               </div>
                             </div>
                           </div>

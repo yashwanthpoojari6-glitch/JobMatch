@@ -1,5 +1,5 @@
 /* oxlint-disable react/only-export-components */
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { io } from 'socket.io-client';
 import { useAuth } from './AuthContext';
 import API from '../api/axios';
@@ -38,10 +38,25 @@ export function SocketProvider({ children }) {
   const [onlineUserIds, setOnlineUserIds] = useState(() => new Set());
   const [totalUnreadMessages, setTotalUnreadMessages] = useState(0);
   const [pendingFollowRequestsCount, setPendingFollowRequestsCount] = useState(0);
+  const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
+  const [notificationToasts, setNotificationToasts] = useState([]);
+  const [latestNotificationEvent, setLatestNotificationEvent] = useState(null);
   const [urgentShiftAlerts, setUrgentShiftAlerts] = useState([]);
   const [acceptedShiftAlerts, setAcceptedShiftAlerts] = useState([]);
   const [lastWorkerAvailabilityEvent, setLastWorkerAvailabilityEvent] = useState(null);
   const [lastWorkerRadarUpdate, setLastWorkerRadarUpdate] = useState(null);
+  const toastTimersRef = useRef(new Map());
+
+  const dismissNotificationToast = useCallback((toastId) => {
+    if (!toastId) return;
+    const key = String(toastId);
+    const existingTimer = toastTimersRef.current.get(key);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      toastTimersRef.current.delete(key);
+    }
+    setNotificationToasts((prev) => prev.filter((item) => String(item.id) !== key));
+  }, []);
 
   const dismissUrgentShiftAlert = useCallback((alertId) => {
     if (!alertId) return;
@@ -88,7 +103,7 @@ export function SocketProvider({ children }) {
       return;
     }
     try {
-      const res = await API.get('/social/follow-requests');
+      const res = await API.get('/users/follow-requests');
       if (res.data?.success) {
         setPendingFollowRequestsCount(Number(res.data.count) || 0);
       }
@@ -97,23 +112,42 @@ export function SocketProvider({ children }) {
     }
   }, [user?._id, token]);
 
+  const refreshNotificationsCount = useCallback(async () => {
+    if (!user?._id || !token) {
+      setUnreadNotificationsCount(0);
+      setPendingFollowRequestsCount(0);
+      return;
+    }
+    try {
+      const res = await API.get('/notifications');
+      if (res.data?.success) {
+        setUnreadNotificationsCount(Number(res.data.unreadCount) || 0);
+        setPendingFollowRequestsCount(Number(res.data.pendingRequestsCount) || 0);
+      }
+    } catch {
+      // Ignore silent background notifications count failures
+    }
+  }, [user?._id, token]);
+
   useEffect(() => {
     if (!user?._id || !token) return;
 
     let cancelled = false;
+    const activeTimers = toastTimersRef.current;
 
     const loadInitialCounts = async () => {
       try {
-        const [convRes, reqRes] = await Promise.allSettled([
+        const [convRes, notifRes] = await Promise.allSettled([
           API.get('/chat/conversations'),
-          API.get('/social/follow-requests'),
+          API.get('/notifications'),
         ]);
         if (cancelled) return;
         if (convRes.status === 'fulfilled' && convRes.value.data?.success) {
           setTotalUnreadMessages(Number(convRes.value.data.totalUnread) || 0);
         }
-        if (reqRes.status === 'fulfilled' && reqRes.value.data?.success) {
-          setPendingFollowRequestsCount(Number(reqRes.value.data.count) || 0);
+        if (notifRes.status === 'fulfilled' && notifRes.value.data?.success) {
+          setUnreadNotificationsCount(Number(notifRes.value.data.unreadCount) || 0);
+          setPendingFollowRequestsCount(Number(notifRes.value.data.pendingRequestsCount) || 0);
         }
       } catch {
         // Ignore transient initial fetch failures
@@ -157,13 +191,16 @@ export function SocketProvider({ children }) {
       }
     });
 
-    sock.on('follow_request_received', ({ pendingCount, cancelled: isCancelled } = {}) => {
+    const handleFollowRequestEvent = ({ pendingCount, cancelled: isCancelled } = {}) => {
       if (typeof pendingCount === 'number') {
         setPendingFollowRequestsCount(pendingCount);
       } else {
         setPendingFollowRequestsCount((prev) => Math.max(0, prev + (isCancelled ? -1 : 1)));
       }
-    });
+    };
+
+    sock.on('follow_request_received', handleFollowRequestEvent);
+    sock.on('new_follow_request', handleFollowRequestEvent);
 
     sock.on('follow_request_accepted', ({ accepterId, myFollowingIds, myFollowRequestsSent } = {}) => {
       if (!accepterId || !updateUser) return;
@@ -190,6 +227,60 @@ export function SocketProvider({ children }) {
           followRequestsSent: nextSent,
         };
       });
+    });
+
+    sock.on('follow_updated', ({ targetUserId, followerId, isFollowing, followersCount } = {}) => {
+      if (!updateUser || !followerId) return;
+      if (targetUserId && String(targetUserId) !== String(user._id)) return;
+      const followerStr = String(followerId);
+      updateUser((prev) => {
+        if (!prev) return prev;
+        const existing = Array.isArray(prev.followers) ? prev.followers.map(String) : [];
+        const nextFollowers = isFollowing
+          ? Array.from(new Set([...existing, followerStr]))
+          : existing.filter((id) => id !== followerStr);
+        return {
+          ...prev,
+          followers: nextFollowers,
+          followersCount:
+            typeof followersCount === 'number' ? followersCount : nextFollowers.length,
+        };
+      });
+    });
+
+    sock.on('new_notification', (payload = {}) => {
+      const notif = payload.notification;
+      if (typeof payload.unreadCount === 'number') {
+        setUnreadNotificationsCount(payload.unreadCount);
+      } else {
+        setUnreadNotificationsCount((prev) => prev + 1);
+      }
+      setLatestNotificationEvent({ ...payload, receivedAt: Date.now() });
+
+      if (notif) {
+        const toastId = String(notif._id || `${notif.type}-${Date.now()}`);
+        setNotificationToasts((prev) => {
+          const filtered = prev.filter((item) => String(item.id) !== toastId);
+          return [{ id: toastId, notification: notif }, ...filtered].slice(0, 4);
+        });
+        const oldTimer = activeTimers.get(toastId);
+        if (oldTimer) clearTimeout(oldTimer);
+        const timerId = setTimeout(() => {
+          activeTimers.delete(toastId);
+          setNotificationToasts((prev) => prev.filter((item) => String(item.id) !== toastId));
+        }, 5500);
+        activeTimers.set(toastId, timerId);
+      }
+    });
+
+    sock.on('notifications_sync', ({ unreadCount, pendingCount } = {}) => {
+      if (typeof unreadCount === 'number') {
+        setUnreadNotificationsCount(unreadCount);
+      }
+      if (typeof pendingCount === 'number') {
+        setPendingFollowRequestsCount(pendingCount);
+      }
+      setLatestNotificationEvent({ unreadCount, pendingCount, receivedAt: Date.now() });
     });
 
     sock.on('urgent_shift_alert', (alertData) => {
@@ -233,6 +324,10 @@ export function SocketProvider({ children }) {
 
     return () => {
       cancelled = true;
+      for (const timerId of activeTimers.values()) {
+        clearTimeout(timerId);
+      }
+      activeTimers.clear();
       sock.disconnect();
     };
   }, [user?._id, token, updateUser]);
@@ -248,6 +343,12 @@ export function SocketProvider({ children }) {
         pendingFollowRequestsCount: isAuthed ? pendingFollowRequestsCount : 0,
         setPendingFollowRequestsCount,
         refreshFollowRequestsCount,
+        unreadNotificationsCount: isAuthed ? unreadNotificationsCount : 0,
+        setUnreadNotificationsCount,
+        refreshNotificationsCount,
+        notificationToasts: isAuthed ? notificationToasts : [],
+        dismissNotificationToast,
+        latestNotificationEvent: isAuthed ? latestNotificationEvent : null,
         urgentShiftAlerts: isAuthed ? urgentShiftAlerts : [],
         setUrgentShiftAlerts,
         dismissUrgentShiftAlert,
