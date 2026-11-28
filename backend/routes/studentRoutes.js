@@ -20,6 +20,7 @@ const {
 } = require('../controllers/studentController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 const { handleResumeUpload } = require('../middleware/uploadMiddleware');
+const { uploadLimiter } = require('../middleware/rateLimiters');
 const User = require('../models/User');
 const { serializeUser } = require('../utils/profileHelpers');
 const {
@@ -28,7 +29,7 @@ const {
 } = require('../utils/cloudinary');
 
 // POST   /api/students/resume               — Upload or replace student PDF resume
-router.post('/resume', protect, authorize('student'), handleResumeUpload, async (req, res) => {
+router.post('/resume', protect, authorize('student'), uploadLimiter, handleResumeUpload, async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({

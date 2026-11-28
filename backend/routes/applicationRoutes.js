@@ -8,9 +8,10 @@ const {
 } = require('../controllers/applicationController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 const { handleApplicationUpload } = require('../middleware/uploadMiddleware');
+const { uploadLimiter } = require('../middleware/rateLimiters');
 
 // POST  /api/applications              — Worker/Student applies for a job (optional voice note or PDF resume)
-router.post('/', protect, authorize('worker', 'student'), handleApplicationUpload, applyForJob);
+router.post('/', protect, authorize('worker', 'student'), uploadLimiter, handleApplicationUpload, applyForJob);
 
 // GET   /api/applications/my           — Worker/Student views their own applications & completed shifts
 router.get('/my', protect, authorize('worker', 'student'), getWorkerApplications);

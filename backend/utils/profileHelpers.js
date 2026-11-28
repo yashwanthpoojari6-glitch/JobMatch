@@ -174,6 +174,8 @@ const serializeUser = (user) => {
     },
     role: user.role,
     status: user.status,
+    isEmailVerified: isAdmin ? true : Boolean(user.isEmailVerified),
+    isVerified: isAdmin ? true : Boolean(user.isVerified || user.isEmailVerified),
     location: user.location || null,
     locationLabel: isAdmin ? '' : user.locationLabel || '',
     workerProfile: user.workerProfile || null,

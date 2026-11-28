@@ -3,6 +3,7 @@ const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
 const { handleAvatarUpload } = require('../middleware/uploadMiddleware');
+const { uploadLimiter } = require('../middleware/rateLimiters');
 const User = require('../models/User');
 const Application = require('../models/Application');
 const FeedPost = require('../models/FeedPost');
@@ -32,7 +33,7 @@ const {
 // @route   POST /api/users/avatar
 // @access  Private
 // =============================================================================
-router.post('/avatar', protect, handleAvatarUpload, async (req, res) => {
+router.post('/avatar', protect, uploadLimiter, handleAvatarUpload, async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({

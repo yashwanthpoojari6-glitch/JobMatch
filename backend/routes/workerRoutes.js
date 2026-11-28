@@ -3,6 +3,7 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const router = express.Router();
 const { protect, authorize } = require('../middleware/authMiddleware');
+const { uploadLimiter } = require('../middleware/rateLimiters');
 const {
   handleSingleUpload,
   handleVoiceIntroUpload,
@@ -374,7 +375,7 @@ router.patch('/rate-card', protect, authorize('worker'), async (req, res) => {
 // @route   POST /api/workers/voice-intro
 // @access  Private — Worker only
 // =============================================================================
-router.post('/voice-intro', protect, authorize('worker'), handleVoiceIntroUpload, async (req, res) => {
+router.post('/voice-intro', protect, authorize('worker'), uploadLimiter, handleVoiceIntroUpload, async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ success: false, message: 'Please record an audio clip first.' });
@@ -462,7 +463,7 @@ router.delete('/voice-intro', protect, authorize('worker'), async (req, res) => 
 // @route   POST /api/workers/work-samples
 // @access  Private — Worker only
 // =============================================================================
-router.post('/work-samples', protect, authorize('worker'), handleWorkSampleUpload, async (req, res) => {
+router.post('/work-samples', protect, authorize('worker'), uploadLimiter, handleWorkSampleUpload, async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ success: false, message: 'Please select an image or video clip.' });
@@ -979,7 +980,7 @@ router.get('/available-today', protect, authorize('employer', 'admin'), async (r
 // @route   POST /api/workers/portfolio-photos
 // @access  Private — Worker only
 // =============================================================================
-router.post('/portfolio-photos', protect, authorize('worker'), handleSingleUpload('photo'), async (req, res) => {
+router.post('/portfolio-photos', protect, authorize('worker'), uploadLimiter, handleSingleUpload('photo'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ success: false, message: 'Please select an image file to upload.' });
@@ -1072,7 +1073,7 @@ router.delete('/portfolio-photos/:photoId', protect, authorize('worker'), async 
 // @route   POST /api/workers/id-verification
 // @access  Private — Worker only
 // =============================================================================
-router.post('/id-verification', protect, authorize('worker'), handleSingleUpload('document'), async (req, res) => {
+router.post('/id-verification', protect, authorize('worker'), uploadLimiter, handleSingleUpload('document'), async (req, res) => {
   try {
     const docType = typeof req.body.docType === 'string' ? req.body.docType.trim() : '';
     if (!ALLOWED_ID_DOC_TYPES.includes(docType)) {

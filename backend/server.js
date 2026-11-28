@@ -2,6 +2,7 @@ const http = require('http');
 const path = require('path');
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 const dotenv = require('dotenv');
 
 // ---------------------------------------------------------------------------
@@ -31,10 +32,17 @@ connectDB().then(() => {
 // ---------------------------------------------------------------------------
 const app = express();
 app.disable('x-powered-by');
+app.set('trust proxy', 1);
 
 // ---------------------------------------------------------------------------
 // Global Middleware
 // ---------------------------------------------------------------------------
+
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
 
 // Enable Cross-Origin Resource Sharing for the React frontend
 app.use(
@@ -78,6 +86,7 @@ app.get('/api/health', (_req, res) => {
 // API Route Mounts
 // ---------------------------------------------------------------------------
 app.use('/api/auth', require('./routes/authRoutes'));
+app.use('/api/otp', require('./routes/otpRoutes'));
 app.use('/api/jobs', require('./routes/jobRoutes'));
 app.use('/api/applications', require('./routes/applicationRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));

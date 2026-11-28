@@ -6,6 +6,7 @@ const {
   normalizeEmail,
   serializeUser,
 } = require('../utils/profileHelpers');
+const { hasEmailProvider } = require('../utils/otpProvider');
 
 // =============================================================================
 // Helper — Generate signed JWT
@@ -48,6 +49,7 @@ const registerUser = async (req, res) => {
       email,
       password,
       role,
+      verificationToken,
       location,
       workerProfile,
       employerProfile,
@@ -125,12 +127,49 @@ const registerUser = async (req, res) => {
       });
     }
 
+    // ------ Email OTP verification check ------------------------------------
+    const requireSignupOtp =
+      normalizedRole !== 'admin' &&
+      (process.env.REQUIRE_SIGNUP_OTP === 'true' ||
+        (process.env.REQUIRE_SIGNUP_OTP !== 'false' && hasEmailProvider()));
+
+    let emailVerified = false;
+    if (verificationToken) {
+      let decoded;
+      try {
+        decoded = jwt.verify(String(verificationToken), process.env.JWT_SECRET);
+      } catch {
+        return res.status(400).json({
+          success: false,
+          message: 'Email verification expired. Please request a new 6-digit code.',
+        });
+      }
+      if (
+        !decoded?.verified ||
+        decoded.purpose !== 'signup' ||
+        normalizeEmail(decoded.email) !== cleanEmail
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid email verification token. Please verify your email again.',
+        });
+      }
+      emailVerified = true;
+    } else if (requireSignupOtp) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please verify your email with the 6-digit code before creating an account.',
+      });
+    }
+
     // ------ Build user data object ------------------------------------------
     const userData = {
       name: name.trim(),
       phone: cleanPhone,
       password,
       role: normalizedRole,
+      isEmailVerified: emailVerified,
+      isVerified: emailVerified,
       // Safe GeoJSON placeholder so the 2dsphere index never rejects the doc.
       // Users set their real location later from "My Profile".
       location: { type: 'Point', coordinates: [0, 0] },

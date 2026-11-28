@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import API from '../api/axios';
 import AuthSplitLayout from '../components/AuthSplitLayout';
+import OtpInput from '../components/OtpInput';
 import {
   Phone,
   Mail,
@@ -11,8 +12,10 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
+  ArrowLeft,
   Loader2,
   AlertCircle,
+  CheckCircle2,
   Smartphone,
   ShieldCheck,
   User as UserIcon,
@@ -49,8 +52,20 @@ export default function Login({ defaultMode = 'user' }) {
   const [showPassword, setShowPassword] = useState(false);
 
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(false);
   const [wakingServer, setWakingServer] = useState(false);
+
+  // Forgot Password 3-step inline state: null | 'email' | 'otp' | 'newPassword'
+  const [resetStep, setResetStep] = useState(null);
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetOtp, setResetOtp] = useState('');
+  const [resetToken, setResetToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [resetCooldown, setResetCooldown] = useState(0);
+  const [resetBusy, setResetBusy] = useState(false);
 
   useEffect(() => {
     if (!loading) return undefined;
@@ -59,6 +74,114 @@ export default function Login({ defaultMode = 'user' }) {
     }, 4000);
     return () => clearTimeout(timer);
   }, [loading]);
+
+  useEffect(() => {
+    if (resetCooldown <= 0) return undefined;
+    const timer = setTimeout(() => setResetCooldown((prev) => Math.max(0, prev - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [resetCooldown]);
+
+  const openForgotPassword = () => {
+    setError('');
+    setNotice('');
+    setResetEmail(email || '');
+    setResetOtp('');
+    setResetToken('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setResetStep('email');
+  };
+
+  const handleSendResetOtp = async (e) => {
+    e?.preventDefault();
+    if (resetBusy) return;
+    setError('');
+    const cleanEmail = resetEmail.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
+      setError('Please enter your registered Gmail / Email address.');
+      return;
+    }
+
+    setResetBusy(true);
+    try {
+      const res = await API.post('/otp/send', {
+        email: cleanEmail,
+        purpose: 'reset_password',
+      });
+      if (res.data?.success) {
+        setResetStep('otp');
+        setResetOtp('');
+        setResetCooldown(res.data.cooldownSeconds || 60);
+      }
+    } catch (err) {
+      if (err.response?.data?.retryAfterSeconds) {
+        setResetCooldown(err.response.data.retryAfterSeconds);
+        setResetStep('otp');
+      }
+      setError(err.response?.data?.message || 'Failed to send password reset code.');
+    } finally {
+      setResetBusy(false);
+    }
+  };
+
+  const handleVerifyResetOtp = async (e) => {
+    e.preventDefault();
+    if (resetBusy) return;
+    setError('');
+    if (!/^\d{6}$/.test(resetOtp)) {
+      setError('Please enter the 6-digit verification code.');
+      return;
+    }
+
+    setResetBusy(true);
+    try {
+      const res = await API.post('/otp/verify', {
+        email: resetEmail.trim().toLowerCase(),
+        code: resetOtp,
+        purpose: 'reset_password',
+      });
+      if (res.data?.verificationToken) {
+        setResetToken(res.data.verificationToken);
+        setResetStep('newPassword');
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || 'Invalid or expired verification code.');
+    } finally {
+      setResetBusy(false);
+    }
+  };
+
+  const handleSubmitNewPassword = async (e) => {
+    e.preventDefault();
+    if (resetBusy) return;
+    setError('');
+
+    if (newPassword.length < 6) {
+      setError('New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+
+    setResetBusy(true);
+    try {
+      const res = await API.post('/otp/reset-password', {
+        verificationToken: resetToken,
+        newPassword,
+      });
+      if (res.data?.success) {
+        setResetStep(null);
+        setPassword('');
+        setNotice(res.data.message || 'Password updated successfully! Sign in with your new password.');
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to reset password. Please try again.');
+    } finally {
+      setResetBusy(false);
+    }
+  };
 
   const navigateToDashboard = (role) => {
     const dashboards = {
@@ -151,13 +274,27 @@ export default function Login({ defaultMode = 'user' }) {
 
       {/* Heading & Subtitle */}
       <h2 className="text-[22px] font-extrabold text-slate-900 tracking-tight mt-3.5">
-        {loginTab === 'admin' ? 'Admin Governance Sign In' : t('auth.loginTitle', 'Welcome Back')}
+        {resetStep
+          ? 'Reset Your Password'
+          : loginTab === 'admin'
+            ? 'Admin Governance Sign In'
+            : t('auth.loginTitle', 'Welcome Back')}
       </h2>
       <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-        {loginTab === 'admin'
-          ? 'Sign in with your Master Administrator credentials.'
-          : 'Sign in with your 10-digit mobile number or Gmail ID to enter your workspace.'}
+        {resetStep
+          ? 'Verify your email with a 6-digit code and choose a new password.'
+          : loginTab === 'admin'
+            ? 'Sign in with your Master Administrator credentials.'
+            : 'Sign in with your 10-digit mobile number or Gmail ID to enter your workspace.'}
       </p>
+
+      {/* Success Notice Banner */}
+      {notice && (
+        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/90 p-3 text-xs text-emerald-800">
+          <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600" />
+          <span className="font-medium leading-snug">{notice}</span>
+        </div>
+      )}
 
       {/* Error Alert */}
       {error && (
@@ -167,7 +304,192 @@ export default function Login({ defaultMode = 'user' }) {
         </div>
       )}
 
-      {/* Segmented Login Method Switcher (Mobile Number / Gmail / Email ID) */}
+      {resetStep ? (
+        <div className="mt-5 space-y-4">
+          {resetStep === 'email' && (
+            <form onSubmit={handleSendResetOtp} className="space-y-4">
+              <div>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 block">
+                  REGISTERED GMAIL / EMAIL ID
+                </label>
+                <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3.5 transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/15">
+                  <Mail className="w-4 h-4 text-slate-400 mr-2.5 shrink-0" />
+                  <input
+                    data-bare-input="true"
+                    type="email"
+                    autoComplete="email"
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    placeholder="e.g. name@gmail.com"
+                    required
+                    autoFocus
+                    className="w-full py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border-0 bg-transparent outline-none focus:outline-none focus:ring-0"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={resetBusy}
+                className="w-full min-h-[44px] py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-[0_4px_14px_rgba(22,163,74,0.28)] transition flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                {resetBusy ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Sending Reset Code…</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Send Reset Code</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </button>
+            </form>
+          )}
+
+          {resetStep === 'otp' && (
+            <form onSubmit={handleVerifyResetOtp} className="space-y-4">
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Enter the 6-digit reset code sent to{' '}
+                <span className="inline-block font-bold text-slate-900 break-words max-w-full">
+                  {resetEmail.trim().toLowerCase()}
+                </span>
+              </p>
+
+              <OtpInput value={resetOtp} onChange={setResetOtp} disabled={resetBusy} />
+
+              <div className="flex items-center justify-between text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetStep('email');
+                    setResetOtp('');
+                    setError('');
+                  }}
+                  disabled={resetBusy}
+                  className="font-medium text-slate-500 hover:text-slate-800"
+                >
+                  Change Email
+                </button>
+                {resetCooldown > 0 ? (
+                  <span className="font-medium text-slate-500">Resend code in {resetCooldown}s</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleSendResetOtp}
+                    disabled={resetBusy}
+                    className="font-bold text-emerald-600 hover:text-emerald-700 hover:underline disabled:opacity-60"
+                  >
+                    Resend Code
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={resetBusy || resetOtp.length < 6}
+                className="w-full min-h-[44px] py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-[0_4px_14px_rgba(22,163,74,0.28)] transition flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                {resetBusy ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Verifying…</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Verify Code</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </button>
+            </form>
+          )}
+
+          {resetStep === 'newPassword' && (
+            <form onSubmit={handleSubmitNewPassword} className="space-y-3.5">
+              <div>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 block">
+                  NEW PASSWORD (MIN 6 CHARACTERS)
+                </label>
+                <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3.5 transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/15">
+                  <Lock className="w-4 h-4 text-slate-400 mr-2.5 shrink-0" />
+                  <input
+                    data-bare-input="true"
+                    type={showNewPassword ? 'text' : 'password'}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Enter new password"
+                    minLength={6}
+                    required
+                    autoFocus
+                    className="w-full py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border-0 bg-transparent outline-none focus:outline-none focus:ring-0"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPassword((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 pl-2.5 ml-1 text-xs font-medium text-slate-500 hover:text-slate-800 whitespace-nowrap shrink-0 transition"
+                  >
+                    {showNewPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    <span>{showNewPassword ? 'Hide' : 'Show'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 block">
+                  CONFIRM NEW PASSWORD
+                </label>
+                <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3.5 transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/15">
+                  <Lock className="w-4 h-4 text-slate-400 mr-2.5 shrink-0" />
+                  <input
+                    data-bare-input="true"
+                    type={showNewPassword ? 'text' : 'password'}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Re-enter new password"
+                    minLength={6}
+                    required
+                    className="w-full py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border-0 bg-transparent outline-none focus:outline-none focus:ring-0"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={resetBusy}
+                className="w-full mt-2 min-h-[44px] py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-[0_4px_14px_rgba(22,163,74,0.28)] transition flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                {resetBusy ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Updating Password…</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Update Password</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </button>
+            </form>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setResetStep(null);
+              setError('');
+            }}
+            className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 pt-1 transition"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Back to Sign In</span>
+          </button>
+        </div>
+      ) : (
+        <>
+          {/* Segmented Login Method Switcher (Mobile Number / Gmail / Email ID) */}
       {loginTab !== 'admin' && (
         <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
           <button
@@ -284,9 +606,20 @@ export default function Login({ defaultMode = 'user' }) {
 
         {/* Password Field */}
         <div>
-          <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 block">
-            {t('auth.password', 'PASSWORD')}
-          </label>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              {t('auth.password', 'PASSWORD')}
+            </label>
+            {loginTab !== 'admin' && (
+              <button
+                type="button"
+                onClick={openForgotPassword}
+                className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 hover:underline transition"
+              >
+                Forgot password?
+              </button>
+            )}
+          </div>
           <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3.5 transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/15">
             <Lock className="w-4 h-4 text-slate-400 mr-2.5 shrink-0" />
             <input
@@ -343,6 +676,7 @@ export default function Login({ defaultMode = 'user' }) {
           onClick={() => {
             setLoginTab((prev) => (prev === 'admin' ? 'mobile' : 'admin'));
             setError('');
+            setNotice('');
           }}
           className="inline-flex items-center justify-center gap-1 text-[11px] font-medium text-slate-400 hover:text-slate-700 transition"
         >
@@ -350,6 +684,8 @@ export default function Login({ defaultMode = 'user' }) {
           <span>{loginTab === 'admin' ? 'Back to User Sign In' : t('auth.adminAccess', 'Admin Access')}</span>
         </button>
       </div>
+        </>
+      )}
 
       {/* Hairline Security Micro-Line */}
       <div className="border-t border-slate-100 mt-4 pt-3.5 text-center text-[10px] text-slate-400">

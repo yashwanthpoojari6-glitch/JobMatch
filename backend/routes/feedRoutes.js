@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
 const { handleFeedUpload } = require('../middleware/uploadMiddleware');
+const { uploadLimiter } = require('../middleware/rateLimiters');
 const {
   getFeedPosts,
   createFeedPost,
@@ -12,7 +13,7 @@ const {
 } = require('../controllers/feedController');
 
 router.get('/', protect, getFeedPosts);
-router.post('/', protect, handleFeedUpload, createFeedPost);
+router.post('/', protect, uploadLimiter, handleFeedUpload, createFeedPost);
 router.post('/:postId/like', protect, toggleLikePost);
 router.post('/:postId/comments', protect, addComment);
 router.delete('/:postId', protect, deleteFeedPost);
