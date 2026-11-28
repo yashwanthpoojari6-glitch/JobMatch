@@ -897,50 +897,52 @@ export default function EmployerDashboard() {
           </div>
         )}
 
-        {/* Clean Executive Page Header Row */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3.5">
-            <UserAvatar
-              src={user?.avatarUrl}
-              name={user?.employerProfile?.companyName || user?.name}
-              size="lg"
-              className="mt-0.5"
-            />
-            <div>
-              <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight leading-tight">
-                Welcome back, {toTitleCase(user?.employerProfile?.companyName) || getPublicDisplayName(user, 'Employer')}
-              </h1>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {t('employer.manageOrgSub', 'Manage your multi-worker job postings and coordinate directly with local applicants')}
-              </p>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
-                <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                  {myJobs.filter((j) => j.status === 'open').length} Active Shifts
-                </span>
-                <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                  {applications.length} Applicants
-                </span>
-                <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                  {students.length} Verified Student Devs
-                </span>
-                <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                  {user?.followersCount ?? (user?.followers?.length || 0)} {t('social.followers', 'Followers')} • {user?.followingCount ?? (user?.following?.length || 0)} {t('social.following', 'Following')}
-                </span>
+        {/* Clean Executive Page Header Row (Overview only) */}
+        {activeTab === 'overview' && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <UserAvatar
+                src={user?.avatarUrl}
+                name={user?.employerProfile?.companyName || user?.name}
+                size="lg"
+                className="mt-0.5 shrink-0"
+              />
+              <div className="min-w-0">
+                <h1 className="text-xl sm:text-[22px] font-extrabold text-slate-900 tracking-tight leading-tight">
+                  Welcome back, {toTitleCase(user?.employerProfile?.companyName) || getPublicDisplayName(user, 'Employer')}
+                </h1>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {t('employer.manageOrgSub', 'Manage your multi-worker job postings and coordinate directly with local applicants')}
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
+                  <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
+                    {myJobs.filter((j) => j.status === 'open').length} Active Shifts
+                  </span>
+                  <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
+                    {applications.length} Applicants
+                  </span>
+                  <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
+                    {students.length} Verified Student Devs
+                  </span>
+                  <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
+                    {user?.followersCount ?? (user?.followers?.length || 0)} {t('social.followers', 'Followers')} • {user?.followingCount ?? (user?.following?.length || 0)} {t('social.following', 'Following')}
+                  </span>
+                </div>
               </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setActiveTab('profile')}
+                className="inline-flex min-h-[42px] sm:min-h-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
+              >
+                <Pencil className="h-3.5 w-3.5 text-slate-500" />
+                <span>{t('profile.myProfile', 'My Profile')}</span>
+              </button>
             </div>
           </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('profile')}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
-                >
-                  <Pencil className="h-3.5 w-3.5 text-slate-500" />
-                  <span>{t('profile.myProfile', 'My Profile')}</span>
-                </button>
-              </div>
-            </div>
+        )}
 
             {/* Complete Your Profile Prompt Banner */}
             {isEmployerProfileIncomplete && activeTab !== 'profile' && (
@@ -1743,6 +1745,25 @@ export default function EmployerDashboard() {
                                       </button>
                                     )}
 
+                                    {(app.resumeUrl ||
+                                      (app.worker?.role === 'student' &&
+                                        (app.worker?.resumeUrl ||
+                                          app.worker?.studentProfile?.codingProfiles?.resumeUrl))) && (
+                                      <a
+                                        href={resolveUploadUrl(
+                                          app.resumeUrl ||
+                                            app.worker?.resumeUrl ||
+                                            app.worker?.studentProfile?.codingProfiles?.resumeUrl
+                                        )}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition shadow-2xs"
+                                      >
+                                        <FileText className="h-3.5 w-3.5 text-rose-600" />
+                                        <span>View Resume</span>
+                                      </a>
+                                    )}
+
                                     {app.worker?._id && (
                                       <>
                                         <button
@@ -2494,7 +2515,7 @@ export default function EmployerDashboard() {
                     onClick={() => setEndorseWorkerTarget(null)}
                   >
                     <div
-                      className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xl space-y-4"
+                      className="w-[calc(100%-1.5rem)] max-w-md max-h-[88dvh] overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-2xl space-y-4"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="flex items-center justify-between border-b border-stone-100 pb-2">
@@ -2557,7 +2578,7 @@ export default function EmployerDashboard() {
                   >
                     <div
                       onClick={(e) => e.stopPropagation()}
-                      className="relative w-full max-w-lg rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xl space-y-4"
+                      className="relative w-[calc(100%-1.5rem)] max-w-lg max-h-[88dvh] overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-2xl space-y-4"
                     >
                       <button
                         onClick={() => setEditCompanyModalOpen(false)}

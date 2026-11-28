@@ -50,6 +50,17 @@ const applicationSchema = new mongoose.Schema(
       min: 0,
       max: 120,
     },
+    resumeUrl: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    resumeFileName: {
+      type: String,
+      trim: true,
+      maxlength: 180,
+      default: '',
+    },
     completedAt: {
       type: Date,
       default: null,

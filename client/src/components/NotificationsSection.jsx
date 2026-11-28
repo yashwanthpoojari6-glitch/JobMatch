@@ -303,7 +303,7 @@ export default function NotificationsSection() {
               return (
                 <div
                   key={reqUser._id}
-                  className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50/70 transition"
+                  className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition"
                 >
                   <div
                     onClick={() => navigate(`/profile/${reqUser._id}`)}
@@ -316,22 +316,22 @@ export default function NotificationsSection() {
                           {reqName}
                         </span>
                         <span
-                          className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${rBadge.cls}`}
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-bold shrink-0 ${rBadge.cls}`}
                         >
                           {rBadge.label}
                         </span>
-                        {reqUser.isPrivate && <Lock className="h-3 w-3 text-slate-400" />}
+                        {reqUser.isPrivate && <Lock className="h-3 w-3 text-slate-400 shrink-0" />}
                       </div>
                       {sub && <p className="text-xs text-slate-500 truncate">{sub}</p>}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
                     <button
                       type="button"
                       onClick={() => handleRequestAction(reqUser._id, 'accept')}
                       disabled={isBusy}
-                      className="inline-flex items-center gap-1 rounded-xl bg-[#16A34A] hover:bg-[#15803D] px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition disabled:opacity-60"
+                      className="flex-1 sm:flex-initial min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1 rounded-xl bg-[#16A34A] hover:bg-[#15803D] px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition disabled:opacity-60"
                     >
                       {isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
                       <span>{t('social.confirm', 'Confirm')}</span>
@@ -340,7 +340,7 @@ export default function NotificationsSection() {
                       type="button"
                       onClick={() => handleRequestAction(reqUser._id, 'decline')}
                       disabled={isBusy}
-                      className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 px-3 py-1.5 text-xs font-semibold text-slate-600 transition disabled:opacity-60"
+                      className="flex-1 sm:flex-initial min-h-[40px] sm:min-h-0 inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 px-3 py-1.5 text-xs font-semibold text-slate-600 transition disabled:opacity-60"
                     >
                       <X className="h-3.5 w-3.5" />
                       <span>{t('common.delete', 'Delete')}</span>
@@ -390,7 +390,7 @@ export default function NotificationsSection() {
               return (
                 <div
                   key={notif._id}
-                  className={`px-5 py-3.5 flex items-center justify-between gap-3 transition ${
+                  className={`px-4 sm:px-5 py-3.5 flex items-start sm:items-center justify-between gap-2.5 sm:gap-3 transition ${
                     isHighlighted ? 'bg-emerald-50/35' : 'bg-white hover:bg-slate-50/70'
                   }`}
                 >

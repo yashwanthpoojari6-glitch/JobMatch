@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
@@ -50,6 +50,15 @@ export default function Login({ defaultMode = 'user' }) {
 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [wakingServer, setWakingServer] = useState(false);
+
+  useEffect(() => {
+    if (!loading) return undefined;
+    const timer = setTimeout(() => {
+      setWakingServer(true);
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [loading]);
 
   const navigateToDashboard = (role) => {
     const dashboards = {
@@ -121,6 +130,7 @@ export default function Login({ defaultMode = 'user' }) {
       }
     } finally {
       setLoading(false);
+      setWakingServer(false);
     }
   };
 
@@ -159,14 +169,14 @@ export default function Login({ defaultMode = 'user' }) {
 
       {/* Segmented Login Method Switcher (Mobile Number / Gmail / Email ID) */}
       {loginTab !== 'admin' && (
-        <div className="mt-5 flex items-center gap-1 rounded-xl bg-slate-100 p-1">
+        <div className="mt-5 grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1">
           <button
             type="button"
             onClick={() => {
               setLoginTab('mobile');
               setError('');
             }}
-            className={`flex-1 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs sm:text-sm transition ${
+            className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-xs sm:text-sm transition ${
               loginTab === 'mobile'
                 ? 'bg-white text-slate-900 shadow-xs font-semibold'
                 : 'text-slate-600 hover:text-slate-900 font-medium'
@@ -181,7 +191,7 @@ export default function Login({ defaultMode = 'user' }) {
               setLoginTab('email');
               setError('');
             }}
-            className={`flex-1 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs sm:text-sm transition ${
+            className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-xs sm:text-sm transition ${
               loginTab === 'email'
                 ? 'bg-white text-slate-900 shadow-xs font-semibold'
                 : 'text-slate-600 hover:text-slate-900 font-medium'
@@ -308,7 +318,7 @@ export default function Login({ defaultMode = 'user' }) {
           {loading ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Signing In…</span>
+              <span>{wakingServer ? 'Waking up server...' : 'Signing in...'}</span>
             </>
           ) : (
             <>

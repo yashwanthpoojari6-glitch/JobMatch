@@ -159,7 +159,7 @@ export default function Register() {
       )}
 
       {/* 3-Tab Role Switcher */}
-      <div className="mt-5 flex items-center gap-1 rounded-xl bg-slate-100 p-1">
+      <div className="mt-5 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
         {ROLE_TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = role === tab.key;
@@ -171,7 +171,7 @@ export default function Register() {
                 setRole(tab.key);
                 setError('');
               }}
-              className={`flex-1 inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs sm:text-sm transition ${
+              className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 text-xs sm:text-sm transition ${
                 isActive
                   ? 'bg-white text-slate-900 shadow-xs font-semibold'
                   : 'text-slate-600 hover:text-slate-900 font-medium'

@@ -20,7 +20,37 @@ import {
   UserCircle2,
   HelpCircle,
   Check,
+  Bell,
 } from 'lucide-react';
+
+const BOTTOM_TAB_PRIORITY = [
+  'overview',
+  'nearby',
+  'liveRadar',
+  'arena',
+  'verifications',
+  'feed',
+  'messages',
+  'notifications',
+];
+
+const BOTTOM_TAB_LABELS = {
+  overview: 'Overview',
+  nearby: 'Shifts',
+  liveRadar: 'Radar',
+  readyToday: 'Ready',
+  arena: 'Arena',
+  verifications: 'Verify',
+  feed: 'Feed',
+  messages: 'Messages',
+  notifications: 'Alerts',
+  workpass: 'Pass',
+  jobs: 'Jobs',
+  saved: 'Saved',
+  applications: 'Apps',
+  users: 'Users',
+  feedback: 'Feedback',
+};
 
 const ROLE_LABELS = {
   worker: {
@@ -73,6 +103,16 @@ export default function SidebarLayout({
     applyAppTheme(saved);
   }, [user?.preferences?.theme]);
 
+  // Close mobile drawer on Escape
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMobileOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen]);
+
   const handleSelectTab = (tabId) => {
     if (onTabChange) onTabChange(tabId);
     setMobileOpen(false);
@@ -85,6 +125,21 @@ export default function SidebarLayout({
 
   const roleMeta = ROLE_LABELS[user?.role] || ROLE_LABELS.worker;
   const hasProfileTab = tabs.some((tab) => tab.id === 'profile');
+  const notifTab = tabs.find((tab) => tab.id === 'notifications');
+
+  const navTabs = tabs.filter((tab) => tab.id !== 'profile');
+  const prioritizedBottomTabs = [];
+  for (const preferredId of BOTTOM_TAB_PRIORITY) {
+    if (prioritizedBottomTabs.length >= 5) break;
+    const match = navTabs.find((tItem) => tItem.id === preferredId);
+    if (match) prioritizedBottomTabs.push(match);
+  }
+  for (const fallbackTab of navTabs) {
+    if (prioritizedBottomTabs.length >= 5) break;
+    if (!prioritizedBottomTabs.some((tItem) => tItem.id === fallbackTab.id)) {
+      prioritizedBottomTabs.push(fallbackTab);
+    }
+  }
 
   const resolvedLoc = useResolvedLocation(user, 'Location Verified');
   const topBarLocation = resolvedLoc.shortCity || resolvedLoc.label || 'Bengaluru';
@@ -101,7 +156,7 @@ export default function SidebarLayout({
         : '');
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex font-sans">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#F8FAFC] text-slate-900 flex font-sans">
       {/* ── Mobile Backdrop ─────────────────────────────────────────────────── */}
       {mobileOpen && (
         <div
@@ -110,13 +165,13 @@ export default function SidebarLayout({
         />
       )}
 
-      {/* ── Pure White Left Rail (235px Desktop + Slide-Over Mobile) ────────── */}
+      {/* ── Pure White Left Rail (235px Desktop + Slide-Over Mobile Drawer) ──── */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-[235px] flex-col justify-between bg-white border-r border-slate-200/85 shadow-[2px_0_16px_rgba(15,23,42,0.03)] transition-transform duration-200 ease-out
-          ${mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full md:translate-x-0'}`}
+        className={`fixed inset-y-0 left-0 z-50 flex w-72 md:w-[235px] flex-col justify-between bg-white border-r border-slate-200/85 shadow-xl md:shadow-[2px_0_16px_rgba(15,23,42,0.03)] transition-transform duration-200 ease-out
+          ${mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
       >
         {/* Top: Brand Header */}
-        <div className="relative flex h-15 shrink-0 items-center justify-between px-4 border-b border-slate-200/80 bg-white">
+        <div className="relative flex h-14 md:h-15 shrink-0 items-center justify-between px-4 border-b border-slate-200/80 bg-white">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white font-bold text-xs shadow-xs transition-transform duration-200 hover:scale-105">
               JM
@@ -135,72 +190,106 @@ export default function SidebarLayout({
             type="button"
             onClick={() => setMobileOpen(false)}
             aria-label="Close sidebar"
-            className="flex md:hidden h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="flex md:hidden h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Middle: Navigation List */}
-        <div className="flex-1 overflow-y-auto px-3 py-4">
-          <div className="px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
-            Workspace
+        {/* Middle: Navigation List + Mobile Drawer Quick Utilities */}
+        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
+          {/* Mobile/Tablet Utilities moved from decluttered mobile top bar */}
+          <div className="lg:hidden space-y-2.5 pb-3 border-b border-slate-100">
+            {onSearchChange && (
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={searchValue}
+                  onChange={(e) => onSearchChange(e.target.value)}
+                  placeholder={searchPlaceholder || 'Search workers, skills, shifts...'}
+                  className="w-full rounded-lg bg-slate-50 border border-slate-200 py-2 pl-8 pr-3 text-base sm:text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-emerald-600"
+                />
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 text-xs text-slate-700">
+              <span className="inline-flex items-center gap-1.5 min-w-0 truncate font-medium">
+                <MapPin className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                <span className="truncate">{topBarLocation}</span>
+              </span>
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 shrink-0">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                Live
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              {primaryAction && <div className="shrink-0">{primaryAction}</div>}
+              <LanguageSwitcher variant="light" />
+            </div>
           </div>
-          <nav className="space-y-1" aria-label="Dashboard navigation">
-            {tabs
-              .filter((tab) => tab.id !== 'profile')
-              .map((tab) => {
-                const TabIcon = tab.icon;
-                const isActive = activeTab === tab.id;
-                const tabTitle = tab.labelKey ? t(tab.labelKey, tab.label) : tab.label;
 
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => handleSelectTab(tab.id)}
-                    className={`group relative flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-all duration-150 ${isActive
-                      ? 'bg-slate-100 text-slate-900 font-semibold'
-                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium'
-                      }`}
-                  >
-                    {isActive && (
-                      <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-emerald-600" />
-                    )}
-                    {TabIcon && (
-                      <TabIcon
-                        strokeWidth={1.75}
-                        className={`h-4 w-4 shrink-0 transition-colors duration-150 ${isActive
-                          ? 'text-emerald-600'
-                          : 'text-slate-400 group-hover:text-slate-700'
-                          }`}
-                      />
-                    )}
+          <div>
+            <div className="px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+              Workspace
+            </div>
+            <nav className="space-y-1" aria-label="Dashboard navigation">
+              {tabs
+                .filter((tab) => tab.id !== 'profile')
+                .map((tab) => {
+                  const TabIcon = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  const tabTitle = tab.labelKey ? t(tab.labelKey, tab.label) : tab.label;
 
-                    <span className="flex-1 truncate text-left">{tabTitle}</span>
-
-                    {tab.liveDot ? (
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 shrink-0">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                        Live
-                      </span>
-                    ) : tab.badge !== undefined && tab.badge !== null ? (
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 transition-colors ${
-                          tab.badgeVariant === 'danger'
-                            ? 'bg-rose-600 text-white'
-                            : isActive
-                              ? 'bg-white border border-slate-200 text-slate-700'
-                              : 'bg-slate-100 text-slate-600'
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => handleSelectTab(tab.id)}
+                      className={`group relative flex w-full min-h-[42px] md:min-h-0 items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-all duration-150 ${isActive
+                        ? 'bg-slate-100 text-slate-900 font-semibold'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium'
                         }`}
-                      >
-                        {tab.badge}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-          </nav>
+                    >
+                      {isActive && (
+                        <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-emerald-600" />
+                      )}
+                      {TabIcon && (
+                        <TabIcon
+                          strokeWidth={1.75}
+                          className={`h-4 w-4 shrink-0 transition-colors duration-150 ${isActive
+                            ? 'text-emerald-600'
+                            : 'text-slate-400 group-hover:text-slate-700'
+                            }`}
+                        />
+                      )}
+
+                      <span className="flex-1 truncate text-left">{tabTitle}</span>
+
+                      {tab.liveDot ? (
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 shrink-0">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          Live
+                        </span>
+                      ) : tab.badge !== undefined && tab.badge !== null ? (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 transition-colors ${
+                            tab.badgeVariant === 'danger'
+                              ? 'bg-rose-600 text-white'
+                              : isActive
+                                ? 'bg-white border border-slate-200 text-slate-700'
+                                : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          {tab.badge}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+            </nav>
+          </div>
         </div>
 
         {/* Bottom Rail Footer */}
@@ -280,33 +369,42 @@ export default function SidebarLayout({
       {/* ── Main Area (Sticky Top Bar + Clean #F8FAFC Workspace) ─────────────── */}
       <div className="flex-1 min-w-0 flex flex-col md:pl-[235px]">
         {/* Sticky Top Utility Bar */}
-        <header className="sticky top-0 z-30 h-15 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-[0_2px_12px_rgba(15,23,42,0.03)] px-4 sm:px-6 flex items-center justify-between gap-3">
-          {/* Left: Mobile Menu + Global Search */}
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-30 h-14 md:h-15 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-[0_2px_12px_rgba(15,23,42,0.03)] px-3.5 sm:px-6 flex items-center justify-between gap-2 min-w-0">
+          {/* Left: Mobile Menu + Mobile Brand Logo + Desktop Global Search */}
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open menu"
-              className="md:hidden rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-50"
+              className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 shrink-0"
             >
               <Menu className="h-5 w-5" />
             </button>
 
+            <div className="md:hidden flex items-center gap-2 min-w-0">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white font-bold text-xs shadow-xs">
+                JM
+              </div>
+              <span className="text-sm font-extrabold tracking-tight text-slate-900 truncate">
+                {t('common.appName', 'JobMatch')}
+              </span>
+            </div>
+
             {onSearchChange && (
-              <div className="relative hidden sm:block group">
+              <div className="relative hidden lg:block group">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 group-focus-within:text-slate-700 transition-colors" />
                 <input
                   type="text"
                   value={searchValue}
                   onChange={(e) => onSearchChange(e.target.value)}
                   placeholder={searchPlaceholder || 'Search workers, skills, shifts...'}
-                  className="w-56 lg:w-72 focus:lg:w-80 rounded-lg bg-slate-50/90 border border-slate-200/90 py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-emerald-600 focus:ring-3 focus:ring-emerald-500/15 transition-all duration-200"
+                  className="w-56 xl:w-72 focus:xl:w-80 rounded-lg bg-slate-50/90 border border-slate-200/90 py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-emerald-600 focus:ring-3 focus:ring-emerald-500/15 transition-all duration-200"
                 />
               </div>
             )}
           </div>
 
-          {/* Center: Location & Live Network Pill */}
+          {/* Center: Desktop Location & Live Network Pill */}
           <div className="hidden xl:flex items-center gap-2 rounded-full bg-slate-100/90 border border-slate-200/80 px-3 py-1 text-xs text-slate-700">
             {resolvedLoc.mapsUrl ? (
               <a
@@ -336,16 +434,33 @@ export default function SidebarLayout({
             </span>
           </div>
 
-          {/* Right: Primary Action + Language Switcher + User Chip */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            {primaryAction}
+          {/* Right: Desktop Primary Action + Language Switcher + Mobile Bell + User Avatar */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="hidden lg:flex items-center gap-2.5">
+              {primaryAction}
+              <LanguageSwitcher variant="light" />
+            </div>
 
-            <LanguageSwitcher variant="light" />
+            {notifTab && (
+              <button
+                type="button"
+                onClick={() => handleSelectTab('notifications')}
+                aria-label="Notifications"
+                className="lg:hidden relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 shrink-0"
+              >
+                <Bell className="h-4 w-4" />
+                {notifTab.badge > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                    {notifTab.badge > 99 ? '99+' : notifTab.badge}
+                  </span>
+                )}
+              </button>
+            )}
 
             <button
               type="button"
               onClick={() => hasProfileTab && handleSelectTab('profile')}
-              className="group flex items-center gap-2 rounded-xl border border-transparent hover:border-slate-200 hover:bg-slate-50 pl-1.5 pr-2.5 py-1 transition-all text-left"
+              className="group flex items-center gap-2 rounded-xl border border-transparent hover:border-slate-200 hover:bg-slate-50 pl-1 pr-1 sm:pr-2.5 py-1 transition-all text-left"
               title={hasProfileTab ? t('profile.myProfile', 'My Profile') : getPublicDisplayName(user, 'User')}
             >
               <UserAvatar
@@ -372,12 +487,50 @@ export default function SidebarLayout({
         <main className="flex-1 min-w-0">
           <div
             key={activeTab}
-            className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 lg:px-7 space-y-5 animate-bento-in"
+            className="mx-auto max-w-[1440px] w-full min-w-0 px-3.5 py-4 sm:px-6 lg:px-7 pb-24 md:pb-6 space-y-5 animate-bento-in"
           >
             {children}
           </div>
         </main>
       </div>
+
+      {/* ── Fixed Mobile Bottom Navigation Bar ───────────────────────────────── */}
+      {prioritizedBottomTabs.length > 0 && (
+        <nav
+          aria-label="Mobile bottom navigation"
+          className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-white/95 backdrop-blur border-t border-slate-200 px-1.5 py-1 grid gap-1"
+          style={{ gridTemplateColumns: `repeat(${prioritizedBottomTabs.length}, minmax(0, 1fr))` }}
+        >
+          {prioritizedBottomTabs.map((tab) => {
+            const TabIcon = tab.icon;
+            const isActive = activeTab === tab.id;
+            const shortLabel = BOTTOM_TAB_LABELS[tab.id] || tab.label;
+
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => handleSelectTab(tab.id)}
+                className={`relative flex min-h-[44px] flex-col items-center justify-center rounded-lg px-1 py-1 text-[10.5px] font-semibold transition ${
+                  isActive ? 'text-emerald-600 bg-slate-100/80' : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <div className="relative">
+                  {TabIcon && <TabIcon className="h-4 w-4" />}
+                  {tab.badge > 0 ? (
+                    <span className="absolute -top-1.5 -right-2.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white">
+                      {tab.badge > 99 ? '99+' : tab.badge}
+                    </span>
+                  ) : tab.liveDot ? (
+                    <span className="absolute -top-0.5 -right-1 h-2 w-2 rounded-full bg-emerald-500" />
+                  ) : null}
+                </div>
+                <span className="mt-0.5 truncate max-w-full">{shortLabel}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
       {/* Private Feedback Modal */}
       <FeedbackModal isOpen={feedbackOpen} onClose={() => setFeedbackOpen(false)} />

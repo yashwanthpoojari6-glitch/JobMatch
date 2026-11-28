@@ -47,7 +47,7 @@ export default function VoiceApplyModal({ job, isOpen, onClose, onSubmit }) {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden my-auto"
+        className="w-[calc(100%-1.5rem)] max-w-lg max-h-[88dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl my-auto"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 bg-[#F8FAFC]">

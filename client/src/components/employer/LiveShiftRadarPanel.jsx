@@ -393,7 +393,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
           <form
             onSubmit={handleBroadcastShift}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xl space-y-4"
+            className="w-[calc(100%-1.5rem)] max-w-lg max-h-[88dvh] overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">

@@ -19,6 +19,113 @@ const {
   toggleEndorseStudent,
 } = require('../controllers/studentController');
 const { protect, authorize } = require('../middleware/authMiddleware');
+const { handleResumeUpload } = require('../middleware/uploadMiddleware');
+const User = require('../models/User');
+const { serializeUser } = require('../utils/profileHelpers');
+const {
+  uploadBufferToCloudinary,
+  deleteFromCloudinaryByUrl,
+} = require('../utils/cloudinary');
+
+// POST   /api/students/resume               — Upload or replace student PDF resume
+router.post('/resume', protect, authorize('student'), handleResumeUpload, async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please choose a valid PDF resume file (max 5 MB).',
+      });
+    }
+
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'Student account not found.' });
+    }
+
+    const uploaded = await uploadBufferToCloudinary(req.file.buffer, {
+      folder: 'jobmatch/resumes',
+      resourceType: 'auto',
+      isDocument: true,
+    });
+
+    const previousResumeUrl =
+      user.resumeUrl || user.studentProfile?.codingProfiles?.resumeUrl || '';
+
+    user.resumeUrl = uploaded.rawSecureUrl || uploaded.secureUrl;
+    user.resumeFileName =
+      String(req.file.originalname || 'Resume.pdf')
+        .trim()
+        .slice(0, 180) || 'Resume.pdf';
+    user.resumeUpdatedAt = new Date();
+
+    if (!user.studentProfile) user.studentProfile = {};
+    if (!user.studentProfile.codingProfiles) user.studentProfile.codingProfiles = {};
+    user.studentProfile.codingProfiles.resumeUrl = user.resumeUrl;
+    user.markModified('studentProfile');
+
+    await user.save();
+
+    if (previousResumeUrl && previousResumeUrl !== user.resumeUrl) {
+      deleteFromCloudinaryByUrl(previousResumeUrl);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Resume uploaded successfully!',
+      resumeUrl: user.resumeUrl,
+      resumeFileName: user.resumeFileName,
+      resumeUpdatedAt: user.resumeUpdatedAt,
+      user: serializeUser(user),
+    });
+  } catch (error) {
+    console.error('UploadStudentResume Error:', error);
+    const statusCode = error.statusCode || 500;
+    return res.status(statusCode).json({
+      success: false,
+      message: statusCode === 503 ? error.message : 'Server error uploading resume PDF.',
+    });
+  }
+});
+
+// DELETE /api/students/resume               — Clear student PDF resume
+router.delete('/resume', protect, authorize('student'), async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'Student account not found.' });
+    }
+
+    const previousResumeUrl =
+      user.resumeUrl || user.studentProfile?.codingProfiles?.resumeUrl || '';
+
+    user.resumeUrl = '';
+    user.resumeFileName = '';
+    user.resumeUpdatedAt = null;
+
+    if (user.studentProfile?.codingProfiles) {
+      user.studentProfile.codingProfiles.resumeUrl = '';
+      user.markModified('studentProfile');
+    }
+
+    await user.save();
+
+    if (previousResumeUrl) {
+      deleteFromCloudinaryByUrl(previousResumeUrl);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Resume removed.',
+      user: serializeUser(user),
+    });
+  } catch (error) {
+    console.error('DeleteStudentResume Error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error removing resume.',
+    });
+  }
+});
 
 // POST   /api/students/leetcode/init-verification — Generate unique challenge code for bio verification
 router.post('/leetcode/init-verification', protect, authorize('student'), initLeetCodeVerification);

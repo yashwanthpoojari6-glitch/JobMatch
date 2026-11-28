@@ -744,6 +744,9 @@ router.get('/:userId/profile', protect, async (req, res) => {
           followingCount,
           followStatus,
           isFollowedBy,
+          resumeUrl: '',
+          resumeFileName: '',
+          resumeUpdatedAt: null,
         },
         scorecard: null,
         recentPosts: [],
@@ -838,6 +841,12 @@ router.get('/:userId/profile', protect, async (req, res) => {
             : null,
         employerProfile: target.role === 'employer' ? target.employerProfile || null : null,
         studentProfile: target.role === 'student' ? target.studentProfile || null : null,
+        resumeUrl:
+          target.role === 'student'
+            ? target.resumeUrl || target.studentProfile?.codingProfiles?.resumeUrl || ''
+            : '',
+        resumeFileName: target.role === 'student' ? target.resumeFileName || '' : '',
+        resumeUpdatedAt: target.role === 'student' ? target.resumeUpdatedAt || null : null,
         createdAt: target.createdAt,
       },
       scorecard,

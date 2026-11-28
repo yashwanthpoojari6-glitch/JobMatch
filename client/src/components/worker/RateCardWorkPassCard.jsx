@@ -342,7 +342,7 @@ export default function RateCardWorkPassCard({ user, updateUser, onNotify }) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xl space-y-4 text-center"
+            className="w-[calc(100%-1.5rem)] max-w-sm max-h-[88dvh] overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-2xl space-y-4 text-center"
           >
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#15803D]">

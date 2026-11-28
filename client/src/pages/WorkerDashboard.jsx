@@ -666,117 +666,122 @@ export default function WorkerDashboard() {
           </div>
         )}
 
-        {/* ── Clean Executive Page Header Row ───────────────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3.5">
-            <UserAvatar src={user?.avatarUrl} name={user?.name} size="lg" className="mt-0.5" />
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight leading-tight">
-                  Welcome back, {getPublicDisplayName(user, t('worker.heroGreeting'))}
-                </h1>
-                {user?.workerProfile?.isVerifiedWorker && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                    <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
-                    {t('trustProof.verifiedWorker', 'Verified Worker')}
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1 rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                  {(user?.workerProfile?.completedShiftsCount || 0) > 0 ? (
-                    <>
-                      <span>{user.workerProfile.completedShiftsCount} {t('trustProof.shiftsCompleted', 'Shifts Completed')}</span>
-                      {(user?.workerProfile?.totalRatings || 0) > 0 && (
+        {/* ── Clean Executive Page Header Row & Live Availability (Overview only) ── */}
+        {activeTab === 'overview' && (
+          <>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3.5 min-w-0">
+                <UserAvatar src={user?.avatarUrl} name={user?.name} size="lg" className="mt-0.5 shrink-0" />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-xl sm:text-[22px] font-extrabold text-slate-900 tracking-tight leading-tight">
+                      Welcome back, {getPublicDisplayName(user, t('worker.heroGreeting'))}
+                    </h1>
+                    {user?.workerProfile?.isVerifiedWorker && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                        <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
+                        {t('trustProof.verifiedWorker', 'Verified Worker')}
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                      {(user?.workerProfile?.completedShiftsCount || 0) > 0 ? (
                         <>
-                          <span>•</span>
-                          <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                          <span>{Number(user.workerProfile.averageRating || 0).toFixed(1)}</span>
+                          <span>{user.workerProfile.completedShiftsCount} {t('trustProof.shiftsCompleted', 'Shifts Completed')}</span>
+                          {(user?.workerProfile?.totalRatings || 0) > 0 && (
+                            <>
+                              <span>•</span>
+                              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                              <span>{Number(user.workerProfile.averageRating || 0).toFixed(1)}</span>
+                            </>
+                          )}
                         </>
+                      ) : (
+                        <span>{t('trustProof.newWorker', 'New Worker')}</span>
                       )}
-                    </>
-                  ) : (
-                    <span>{t('trustProof.newWorker', 'New Worker')}</span>
-                  )}
-                </span>
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                <span>
-                  {currentWorkerType === 'skilled'
-                    ? t('worker.skilledTrack')
-                    : currentWorkerType === 'both'
-                      ? t('worker.dualTrack')
-                      : t('worker.localTrack')}
-                </span>
-                <span>•</span>
-                {coordinates ? (
-                  <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5 text-emerald-600" />
-                    <span className="font-medium text-slate-700">
-                      {resolvedWorkerLoc.label || 'Location Verified'}
                     </span>
-                    <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${coordinates[1]},${coordinates[0]}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 transition"
-                    >
-                      <span>View on Map</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  </span>
-                ) : resolvedWorkerLoc.label ? (
-                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-                    <MapPin className="h-3.5 w-3.5 text-emerald-600" />
-                    <span>{resolvedWorkerLoc.label}</span>
-                  </span>
-                ) : (
-                  <span className="font-medium text-amber-600">{t('worker.locationNotRegistered')}</span>
-                )}
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <span>
+                      {currentWorkerType === 'skilled'
+                        ? t('worker.skilledTrack')
+                        : currentWorkerType === 'both'
+                          ? t('worker.dualTrack')
+                          : t('worker.localTrack')}
+                    </span>
+                    <span>•</span>
+                    {coordinates ? (
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                        <span className="font-medium text-slate-700">
+                          {resolvedWorkerLoc.label || 'Location Verified'}
+                        </span>
+                        <a
+                          href={`https://www.google.com/maps/search/?api=1&query=${coordinates[1]},${coordinates[0]}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 transition"
+                        >
+                          <span>View on Map</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </span>
+                    ) : resolvedWorkerLoc.label ? (
+                      <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                        <MapPin className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                        <span>{resolvedWorkerLoc.label}</span>
+                      </span>
+                    ) : (
+                      <span className="font-medium text-amber-600">{t('worker.locationNotRegistered')}</span>
+                    )}
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
+                    <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
+                      {savedJobs.length} Saved
+                    </span>
+                    <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
+                      {localTradesList.length + skillsList.length} Trades &amp; Skills
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
+                      <span>{user?.followersCount ?? (user?.followers?.length || 0)} {t('social.followers', 'Followers')}</span>
+                      <span>•</span>
+                      <span>{user?.followingCount ?? (user?.following?.length || 0)} {t('social.following', 'Following')}</span>
+                    </span>
+                  </div>
+                </div>
               </div>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
-                <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                  {savedJobs.length} Saved
-                </span>
-                <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                  {localTradesList.length + skillsList.length} Trades &amp; Skills
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                  <span>{user?.followersCount ?? (user?.followers?.length || 0)} {t('social.followers', 'Followers')}</span>
-                  <span>•</span>
-                  <span>{user?.followingCount ?? (user?.following?.length || 0)} {t('social.following', 'Following')}</span>
-                </span>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setScorecardModalOpen(true)}
+                  className="inline-flex min-h-[42px] sm:min-h-0 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 text-xs font-bold text-[#15803D] shadow-2xs transition"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
+                  <span>{t('scorecard.myVerifiedScorecard', 'My Verified Scorecard')}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('profile')}
+                  className="inline-flex min-h-[42px] sm:min-h-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
+                >
+                  <Pencil className="h-3.5 w-3.5 text-slate-500" />
+                  <span>{t('worker.editProfileSkills', 'Edit Profile & Skills')}</span>
+                </button>
               </div>
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setScorecardModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 text-xs font-bold text-[#15803D] shadow-2xs transition"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
-              <span>{t('scorecard.myVerifiedScorecard', 'My Verified Scorecard')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('profile')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
-            >
-              <Pencil className="h-3.5 w-3.5 text-slate-500" />
-              <span>{t('worker.editProfileSkills', 'Edit Profile & Skills')}</span>
-            </button>
-          </div>
-        </div>
+            <WorkerAvailabilityBar
+              user={user}
+              updateUser={(updater) => {
+                if (!updateUser) return;
+                updateUser(updater);
+              }}
+              onNotify={(type, message) => setBanner({ type, message })}
+            />
+          </>
+        )}
 
-        {/* ── Live Availability Bar & Real-Time Urgent Shift Radar Alerts ───────── */}
-        <WorkerAvailabilityBar
-          user={user}
-          updateUser={(updater) => {
-            if (!updateUser) return;
-            updateUser(updater);
-          }}
-          onNotify={(type, message) => setBanner({ type, message })}
-        />
+        {/* ── Real-Time Urgent Shift Radar Alerts ───────────────────────────────── */}
         <UrgentShiftAlertBanner
           appliedJobIds={appliedJobIds}
           onAcceptShift={handleApply}

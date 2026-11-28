@@ -542,7 +542,6 @@ export default function AdminDashboard() {
       label: t('feed.globalFeed', 'Global Feed'),
       labelKey: 'feed.globalFeed',
       icon: Globe,
-      liveDot: true,
     },
     {
       id: 'notifications',
@@ -607,40 +606,42 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* Clean Executive Page Header Row */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3.5">
-            <UserAvatar src="" name="Admin" size="lg" shape="rounded" className="mt-0.5" />
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight leading-tight">
-                  {t('admin.adminGovernance', 'Admin Governance Portal')}
-                </h1>
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
-                  <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
-                  Admin
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {t('admin.systemGovernance', 'System-wide oversight, user account moderation, and job post compliance')}
-              </p>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
-                <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                  {usersList.length} Users
-                </span>
-                <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                  {jobsList.length} Job Postings
-                </span>
-                <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                  {unreadFeedbackCount} Unread Feedback
-                </span>
-                <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                  {currentUser?.followersCount ?? (currentUser?.followers?.length || 0)} {t('social.followers', 'Followers')} • {currentUser?.followingCount ?? (currentUser?.following?.length || 0)} {t('social.following', 'Following')}
-                </span>
+        {/* Clean Executive Page Header Row (Overview only) */}
+        {activeTab === 'overview' && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <UserAvatar src="" name="Admin" size="lg" shape="rounded" className="mt-0.5 shrink-0" />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-xl sm:text-[22px] font-extrabold text-slate-900 tracking-tight leading-tight">
+                    {t('admin.adminGovernance', 'Admin Governance Portal')}
+                  </h1>
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                    <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
+                    Admin
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {t('admin.systemGovernance', 'System-wide oversight, user account moderation, and job post compliance')}
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
+                  <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
+                    {usersList.length} Users
+                  </span>
+                  <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
+                    {jobsList.length} Job Postings
+                  </span>
+                  <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
+                    {unreadFeedbackCount} Unread Feedback
+                  </span>
+                  <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
+                    {currentUser?.followersCount ?? (currentUser?.followers?.length || 0)} {t('social.followers', 'Followers')} • {currentUser?.followingCount ?? (currentUser?.following?.length || 0)} {t('social.following', 'Following')}
+                  </span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* OVERVIEW TAB (12-Column Executive Bento) */}
         {activeTab === 'overview' && (

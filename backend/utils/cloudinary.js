@@ -44,7 +44,7 @@ function applyCloudinaryDeliveryOptimization(secureUrl, resourceType, isAudio) {
  */
 function uploadBufferToCloudinary(
   buffer,
-  { folder, resourceType = 'auto', isAudio = false } = {}
+  { folder, resourceType = 'auto', isAudio = false, isDocument = false } = {}
 ) {
   configureCloudinary();
 
@@ -60,11 +60,13 @@ function uploadBufferToCloudinary(
       if (error || !result) {
         return reject(error || new Error('Cloudinary upload failed without result.'));
       }
-      const optimizedUrl = applyCloudinaryDeliveryOptimization(
-        result.secure_url,
-        result.resource_type,
-        isAudio
-      );
+      const optimizedUrl = isDocument
+        ? result.secure_url
+        : applyCloudinaryDeliveryOptimization(
+            result.secure_url,
+            result.resource_type,
+            isAudio
+          );
       return resolve({
         secureUrl: optimizedUrl,
         rawSecureUrl: result.secure_url,
@@ -91,7 +93,11 @@ async function deleteFromCloudinaryByUrl(url) {
 
   try {
     configureCloudinary();
-    const resourceType = url.includes('/video/upload/') ? 'video' : 'image';
+    const resourceType = url.includes('/video/upload/')
+      ? 'video'
+      : url.includes('/raw/upload/')
+        ? 'raw'
+        : 'image';
 
     const uploadMarker = '/upload/';
     const markerIndex = url.indexOf(uploadMarker);

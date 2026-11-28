@@ -61,13 +61,15 @@ app.use(
 );
 
 // ---------------------------------------------------------------------------
-// Health-check route (useful for deployment probes & quick verification)
+// Health-check route (useful for deployment probes & pre-warm pings)
 // ---------------------------------------------------------------------------
+app.head('/api/health', (_req, res) => {
+  res.sendStatus(200);
+});
+
 app.get('/api/health', (_req, res) => {
   res.status(200).json({
-    ok: true,
-    success: true,
-    message: 'Local Job & Skill Matching Portal API is running',
+    status: 'ok',
     timestamp: Date.now(),
   });
 });

@@ -70,6 +70,9 @@ router.get('/:userId', protect, async (req, res) => {
           canWhatsApp: false,
           canEmail: false,
           canMessage: false,
+          resumeUrl: '',
+          resumeFileName: '',
+          resumeUpdatedAt: null,
         },
       });
     }
@@ -131,6 +134,12 @@ router.get('/:userId', protect, async (req, res) => {
         followStatus,
         isFollowing,
         dmPrivacy: dmPriv,
+        resumeUrl:
+          targetUser.role === 'student'
+            ? targetUser.resumeUrl || targetUser.studentProfile?.codingProfiles?.resumeUrl || ''
+            : '',
+        resumeFileName: targetUser.role === 'student' ? targetUser.resumeFileName || '' : '',
+        resumeUpdatedAt: targetUser.role === 'student' ? targetUser.resumeUpdatedAt || null : null,
       },
     });
   } catch (error) {

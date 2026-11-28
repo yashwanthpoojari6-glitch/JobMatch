@@ -560,6 +560,21 @@ const userSchema = new mongoose.Schema(
       max: 60,
       default: 0,
     },
+    resumeUrl: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    resumeFileName: {
+      type: String,
+      trim: true,
+      maxlength: 180,
+      default: '',
+    },
+    resumeUpdatedAt: {
+      type: Date,
+      default: null,
+    },
     dailyRate: {
       type: Number,
       min: 0,

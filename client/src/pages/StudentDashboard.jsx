@@ -10,6 +10,8 @@ import CustomSelect from '../components/CustomSelect';
 import SidebarLayout from '../components/SidebarLayout';
 import StudentProfileSection from '../components/profiles/StudentProfileSection';
 import StudentOverview from '../components/dashboard/StudentOverview';
+import StudentResumeCard from '../components/StudentResumeCard';
+import StudentApplyModal from '../components/StudentApplyModal';
 import PerformanceScorecardModal from '../components/PerformanceScorecardModal';
 import UserAvatar from '../components/UserAvatar';
 import GlobalFeedSection from '../components/GlobalFeedSection';
@@ -618,6 +620,26 @@ export default function StudentDashboard() {
     }
   };
 
+  const [applyTargetJob, setApplyTargetJob] = useState(null);
+
+  const handleOpenApplyModal = (jobId) => {
+    const foundJob = jobs.find((j) => String(j._id) === String(jobId));
+    if (foundJob) {
+      setApplyTargetJob(foundJob);
+    } else {
+      handleApply(jobId);
+    }
+  };
+
+  const handleApplySubmitted = (jobId) => {
+    setAppliedJobIds((prev) => {
+      const updated = prev.includes(jobId) ? prev : [...prev, jobId];
+      localStorage.setItem(`applied_jobs_${user?._id}`, JSON.stringify(updated));
+      return updated;
+    });
+    setBanner({ type: 'success', message: 'Application submitted to employer!' });
+  };
+
   const handleApply = async (jobId) => {
     try {
       const res = await API.post('/applications', { jobId });
@@ -1222,61 +1244,63 @@ export default function StudentDashboard() {
           </div>
         )}
 
-        {/* Clean Executive Page Header Row */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3.5">
-            <UserAvatar src={user?.avatarUrl} name={user?.name} size="lg" className="mt-0.5" />
-            <div>
-              <h1 className="text-[22px] font-extrabold text-slate-900 tracking-tight leading-tight">
-                Welcome back, {getPublicDisplayName(user, 'Student Developer')}
-              </h1>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {profile.college ? `${toTitleCase(profile.college)}${profile.degree ? ` • ${toTitleCase(profile.degree)}` : ''}` : 'Showcase verified LeetCode stats, GitHub builds, and compete in the Student Talent Arena.'}
-              </p>
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
-                <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                  {profile.arenaScore || 0} Arena XP
-                </span>
-                <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                  Rank #{myRank}
-                </span>
-                <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                  {(profile.projects || []).length} Shipped Projects
-                </span>
-                <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                  {user?.followersCount ?? (user?.followers?.length || 0)} {t('social.followers', 'Followers')} • {user?.followingCount ?? (user?.following?.length || 0)} {t('social.following', 'Following')}
-                </span>
+        {/* Clean Executive Page Header Row (Overview only) */}
+        {activeTab === 'overview' && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <UserAvatar src={user?.avatarUrl} name={user?.name} size="lg" className="mt-0.5 shrink-0" />
+              <div className="min-w-0">
+                <h1 className="text-xl sm:text-[22px] font-extrabold text-slate-900 tracking-tight leading-tight">
+                  Welcome back, {getPublicDisplayName(user, 'Student Developer')}
+                </h1>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {profile.college ? `${toTitleCase(profile.college)}${profile.degree ? ` • ${toTitleCase(profile.degree)}` : ''}` : 'Showcase verified LeetCode stats, GitHub builds, and compete in the Student Talent Arena.'}
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
+                  <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
+                    {profile.arenaScore || 0} Arena XP
+                  </span>
+                  <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
+                    Rank #{myRank}
+                  </span>
+                  <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
+                    {(profile.projects || []).length} Shipped Projects
+                  </span>
+                  <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
+                    {user?.followersCount ?? (user?.followers?.length || 0)} {t('social.followers', 'Followers')} • {user?.followingCount ?? (user?.following?.length || 0)} {t('social.following', 'Following')}
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setScorecardModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 text-xs font-bold text-[#15803D] shadow-2xs transition"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
-              <span>{t('scorecard.myVerifiedScorecard', 'My Verified Scorecard')}</span>
-            </button>
-            <div className="w-48">
-              <CustomSelect
-                value={profile.availability || 'Open to Internships'}
-                onChange={handleAvailabilityChange}
-                options={AVAILABILITY_SELECT_OPTIONS}
-                size="sm"
-              />
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setScorecardModalOpen(true)}
+                className="inline-flex min-h-[42px] sm:min-h-0 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 text-xs font-bold text-[#15803D] shadow-2xs transition"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
+                <span>{t('scorecard.myVerifiedScorecard', 'My Verified Scorecard')}</span>
+              </button>
+              <div className="w-48">
+                <CustomSelect
+                  value={profile.availability || 'Open to Internships'}
+                  onChange={handleAvailabilityChange}
+                  options={AVAILABILITY_SELECT_OPTIONS}
+                  size="sm"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('profile')}
+                className="inline-flex min-h-[42px] sm:min-h-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
+              >
+                <Edit3 className="h-3.5 w-3.5 text-slate-500" />
+                <span>{t('profile.myProfile', 'My Profile')}</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setActiveTab('profile')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
-            >
-              <Edit3 className="h-3.5 w-3.5 text-slate-500" />
-              <span>{t('profile.myProfile', 'My Profile')}</span>
-            </button>
           </div>
-        </div>
+        )}
 
         {/* OVERVIEW TAB (12-Column Executive Bento) */}
         {activeTab === 'overview' && (
@@ -1322,6 +1346,11 @@ export default function StudentDashboard() {
         {/* ================================================================ */}
         {activeTab === 'portfolio' && (
           <div className="space-y-6">
+            <StudentResumeCard
+              user={user}
+              updateUser={updateUser}
+              onNotify={(type, message) => setBanner({ type, message })}
+            />
 
             {/* Row 1: Coding Profiles & LeetCode Showcase */}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -3027,7 +3056,7 @@ export default function StudentDashboard() {
                   <JobCard
                     key={job._id}
                     job={job}
-                    onApply={handleApply}
+                    onApply={handleOpenApplyModal}
                     isApplied={appliedJobIds.includes(job._id)}
                     onBookmark={handleBookmark}
                     isBookmarked={bookmarkedIds.has(job._id)}
@@ -3068,18 +3097,32 @@ export default function StudentDashboard() {
         {/* TAB 4: MY PROFILE                                                    */}
         {/* ==================================================================== */}
         {activeTab === 'profile' && (
-          <StudentProfileSection
-            user={user}
-            profile={profile}
-            updateUser={updateUser}
-            onProfileUpdated={(updatedProfile) => {
-              setProfile(updatedProfile);
-              fetchLeaderboard();
-            }}
-            onGoToPortfolio={() => setActiveTab('portfolio')}
-            onNotify={(type, message) => setBanner({ type, message })}
-          />
+          <div className="space-y-5">
+            <StudentResumeCard
+              user={user}
+              updateUser={updateUser}
+              onNotify={(type, message) => setBanner({ type, message })}
+            />
+            <StudentProfileSection
+              user={user}
+              profile={profile}
+              updateUser={updateUser}
+              onProfileUpdated={(updatedProfile) => {
+                setProfile(updatedProfile);
+                fetchLeaderboard();
+              }}
+              onGoToPortfolio={() => setActiveTab('portfolio')}
+              onNotify={(type, message) => setBanner({ type, message })}
+            />
+          </div>
         )}
+
+        <StudentApplyModal
+          job={applyTargetJob}
+          user={user}
+          onClose={() => setApplyTargetJob(null)}
+          onSubmitted={handleApplySubmitted}
+        />
 
         {/* ==================================================================== */}
         {/* MODAL: EDIT PROFILE & CODING STATS                                   */}

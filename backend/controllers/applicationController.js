@@ -60,7 +60,7 @@ const applyForJob = async (req, res) => {
       });
     }
 
-    // ------ Optional Voice Note Pitch upload / URL -------------------------
+    // ------ Optional Voice Note Pitch / Student PDF Resume upload -----------
     let voiceNoteUrl =
       typeof req.body?.voiceNoteUrl === 'string' ? req.body.voiceNoteUrl.trim() : '';
     let voiceNoteDuration = Math.min(
@@ -68,13 +68,40 @@ const applyForJob = async (req, res) => {
       Math.max(0, Math.round(Number(req.body?.voiceNoteDuration || req.body?.duration) || 0))
     );
 
-    if (req.file) {
-      const uploaded = await uploadBufferToCloudinary(req.file.buffer, {
+    const voiceNoteFile = req.file || req.files?.voiceNote?.[0] || null;
+    if (voiceNoteFile) {
+      const uploaded = await uploadBufferToCloudinary(voiceNoteFile.buffer, {
         folder: 'jobmatch/voice',
         resourceType: 'video',
         isAudio: true,
       });
       voiceNoteUrl = uploaded.secureUrl;
+    }
+
+    let resumeUrl = '';
+    let resumeFileName = '';
+    const resumeFile = req.files?.resume?.[0] || null;
+    const attachProfileResume =
+      req.body?.attachProfileResume === true || req.body?.attachProfileResume === 'true';
+
+    if (resumeFile) {
+      const uploadedResume = await uploadBufferToCloudinary(resumeFile.buffer, {
+        folder: 'jobmatch/resumes',
+        resourceType: 'auto',
+        isDocument: true,
+      });
+      resumeUrl = uploadedResume.rawSecureUrl || uploadedResume.secureUrl;
+      resumeFileName =
+        String(resumeFile.originalname || 'Resume.pdf')
+          .trim()
+          .slice(0, 180) || 'Resume.pdf';
+    } else if (attachProfileResume) {
+      const applicant = await User.findById(req.user._id)
+        .select('resumeUrl resumeFileName studentProfile.codingProfiles.resumeUrl')
+        .lean();
+      resumeUrl =
+        applicant?.resumeUrl || applicant?.studentProfile?.codingProfiles?.resumeUrl || '';
+      resumeFileName = applicant?.resumeFileName || (resumeUrl ? 'Resume.pdf' : '');
     }
 
     // ------ Create the application ------------------------------------------
@@ -85,6 +112,8 @@ const applyForJob = async (req, res) => {
       coverNote: typeof coverNote === 'string' ? coverNote.trim() : '',
       voiceNoteUrl,
       voiceNoteDuration,
+      resumeUrl,
+      resumeFileName,
     });
 
     res.status(201).json({
@@ -127,7 +156,10 @@ const getEmployerApplications = async (req, res) => {
     const total = await Application.countDocuments(filter);
 
     const applications = await Application.find(filter)
-      .populate('worker', 'name phone avatarUrl role workerProfile studentProfile')
+      .populate(
+        'worker',
+        'name phone avatarUrl role resumeUrl resumeFileName resumeUpdatedAt workerProfile studentProfile'
+      )
       .populate('job', 'requiredSkill dailyWage title status workersNeeded hiredCount')
       .sort({ createdAt: -1 })
       .skip(skip)
@@ -140,8 +172,8 @@ const getEmployerApplications = async (req, res) => {
     );
     const completedApps = workerIds.length
       ? await Application.find({ worker: { $in: workerIds }, status: 'completed' })
-          .select('worker status employerRating')
-          .lean()
+        .select('worker status employerRating')
+        .lean()
       : [];
     const appsByWorker = {};
     for (const ca of completedApps) {
@@ -251,8 +283,8 @@ const updateApplicationStatus = async (req, res) => {
     const message = autoClosed
       ? `Application accepted! Headcount filled (${currentHired}/${targetNeeded}) — job automatically closed.`
       : status === 'accepted'
-      ? `Application accepted (${currentHired}/${targetNeeded} hired).`
-      : 'Application rejected.';
+        ? `Application accepted (${currentHired}/${targetNeeded} hired).`
+        : 'Application rejected.';
 
     res.status(200).json({
       success: true,

@@ -429,11 +429,11 @@ export default function PublicWorkerPass() {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="w-full sm:w-auto grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
                 {contact.valid && (
                   <a
                     href={contact.telHref}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition"
+                    className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition"
                   >
                     <Phone className="h-3.5 w-3.5 text-slate-600" />
                     Call
@@ -444,7 +444,7 @@ export default function PublicWorkerPass() {
                     href={whatsappHireUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition"
+                    className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition"
                   >
                     <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
                     WhatsApp
@@ -456,7 +456,7 @@ export default function PublicWorkerPass() {
                       ? `${DASHBOARD_BY_ROLE[user.role] || '/'}?tab=messages&chatWith=${worker._id}`
                       : '/login'
                   }
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition"
+                  className="col-span-2 sm:col-span-1 min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition"
                 >
                   <MessageSquare className="h-3.5 w-3.5" />
                   Message on JobMatch
@@ -465,7 +465,7 @@ export default function PublicWorkerPass() {
                   <button
                     type="button"
                     onClick={() => setEndorseModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition"
+                    className="col-span-2 sm:col-span-1 min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition"
                   >
                     <ThumbsUp className="h-3.5 w-3.5 text-amber-600" />
                     Endorse Worker
@@ -509,7 +509,7 @@ export default function PublicWorkerPass() {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3">
                 <span className="text-[10px] font-bold uppercase text-emerald-700">Daily Rate</span>
                 <p className="text-base font-extrabold text-emerald-900 mt-0.5">
@@ -701,7 +701,7 @@ export default function PublicWorkerPass() {
           onClick={() => setEndorseModalOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xl space-y-4"
+            className="w-[calc(100%-1.5rem)] max-w-md max-h-[88dvh] overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-2xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">

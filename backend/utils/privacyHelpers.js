@@ -113,6 +113,9 @@ function stripPrivateFields(viewer, target) {
     workPhotos: [],
     voiceIntroUrl: '',
     voiceIntroDuration: 0,
+    resumeUrl: '',
+    resumeFileName: '',
+    resumeUpdatedAt: null,
     rateCard: null,
     scorecard: null,
   };

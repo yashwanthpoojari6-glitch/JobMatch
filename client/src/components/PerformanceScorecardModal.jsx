@@ -31,6 +31,7 @@ import {
   ExternalLink,
   Image as ImageIcon,
   MessageSquare,
+  FileText,
 } from 'lucide-react';
 
 const TIER_STYLES = {
@@ -258,7 +259,7 @@ export default function PerformanceScorecardModal({
       >
         <div
           onClick={(e) => e.stopPropagation()}
-          className="relative w-full max-w-2xl rounded-2xl bg-[#F8FAFC] border border-slate-200 shadow-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col"
+          className="relative w-[calc(100%-1.5rem)] max-w-2xl rounded-2xl bg-[#F8FAFC] border border-slate-200 shadow-2xl overflow-hidden my-auto max-h-[88dvh] flex flex-col"
         >
           {/* Top Executive Header */}
           <div className="bg-white border-b border-slate-200 px-5 py-4 flex items-start justify-between gap-3 shrink-0">
@@ -309,7 +310,18 @@ export default function PerformanceScorecardModal({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {!data?.isLocked && candidate?.role === 'student' && candidate?.resumeUrl && (
+                <a
+                  href={resolveUploadUrl(candidate.resumeUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition"
+                >
+                  <FileText className="h-3.5 w-3.5 text-rose-600" />
+                  <span>View Resume</span>
+                </a>
+              )}
               {candidate?._id && !isSelf && candidate.role !== 'admin' && (
                 <FollowButton
                   targetUserId={candidate._id}

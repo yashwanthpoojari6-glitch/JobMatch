@@ -9,6 +9,12 @@
   box-sizing: border-box;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    CLEAN LIGHT-MODE EXECUTIVE SAAS CANVAS
    ═══════════════════════════════════════════════════════════════════════════ */
@@ -481,8 +487,16 @@ html[data-theme="dark"] .geo-map-road-major {
   }
 }
 
-/* Global accessible keyboard focus-visible rings */
+/* Global accessible keyboard focus-visible rings & mobile 16px input guard */
 @layer base {
+  @media (max-width: 639px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
+
   button:focus-visible,
   a:focus-visible,
   input:not([data-bare-input="true"]):focus-visible,
@@ -492,4 +506,12 @@ html[data-theme="dark"] .geo-map-road-major {
     outline: none;
     box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px rgba(22, 163, 74, 0.45);
   }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

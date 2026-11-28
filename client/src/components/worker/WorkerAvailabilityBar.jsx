@@ -170,7 +170,7 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
           : 'border-slate-200'
       }`}
     >
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start sm:items-center gap-3.5">
           <button
             type="button"
@@ -190,11 +190,11 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
             />
           </button>
 
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
-                <Radio className={`h-4 w-4 ${isAvailableNow ? 'text-emerald-600' : 'text-slate-400'}`} />
-                Available for Work Today
+                <Radio className={`h-4 w-4 shrink-0 ${isAvailableNow ? 'text-emerald-600' : 'text-slate-400'}`} />
+                <span>Available for Work Today</span>
               </h2>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
                 <span
@@ -211,14 +211,14 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
           <button
             type="button"
             onClick={() => setShowManualFallback((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
+            className="col-span-2 sm:col-span-1 inline-flex min-h-[42px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
           >
-            <MapPin className="h-3.5 w-3.5 text-emerald-600" />
-            <span>
+            <MapPin className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+            <span className="truncate">
               {cityInput || pincodeInput
                 ? [toTitleCase(cityInput), pincodeInput].filter(Boolean).join(' • ')
                 : 'Set Area & Trade'}
@@ -231,20 +231,20 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
                 to={`/worker/${user._id}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
+                className="inline-flex min-h-[42px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
               >
-                <Zap className="h-3.5 w-3.5 text-slate-500" />
+                <Zap className="h-3.5 w-3.5 text-slate-500 shrink-0" />
                 <span>Work Pass</span>
-                <ExternalLink className="h-3 w-3 text-slate-400" />
+                <ExternalLink className="h-3 w-3 text-slate-400 shrink-0" />
               </Link>
               <a
                 href={whatsappShareUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
+                className="inline-flex min-h-[42px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
               >
-                <Share2 className="h-3.5 w-3.5 text-emerald-600" />
-                <span className="hidden sm:inline">WhatsApp Share</span>
+                <Share2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                <span>WhatsApp Share</span>
               </a>
             </>
           )}

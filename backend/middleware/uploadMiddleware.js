@@ -25,12 +25,25 @@ const ALLOWED_CHAT_MIME_TYPES = new Set([
   ...ALLOWED_FEED_MIME_TYPES,
   ...ALLOWED_AUDIO_MIME_TYPES,
 ]);
+const ALLOWED_PDF_MIME_TYPES = new Set(['application/pdf', 'application/x-pdf']);
 
 function normalizeMime(mimetype) {
   return String(mimetype || '')
     .toLowerCase()
     .split(';')[0]
     .trim();
+}
+
+function isPdfUpload(file) {
+  const mime = normalizeMime(file?.mimetype);
+  if (ALLOWED_PDF_MIME_TYPES.has(mime)) return true;
+  if (
+    (!mime || mime === 'application/octet-stream') &&
+    String(file?.originalname || '').toLowerCase().endsWith('.pdf')
+  ) {
+    return true;
+  }
+  return false;
 }
 
 const memoryStorage = multer.memoryStorage();
@@ -69,6 +82,27 @@ const chatFileFilter = (_req, file, cb) => {
     return cb(err, false);
   }
   cb(null, true);
+};
+
+const pdfFileFilter = (_req, file, cb) => {
+  if (!isPdfUpload(file)) {
+    const err = new Error('Only PDF (.pdf) resume files are allowed.');
+    err.statusCode = 400;
+    return cb(err, false);
+  }
+  cb(null, true);
+};
+
+const applicationFileFilter = (_req, file, cb) => {
+  if (file.fieldname === 'resume') {
+    return pdfFileFilter(_req, file, cb);
+  }
+  if (file.fieldname === 'voiceNote') {
+    return audioFileFilter(_req, file, cb);
+  }
+  const err = new Error('Unexpected upload field.');
+  err.statusCode = 400;
+  return cb(err, false);
 };
 
 const upload = multer({
@@ -127,6 +161,22 @@ const voiceNoteUpload = multer({
   },
 });
 
+const resumeUpload = multer({
+  storage: memoryStorage,
+  fileFilter: pdfFileFilter,
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5 MB max for student PDF resume
+  },
+});
+
+const applicationAttachmentUpload = multer({
+  storage: memoryStorage,
+  fileFilter: applicationFileFilter,
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5 MB max per attachment (voiceNote or resume PDF)
+  },
+});
+
 /**
  * Wraps multer's single(fieldName) so MIME / file-size errors return clean HTTP 400 JSON.
  */
@@ -145,6 +195,25 @@ const wrapSingleMulter = (multerInstance, fieldName, sizeMsg) => (req, res, next
     return res.status(err.statusCode || 400).json({
       success: false,
       message: err.message || 'Invalid media upload.',
+    });
+  });
+};
+
+const wrapFieldsMulter = (multerInstance, fields, sizeMsg) => (req, res, next) => {
+  multerInstance.fields(fields)(req, res, (err) => {
+    if (!err) return next();
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(400).json({
+          success: false,
+          message: sizeMsg || 'File exceeds the maximum allowed size limit.',
+        });
+      }
+      return res.status(400).json({ success: false, message: err.message });
+    }
+    return res.status(err.statusCode || 400).json({
+      success: false,
+      message: err.message || 'Invalid attachment upload.',
     });
   });
 };
@@ -181,6 +250,19 @@ const handleVoiceNoteUpload = wrapSingleMulter(
   'voiceNote',
   'Voice note exceeds the 5 MB maximum file size limit.'
 );
+const handleResumeUpload = wrapSingleMulter(
+  resumeUpload,
+  'resume',
+  'Resume PDF exceeds the 5 MB maximum file size limit.'
+);
+const handleApplicationUpload = wrapFieldsMulter(
+  applicationAttachmentUpload,
+  [
+    { name: 'voiceNote', maxCount: 1 },
+    { name: 'resume', maxCount: 1 },
+  ],
+  'Attachment exceeds the 5 MB maximum file size limit.'
+);
 
 module.exports = {
   upload,
@@ -190,6 +272,8 @@ module.exports = {
   workSampleUpload,
   voiceIntroUpload,
   voiceNoteUpload,
+  resumeUpload,
+  applicationAttachmentUpload,
   handleSingleUpload,
   handleAvatarUpload,
   handleFeedUpload,
@@ -197,4 +281,6 @@ module.exports = {
   handleWorkSampleUpload,
   handleVoiceIntroUpload,
   handleVoiceNoteUpload,
+  handleResumeUpload,
+  handleApplicationUpload,
 };

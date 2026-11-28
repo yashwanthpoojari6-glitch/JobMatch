@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { SOCKET_URL } from '../utils/mediaUrl';
 import {
   ArrowLeft,
   MapPin,
@@ -18,6 +19,11 @@ import LanguageSwitcher from './LanguageSwitcher';
 export default function AuthSplitLayout({ mode = 'login', children }) {
   const { t } = useTranslation();
   const [supportOpen, setSupportOpen] = useState(false);
+
+  // Silent non-blocking backend pre-warm ping to reduce cold-start login delays
+  useEffect(() => {
+    fetch(`${SOCKET_URL}/api/health`, { method: 'GET', cache: 'no-store' }).catch(() => {});
+  }, []);
 
   const modeBadge =
     mode === 'register'
@@ -208,7 +214,7 @@ export default function AuthSplitLayout({ mode = 'login', children }) {
               {/* Top Emerald Gradient Bar */}
               <div className="h-1.5 w-full bg-gradient-to-r from-[#059669] via-[#16A34A] to-[#34D399]" />
               {/* Inner Body */}
-              <div className="p-5 sm:p-7">{children}</div>
+              <div className="p-5 sm:p-8">{children}</div>
             </div>
           </div>
 

@@ -123,6 +123,9 @@ const serializeUser = (user) => {
     avatar: isAdmin ? '' : user.avatarUrl || '',
     voiceIntroUrl: isAdmin ? '' : user.voiceIntroUrl || user.workerProfile?.voiceIntroUrl || '',
     voiceIntroDuration: isAdmin ? 0 : Number(user.voiceIntroDuration || user.workerProfile?.voiceIntroDuration || 0),
+    resumeUrl: isAdmin ? '' : user.resumeUrl || user.studentProfile?.codingProfiles?.resumeUrl || '',
+    resumeFileName: isAdmin ? '' : user.resumeFileName || '',
+    resumeUpdatedAt: isAdmin ? null : user.resumeUpdatedAt || null,
     isPhoneVerified: isAdmin ? false : /^\d{10}$/.test(String(user.phone || '')),
     dailyRate: Number(
       user.dailyRate || user.workerProfile?.dailyRate || user.workerProfile?.rateCard?.dailyRate || user.workerProfile?.expectedDailyWage || 0
