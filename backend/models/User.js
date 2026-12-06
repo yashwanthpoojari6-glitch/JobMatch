@@ -734,6 +734,15 @@ const userSchema = new mongoose.Schema(
       respectfulPct: { type: Number, default: 0, min: 0, max: 100 },
       onTimePaymentPct: { type: Number, default: 0, min: 0, max: 100 },
     },
+    unpaidDisputeStrikes: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    performanceStats: {
+      avgRating: { type: Number, default: 0, min: 0, max: 5 },
+      reviewCount: { type: Number, default: 0, min: 0 },
+    },
     blockedUsers: [
       {
         type: mongoose.Schema.Types.ObjectId,

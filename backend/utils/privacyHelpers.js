@@ -15,6 +15,8 @@ function sanitizeAdminIdentity(user) {
     plain.preferredWorkModes = [];
     plain.isCareerRestart = false;
     plain.hasEShramCard = false;
+    plain.unpaidDisputeStrikes = 0;
+    plain.performanceStats = { avgRating: 0, reviewCount: 0 };
     delete plain.emergencyContact;
   }
   return plain;
@@ -114,6 +116,8 @@ function stripPrivateFields(viewer, target) {
     preferredWorkModes: [],
     isCareerRestart: false,
     hasEShramCard: false,
+    unpaidDisputeStrikes: 0,
+    performanceStats: { avgRating: 0, reviewCount: 0 },
     isPrivate: true,
     isPrivateAccount: true,
     isLocked: true,

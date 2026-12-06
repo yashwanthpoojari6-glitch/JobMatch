@@ -17,6 +17,8 @@ import {
   ShieldCheck,
   ShieldAlert,
   Handshake,
+  Star,
+  AlertTriangle,
 } from 'lucide-react';
 import API from '../api/axios';
 import { useAuth } from '../context/AuthContext';
@@ -24,6 +26,14 @@ import { useSocket } from '../context/SocketContext';
 import UserAvatar from './UserAvatar';
 import FollowButton from './FollowButton';
 import EmptyState from './EmptyState';
+import EmployerDisputesPanel from './employer/EmployerDisputesPanel';
+import MyWageDisputesPanel from './MyWageDisputesPanel';
+import {
+  OPEN_DISPUTES_EVENT,
+  hasPendingDisputesSubTabRequest,
+  clearDisputesSubTabRequest,
+  countActiveDisputes,
+} from '../utils/notificationNav';
 import { NotificationSkeleton } from './Skeletons';
 import { getPublicDisplayName, getPublicAvatar } from '../utils/displayName';
 import { toTitleCase } from '../utils/textFormat';
@@ -79,6 +89,10 @@ function getNotifTypeMeta(type) {
       return { Icon: ShieldAlert, cls: 'bg-rose-600 text-white border-rose-700' };
     case 'shift_cancelled':
       return { Icon: X, cls: 'bg-amber-50 text-amber-700 border-amber-200' };
+    case 'payment_dispute':
+      return { Icon: AlertTriangle, cls: 'bg-rose-50 text-rose-600 border-rose-200' };
+    case 'performance_review':
+      return { Icon: Star, cls: 'bg-amber-50 text-amber-600 border-amber-200' };
     default:
       return { Icon: Bell, cls: 'bg-slate-100 text-slate-600 border-slate-200' };
   }
@@ -99,6 +113,37 @@ export default function NotificationsSection() {
   const [highlightedUnreadIds, setHighlightedUnreadIds] = useState(() => new Set());
   const [actingId, setActingId] = useState(null);
   const [markingAll, setMarkingAll] = useState(false);
+
+  const showDisputesTab = ['employer', 'worker', 'student'].includes(user?.role);
+  const [subTab, setSubTab] = useState(() =>
+    hasPendingDisputesSubTabRequest() && ['employer', 'worker', 'student'].includes(user?.role)
+      ? 'disputes'
+      : 'activity'
+  );
+  const [disputes, setDisputes] = useState([]);
+  const [disputeBanner, setDisputeBanner] = useState(null);
+
+  useEffect(() => {
+    if (subTab === 'disputes') {
+      clearDisputesSubTabRequest();
+    }
+  }, [subTab]);
+
+  useEffect(() => {
+    if (!showDisputesTab) return undefined;
+    const handleOpenDisputes = () => {
+      clearDisputesSubTabRequest();
+      setSubTab('disputes');
+    };
+    window.addEventListener(OPEN_DISPUTES_EVENT, handleOpenDisputes);
+    return () => window.removeEventListener(OPEN_DISPUTES_EVENT, handleOpenDisputes);
+  }, [showDisputesTab]);
+
+  useEffect(() => {
+    if (!disputeBanner) return undefined;
+    const timer = setTimeout(() => setDisputeBanner(null), 4000);
+    return () => clearTimeout(timer);
+  }, [disputeBanner]);
 
   const loadNotifications = useCallback(
     async (markAsReadOnLoad = true) => {
@@ -172,6 +217,21 @@ export default function NotificationsSection() {
   }, [setPendingFollowRequestsCount, setUnreadNotificationsCount]);
 
   useEffect(() => {
+    if (!showDisputesTab) return undefined;
+    let active = true;
+    API.get('/disputes/my')
+      .then((res) => {
+        if (active && res.data?.success) {
+          setDisputes(res.data.disputes || []);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [showDisputesTab, latestNotificationEvent]);
+
+  useEffect(() => {
     if (!latestNotificationEvent) return;
     let active = true;
     API.get('/notifications')
@@ -232,6 +292,7 @@ export default function NotificationsSection() {
   };
 
   const pendingReqSenderIds = new Set(followRequests.map((r) => String(r._id)));
+  const activeDisputesCount = countActiveDisputes(disputes);
   const activityFeed = notifications.filter((n) => {
     if (n.type === 'follow_request' && n.sender?._id && pendingReqSenderIds.has(String(n.sender._id))) {
       return false;
@@ -283,7 +344,76 @@ export default function NotificationsSection() {
         </button>
       </div>
 
-      {/* Top Section — Pending Follow Requests */}
+      {showDisputesTab && (
+        <div className="flex items-center gap-2 rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
+          <button
+            type="button"
+            onClick={() => setSubTab('activity')}
+            className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+              subTab === 'activity'
+                ? 'bg-emerald-600 text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <Bell className="h-3.5 w-3.5 shrink-0" />
+            <span>{t('notifications.activityTab', 'Activity')}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('disputes')}
+            className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
+              subTab === 'disputes'
+                ? 'bg-emerald-600 text-white shadow-2xs'
+                : 'text-slate-600 hover:bg-slate-50'
+            }`}
+          >
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            <span>{t('dispute.panelTitle', 'Payment Disputes')}</span>
+            {activeDisputesCount > 0 && (
+              <span
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold leading-none ${
+                  subTab === 'disputes'
+                    ? 'bg-white text-emerald-700'
+                    : 'bg-rose-600 text-white'
+                }`}
+              >
+                {activeDisputesCount}
+              </span>
+            )}
+          </button>
+        </div>
+      )}
+
+      {disputeBanner && (
+        <div
+          className={`rounded-xl border px-4 py-2.5 text-xs font-bold ${
+            disputeBanner.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-rose-200 bg-rose-50 text-rose-800'
+          }`}
+        >
+          {disputeBanner.message}
+        </div>
+      )}
+
+      {showDisputesTab && subTab === 'disputes' ? (
+        user?.role === 'employer' ? (
+          <EmployerDisputesPanel
+            disputes={disputes}
+            onNotify={(type, message) => setDisputeBanner({ type, message })}
+            onUpdated={(updated) => {
+              if (!updated) return;
+              setDisputes((prev) =>
+                prev.map((d) => (d._id === updated._id ? { ...d, ...updated } : d))
+              );
+            }}
+          />
+        ) : (
+          <MyWageDisputesPanel disputes={disputes} />
+        )
+      ) : (
+        <>
+          {/* Top Section — Pending Follow Requests */}
       <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
         <div className="px-5 py-3.5 bg-[#F8FAFC] border-b border-slate-200/80 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -412,9 +542,17 @@ export default function NotificationsSection() {
                   }`}
                 >
                   <div
-                    onClick={() => sender._id && navigate(`/profile/${sender._id}`)}
+                    onClick={() => {
+                      if (notif.type === 'payment_dispute' && showDisputesTab) {
+                        setSubTab('disputes');
+                      } else if (sender._id) {
+                        navigate(`/profile/${sender._id}`);
+                      }
+                    }}
                     className={`flex items-center gap-3 min-w-0 flex-1 ${
-                      sender._id ? 'cursor-pointer group' : ''
+                      (notif.type === 'payment_dispute' && showDisputesTab) || sender._id
+                        ? 'cursor-pointer group'
+                        : ''
                     }`}
                   >
                     <div className="relative shrink-0">
@@ -460,6 +598,8 @@ export default function NotificationsSection() {
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 }

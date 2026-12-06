@@ -18,6 +18,9 @@ import SafetyReportModal from '../components/SafetyReportModal';
 import ShiftSafetyBar from '../components/ShiftSafetyBar';
 import SosEmergencyModal from '../components/SosEmergencyModal';
 import SafetyCancelModal from '../components/SafetyCancelModal';
+import PaymentDisputeModal from '../components/PaymentDisputeModal';
+import PerformanceRatingModal from '../components/PerformanceRatingModal';
+import { countActiveDisputes } from '../utils/notificationNav';
 import { buildFamilySafetyShare } from '../utils/safetyShare';
 import EmptyState from '../components/EmptyState';
 import PerformanceScorecardModal from '../components/PerformanceScorecardModal';
@@ -50,6 +53,8 @@ import {
   Search,
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
+  Star,
   Loader2,
   Calendar,
   Flame,
@@ -110,7 +115,6 @@ export default function StudentDashboard() {
   const totalUnreadMessages = socketCtx?.totalUnreadMessages || 0;
   const unreadNotificationsCount = socketCtx?.unreadNotificationsCount || 0;
   const pendingFollowRequestsCount = socketCtx?.pendingFollowRequestsCount || 0;
-  const notifBadgeCount = Math.max(unreadNotificationsCount, pendingFollowRequestsCount);
 
   // Active dashboard tab: 'overview' | 'portfolio' | 'arena' | 'jobs' | 'feed' | 'notifications' | 'messages' | 'profile'
   const [activeTab, setActiveTab] = useState(() => {
@@ -281,6 +285,13 @@ export default function StudentDashboard() {
   const [safetySessionsByApp, setSafetySessionsByApp] = useState({});
   const [sosModalTarget, setSosModalTarget] = useState(null);
   const [safetyCancelTarget, setSafetyCancelTarget] = useState(null);
+  const [disputesByApp, setDisputesByApp] = useState({});
+  const [givenReviewsByApp, setGivenReviewsByApp] = useState({});
+  const [disputeTarget, setDisputeTarget] = useState(null);
+  const [perfRatingTarget, setPerfRatingTarget] = useState(null);
+  const activeDisputesCount = countActiveDisputes(Object.values(disputesByApp));
+  const notifBadgeCount =
+    Math.max(unreadNotificationsCount, pendingFollowRequestsCount) + activeDisputesCount;
 
   const upsertSafetySession = (session) => {
     if (!session || !session.applicationId) return;
@@ -449,13 +460,21 @@ export default function StudentDashboard() {
     Promise.allSettled([
       API.get('/applications/my'),
       API.get('/safety/my-sessions'),
-    ]).then(([appsRes, sessionsRes]) => {
+      API.get('/disputes/my'),
+      API.get('/reviews/my-given'),
+    ]).then(([appsRes, sessionsRes, disputesRes, reviewsRes]) => {
       if (cancelled) return;
       if (appsRes.status === 'fulfilled' && appsRes.value.data?.success) {
         setMyApplications(appsRes.value.data.data || []);
       }
       if (sessionsRes.status === 'fulfilled' && sessionsRes.value.data?.success) {
         setSafetySessionsByApp(sessionsRes.value.data.byApplicationId || {});
+      }
+      if (disputesRes.status === 'fulfilled' && disputesRes.value.data?.success) {
+        setDisputesByApp(disputesRes.value.data.byApplicationId || {});
+      }
+      if (reviewsRes.status === 'fulfilled' && reviewsRes.value.data?.success) {
+        setGivenReviewsByApp(reviewsRes.value.data.byApplicationId || {});
       }
     });
     return () => {
@@ -3476,6 +3495,60 @@ export default function StudentDashboard() {
                                 <span>{t('safety.rateEmployerBtn', 'Rate Employer Safety')}</span>
                               </button>
                             )}
+                            {empId && !isCancelledSafely &&
+                              (givenReviewsByApp[String(app._id)] ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+                                  <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
+                                  {t('ratings.ratedPill', {
+                                    rating: givenReviewsByApp[String(app._id)].rating,
+                                    defaultValue: `Rated ★ ${givenReviewsByApp[String(app._id)].rating}`,
+                                  })}
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPerfRatingTarget({
+                                      revieweeId: empId,
+                                      revieweeName: empName,
+                                      revieweeRole: 'employer',
+                                      applicationId: app._id,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-900 transition"
+                                >
+                                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                                  <span>{t('ratings.rateEmployerBtn', 'Rate Employer (★)')}</span>
+                                </button>
+                              ))}
+                            {!isCancelledSafely &&
+                              (disputesByApp[String(app._id)] ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-1 text-[11px] font-bold text-rose-800">
+                                  <AlertTriangle className="h-3 w-3 text-rose-600" />
+                                  {t(
+                                    `dispute.statuses.${disputesByApp[String(app._id)].status}`,
+                                    disputesByApp[String(app._id)].status
+                                  )}
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setDisputeTarget({
+                                      applicationId: app._id,
+                                      jobTitle: app.job?.title || app.job?.requiredSkill || 'Internship / Shift',
+                                      expectedAmount:
+                                        Number(app.agreedTerms?.pay) ||
+                                        Number(app.job?.dailyWage) ||
+                                        100,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition"
+                                >
+                                  <AlertTriangle className="h-3 w-3 text-rose-600" />
+                                  <span>{t('dispute.reportUnpaidBtn', 'Report Unpaid Salary')}</span>
+                                </button>
+                              ))}
                           </div>
                         )}
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -3642,6 +3715,24 @@ export default function StudentDashboard() {
                 'Shift cancelled safely. Your Reliability Score was not affected.'
               ),
             });
+          }}
+        />
+        <PaymentDisputeModal
+          target={disputeTarget}
+          onClose={() => setDisputeTarget(null)}
+          onNotify={(type, message) => setBanner({ type, message })}
+          onSubmitted={(dispute) => {
+            if (!dispute?.applicationId) return;
+            setDisputesByApp((prev) => ({ ...prev, [String(dispute.applicationId)]: dispute }));
+          }}
+        />
+        <PerformanceRatingModal
+          target={perfRatingTarget}
+          onClose={() => setPerfRatingTarget(null)}
+          onNotify={(type, message) => setBanner({ type, message })}
+          onSubmitted={(review) => {
+            if (!review?.applicationId) return;
+            setGivenReviewsByApp((prev) => ({ ...prev, [String(review.applicationId)]: review }));
           }}
         />
 

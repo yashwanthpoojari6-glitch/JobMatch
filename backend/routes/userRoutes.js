@@ -744,6 +744,8 @@ router.get('/:userId/profile', protect, async (req, res) => {
           preferredWorkModes: [],
           isCareerRestart: false,
           hasEShramCard: false,
+          unpaidDisputeStrikes: 0,
+          performanceStats: { avgRating: 0, reviewCount: 0 },
           isPrivate: true,
           isPrivateAccount: true,
           followersCount,
@@ -860,6 +862,15 @@ router.get('/:userId/profile', protect, async (req, res) => {
             ? target.employerProfile?.employerHouseholdType || 'business'
             : '',
         employerSafetyStats: target.role === 'employer' ? target.employerSafetyStats || null : null,
+        unpaidDisputeStrikes:
+          target.role === 'admin' ? 0 : Number(target.unpaidDisputeStrikes || 0),
+        performanceStats:
+          target.role === 'admin'
+            ? { avgRating: 0, reviewCount: 0 }
+            : {
+                avgRating: Number(target.performanceStats?.avgRating || 0),
+                reviewCount: Number(target.performanceStats?.reviewCount || 0),
+              },
         studentProfile: target.role === 'student' ? target.studentProfile || null : null,
         resumeUrl:
           target.role === 'student'

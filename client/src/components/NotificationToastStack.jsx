@@ -1,8 +1,9 @@
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Bell, UserPlus, UserCheck, Heart, MessageCircle, Award, X, Handshake, ShieldAlert } from 'lucide-react';
+import { Bell, UserPlus, UserCheck, Heart, MessageCircle, Award, X, Handshake, ShieldAlert, Star, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
+import { requestDisputesSubTab } from '../utils/notificationNav';
 import UserAvatar from './UserAvatar';
 import { getPublicDisplayName, getPublicAvatar } from '../utils/displayName';
 
@@ -43,6 +44,10 @@ function getToastMeta(type, t) {
       return { Icon: ShieldAlert, pillCls: 'bg-rose-600 text-white border-rose-700', label: t('notifications.toasts.sosAlert', 'Emergency SOS Alert') };
     case 'shift_cancelled':
       return { Icon: X, pillCls: 'bg-amber-50 text-amber-700 border-amber-200', label: t('notifications.toasts.shiftCancelled', 'Shift Cancelled') };
+    case 'payment_dispute':
+      return { Icon: AlertTriangle, pillCls: 'bg-rose-50 text-rose-600 border-rose-200', label: t('notifications.toasts.paymentDispute', 'Payment Dispute') };
+    case 'performance_review':
+      return { Icon: Star, pillCls: 'bg-amber-50 text-amber-700 border-amber-200', label: t('notifications.toasts.performanceReview', 'New Rating') };
     default:
       return { Icon: Bell, pillCls: 'bg-slate-100 text-slate-700 border-slate-200', label: t('notifications.toasts.activity', 'Activity') };
   }
@@ -79,12 +84,18 @@ export default function NotificationToastStack() {
             tabIndex={0}
             onClick={() => {
               dismissToast?.(id);
+              if (notification.type === 'payment_dispute' && user.role !== 'admin') {
+                requestDisputesSubTab();
+              }
               navigate(`${dashboardPath}?tab=notifications`);
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
                 dismissToast?.(id);
+                if (notification.type === 'payment_dispute' && user.role !== 'admin') {
+                  requestDisputesSubTab();
+                }
                 navigate(`${dashboardPath}?tab=notifications`);
               }
             }}

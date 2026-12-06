@@ -270,13 +270,22 @@ const serializeUser = (user) => {
         ? user.employerProfile?.employerHouseholdType || 'business'
         : '',
     studentProfile: user.studentProfile || null,
-    employerSafetyStats: user.employerSafetyStats || {
-      avgRating: 0,
-      reviewCount: 0,
-      safeEnvironmentPct: 0,
-      respectfulPct: 0,
-      onTimePaymentPct: 0,
-    },
+    employerSafetyStats: isAdmin
+      ? null
+      : user.employerSafetyStats || {
+          avgRating: 0,
+          reviewCount: 0,
+          safeEnvironmentPct: 0,
+          respectfulPct: 0,
+          onTimePaymentPct: 0,
+        },
+    unpaidDisputeStrikes: isAdmin ? 0 : Number(user.unpaidDisputeStrikes || 0),
+    performanceStats: isAdmin
+      ? { avgRating: 0, reviewCount: 0 }
+      : {
+          avgRating: Number(user.performanceStats?.avgRating || 0),
+          reviewCount: Number(user.performanceStats?.reviewCount || 0),
+        },
     savedJobs: user.savedJobs || [],
     createdAt: user.createdAt,
   };

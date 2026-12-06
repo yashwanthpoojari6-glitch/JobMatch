@@ -715,7 +715,7 @@ router.get('/nearby', protect, async (req, res) => {
     const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 40));
     const rawWorkers = await User.find(filter)
       .select(
-        'name role gender phone email bio avatarUrl city pincode isAvailableNow isPrivate isPrivateAccount dmPrivacy followers followRequests followRequestsReceived location locationLabel preferences workerProfile createdAt'
+        'name role gender phone email bio avatarUrl city pincode isAvailableNow isPrivate isPrivateAccount dmPrivacy followers followRequests followRequestsReceived location locationLabel preferences workerProfile performanceStats hasEShramCard createdAt'
       )
       .limit(limitNum)
       .lean();
@@ -831,6 +831,10 @@ router.get('/nearby', protect, async (req, res) => {
         workSamples: getEffectiveWorkSamples(wp),
         performanceScore: sc ? sc.overallScore : 0,
         performanceTier: sc ? sc.tier : 'Rising',
+        performanceStats: {
+          avgRating: Number(w.performanceStats?.avgRating || 0),
+          reviewCount: Number(w.performanceStats?.reviewCount || 0),
+        },
       };
     });
 
@@ -1037,6 +1041,10 @@ router.get('/available-today', protect, authorize('employer', 'admin'), async (r
         canEmail,
         performanceScore: sc ? sc.overallScore : 0,
         performanceTier: sc ? sc.tier : 'Rising',
+        performanceStats: {
+          avgRating: Number(w.performanceStats?.avgRating || 0),
+          reviewCount: Number(w.performanceStats?.reviewCount || 0),
+        },
       };
     });
 

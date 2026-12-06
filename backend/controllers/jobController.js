@@ -628,6 +628,8 @@ const getNearbyJobs = async (req, res) => {
         if (employerCopy.role === 'admin') {
           employerCopy.name = 'Admin';
           employerCopy.employerProfile = null;
+          employerCopy.unpaidDisputeStrikes = 0;
+          employerCopy.performanceStats = { avgRating: 0, reviewCount: 0 };
         }
       }
 
@@ -893,6 +895,8 @@ const getSavedJobs = async (req, res) => {
         if (employerCopy.role === 'admin') {
           employerCopy.name = 'Admin';
           employerCopy.employerProfile = null;
+          employerCopy.unpaidDisputeStrikes = 0;
+          employerCopy.performanceStats = { avgRating: 0, reviewCount: 0 };
         }
       }
 

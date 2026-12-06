@@ -291,7 +291,7 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
     }
 
     let query = User.find(filter).select(
-      'name role gender phone avatarUrl city pincode isAvailableNow lastAvailableAt tradeCategory isPrivate isPrivateAccount dmPrivacy followers followRequests followRequestsReceived location locationLabel preferences workerProfile createdAt'
+      'name role gender phone avatarUrl city pincode isAvailableNow lastAvailableAt tradeCategory isPrivate isPrivateAccount dmPrivacy followers followRequests followRequestsReceived location locationLabel preferences workerProfile performanceStats hasEShramCard createdAt'
     );
 
     if (!useGeo) {
@@ -336,6 +336,7 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
           voiceIntroUrl: '',
           voiceIntroDuration: 0,
           localTrades: [],
+          performanceStats: { avgRating: 0, reviewCount: 0 },
         };
       }
 
@@ -386,6 +387,11 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
         voiceIntroUrl: w.voiceIntroUrl || wp.voiceIntroUrl || '',
         voiceIntroDuration: Number(w.voiceIntroDuration || wp.voiceIntroDuration || 0),
         localTrades: Array.isArray(wp.localTrades) ? wp.localTrades : [],
+        performanceStats: {
+          avgRating: Number(w.performanceStats?.avgRating || 0),
+          reviewCount: Number(w.performanceStats?.reviewCount || 0),
+        },
+        hasEShramCard: Boolean(w.hasEShramCard),
       };
     });
 
@@ -710,7 +716,7 @@ router.get('/active-shifts', protect, authorize('worker'), async (req, res) => {
       .limit(20)
       .populate(
         'employerId',
-        'name role phone employerProfile.companyName employerProfile.defaultContactPhone employerProfile.employerHouseholdType employerSafetyStats'
+        'name role phone employerProfile.companyName employerProfile.defaultContactPhone employerProfile.employerHouseholdType employerSafetyStats performanceStats unpaidDisputeStrikes'
       )
       .lean();
 
@@ -800,7 +806,7 @@ router.get('/my-claimed-shifts', protect, authorize('worker'), async (req, res) 
     })
       .sort({ createdAt: -1 })
       .limit(25)
-      .populate('employerId', 'name role phone employerProfile employerSafetyStats')
+      .populate('employerId', 'name role phone employerProfile employerSafetyStats performanceStats unpaidDisputeStrikes')
       .lean();
 
     const data = shifts.map((s) => {
@@ -809,6 +815,15 @@ router.get('/my-claimed-shifts', protect, authorize('worker'), async (req, res) 
         s.safetyCancelledBy.some((id) => String(id) === String(req.user._id)) &&
         String(s.acceptedBy || '') !== String(req.user._id);
       const masked = maskJobAddressForViewer(s, req.user, !isCancelledSafely);
+      if (masked.employerId && masked.employerId.role === 'admin') {
+        masked.employerId = {
+          _id: masked.employerId._id,
+          name: 'Admin',
+          role: 'admin',
+          unpaidDisputeStrikes: 0,
+          performanceStats: { avgRating: 0, reviewCount: 0 },
+        };
+      }
       return {
         ...masked,
         isSafetyCancelledByMe: isCancelledSafely,
@@ -833,7 +848,7 @@ router.get('/my-shifts', protect, authorize('employer', 'admin'), async (req, re
       .limit(15)
       .populate(
         'acceptedBy',
-        'name phone avatarUrl tradeCategory city pincode workerProfile.reliabilityScore workerProfile.isVerifiedWorker'
+        'name role phone avatarUrl tradeCategory city pincode performanceStats workerProfile.reliabilityScore workerProfile.isVerifiedWorker'
       )
       .lean();
 

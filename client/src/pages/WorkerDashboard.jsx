@@ -37,6 +37,9 @@ import SafetyReportModal from '../components/SafetyReportModal';
 import ShiftSafetyBar from '../components/ShiftSafetyBar';
 import SosEmergencyModal from '../components/SosEmergencyModal';
 import SafetyCancelModal from '../components/SafetyCancelModal';
+import PaymentDisputeModal from '../components/PaymentDisputeModal';
+import PerformanceRatingModal from '../components/PerformanceRatingModal';
+import { countActiveDisputes } from '../utils/notificationNav';
 import { buildFamilySafetyShare } from '../utils/safetyShare';
 import CompactAudioPlayer from '../components/CompactAudioPlayer';
 import { getPublicDisplayName } from '../utils/displayName';
@@ -51,6 +54,7 @@ import {
   SlidersHorizontal,
   Loader2,
   AlertCircle,
+  AlertTriangle,
   CheckCircle2,
   Briefcase,
   Compass,
@@ -108,7 +112,6 @@ export default function WorkerDashboard() {
   const totalUnreadMessages = socketCtx?.totalUnreadMessages || 0;
   const unreadNotificationsCount = socketCtx?.unreadNotificationsCount || 0;
   const pendingFollowRequestsCount = socketCtx?.pendingFollowRequestsCount || 0;
-  const notifBadgeCount = Math.max(unreadNotificationsCount, pendingFollowRequestsCount);
   const { t, i18n } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [chatRecipientId, setChatRecipientId] = useState(() => searchParams.get('chatWith'));
@@ -166,6 +169,18 @@ export default function WorkerDashboard() {
   const [safetySessionsByShift, setSafetySessionsByShift] = useState({});
   const [sosModalTarget, setSosModalTarget] = useState(null);
   const [safetyCancelTarget, setSafetyCancelTarget] = useState(null);
+  const [disputesByApp, setDisputesByApp] = useState({});
+  const [disputesByShift, setDisputesByShift] = useState({});
+  const [givenReviewsByApp, setGivenReviewsByApp] = useState({});
+  const [givenReviewsByShift, setGivenReviewsByShift] = useState({});
+  const [disputeTarget, setDisputeTarget] = useState(null);
+  const [perfRatingTarget, setPerfRatingTarget] = useState(null);
+  const activeDisputesCount = countActiveDisputes([
+    ...Object.values(disputesByApp),
+    ...Object.values(disputesByShift),
+  ]);
+  const notifBadgeCount =
+    Math.max(unreadNotificationsCount, pendingFollowRequestsCount) + activeDisputesCount;
 
   const upsertSafetySession = (session) => {
     if (!session) return;
@@ -670,10 +685,12 @@ export default function WorkerDashboard() {
     let cancelled = false;
     const loadMyApps = async () => {
       try {
-        const [appsRes, shiftsRes, sessionsRes] = await Promise.allSettled([
+        const [appsRes, shiftsRes, sessionsRes, disputesRes, reviewsRes] = await Promise.allSettled([
           API.get('/applications/my'),
           API.get('/radar/my-claimed-shifts'),
           API.get('/safety/my-sessions'),
+          API.get('/disputes/my'),
+          API.get('/reviews/my-given'),
         ]);
         if (!cancelled && appsRes.status === 'fulfilled' && appsRes.value.data?.success) {
           setMyApplications(appsRes.value.data.data || []);
@@ -684,6 +701,14 @@ export default function WorkerDashboard() {
         if (!cancelled && sessionsRes.status === 'fulfilled' && sessionsRes.value.data?.success) {
           setSafetySessionsByApp(sessionsRes.value.data.byApplicationId || {});
           setSafetySessionsByShift(sessionsRes.value.data.byShiftId || {});
+        }
+        if (!cancelled && disputesRes.status === 'fulfilled' && disputesRes.value.data?.success) {
+          setDisputesByApp(disputesRes.value.data.byApplicationId || {});
+          setDisputesByShift(disputesRes.value.data.byShiftId || {});
+        }
+        if (!cancelled && reviewsRes.status === 'fulfilled' && reviewsRes.value.data?.success) {
+          setGivenReviewsByApp(reviewsRes.value.data.byApplicationId || {});
+          setGivenReviewsByShift(reviewsRes.value.data.byShiftId || {});
         }
       } catch (err) {
         console.error('fetchMyApplications error:', err);
@@ -1598,6 +1623,56 @@ export default function WorkerDashboard() {
                                     <span>{t('safety.rateEmployerBtn', 'Rate Employer Safety')}</span>
                                   </button>
                                 )}
+                                {empId &&
+                                  (givenReviewsByShift[String(shift._id)] ? (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+                                      <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
+                                      {t('ratings.ratedPill', {
+                                        rating: givenReviewsByShift[String(shift._id)].rating,
+                                        defaultValue: `Rated ★ ${givenReviewsByShift[String(shift._id)].rating}`,
+                                      })}
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setPerfRatingTarget({
+                                          revieweeId: empId,
+                                          revieweeName: empName,
+                                          revieweeRole: 'employer',
+                                          shiftId: shift._id,
+                                        })
+                                      }
+                                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-900 transition"
+                                    >
+                                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                                      <span>{t('ratings.rateEmployerBtn', 'Rate Employer (★)')}</span>
+                                    </button>
+                                  ))}
+                                {disputesByShift[String(shift._id)] ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-1 text-[11px] font-bold text-rose-800">
+                                    <AlertTriangle className="h-3 w-3 text-rose-600" />
+                                    {t(
+                                      `dispute.statuses.${disputesByShift[String(shift._id)].status}`,
+                                      disputesByShift[String(shift._id)].status
+                                    )}
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setDisputeTarget({
+                                        shiftId: shift._id,
+                                        jobTitle: shift.title || shift.tradeCategory || 'Urgent Shift',
+                                        expectedAmount: Number(shift.payAmount || 0) || 100,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition"
+                                  >
+                                    <AlertTriangle className="h-3 w-3 text-rose-600" />
+                                    <span>{t('dispute.reportUnpaidBtn', 'Report Unpaid Salary')}</span>
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -1853,6 +1928,60 @@ export default function WorkerDashboard() {
                                   <span>{t('safety.rateEmployerBtn', 'Rate Employer Safety')}</span>
                                 </button>
                               )}
+                              {empId && !isCancelledSafely &&
+                                (givenReviewsByApp[String(app._id)] ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+                                    <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
+                                    {t('ratings.ratedPill', {
+                                      rating: givenReviewsByApp[String(app._id)].rating,
+                                      defaultValue: `Rated ★ ${givenReviewsByApp[String(app._id)].rating}`,
+                                    })}
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setPerfRatingTarget({
+                                        revieweeId: empId,
+                                        revieweeName: empName,
+                                        revieweeRole: 'employer',
+                                        applicationId: app._id,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-900 transition"
+                                  >
+                                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                                    <span>{t('ratings.rateEmployerBtn', 'Rate Employer (★)')}</span>
+                                  </button>
+                                ))}
+                              {!isCancelledSafely &&
+                                (disputesByApp[String(app._id)] ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-1 text-[11px] font-bold text-rose-800">
+                                    <AlertTriangle className="h-3 w-3 text-rose-600" />
+                                    {t(
+                                      `dispute.statuses.${disputesByApp[String(app._id)].status}`,
+                                      disputesByApp[String(app._id)].status
+                                    )}
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setDisputeTarget({
+                                        applicationId: app._id,
+                                        jobTitle: app.job?.title || app.job?.requiredSkill || 'Shift',
+                                        expectedAmount:
+                                          Number(app.agreedTerms?.pay) ||
+                                          Number(app.job?.dailyWage) ||
+                                          100,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition"
+                                  >
+                                    <AlertTriangle className="h-3 w-3 text-rose-600" />
+                                    <span>{t('dispute.reportUnpaidBtn', 'Report Unpaid Salary')}</span>
+                                  </button>
+                                ))}
                             </div>
                           )}
                           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2215,6 +2344,34 @@ export default function WorkerDashboard() {
                 'Shift cancelled safely. Your Reliability Score was not affected.'
               ),
             });
+          }}
+        />
+        <PaymentDisputeModal
+          target={disputeTarget}
+          onClose={() => setDisputeTarget(null)}
+          onNotify={(type, message) => setBanner({ type, message })}
+          onSubmitted={(dispute) => {
+            if (!dispute) return;
+            if (dispute.applicationId) {
+              setDisputesByApp((prev) => ({ ...prev, [String(dispute.applicationId)]: dispute }));
+            }
+            if (dispute.shiftId) {
+              setDisputesByShift((prev) => ({ ...prev, [String(dispute.shiftId)]: dispute }));
+            }
+          }}
+        />
+        <PerformanceRatingModal
+          target={perfRatingTarget}
+          onClose={() => setPerfRatingTarget(null)}
+          onNotify={(type, message) => setBanner({ type, message })}
+          onSubmitted={(review) => {
+            if (!review) return;
+            if (review.applicationId) {
+              setGivenReviewsByApp((prev) => ({ ...prev, [String(review.applicationId)]: review }));
+            }
+            if (review.shiftId) {
+              setGivenReviewsByShift((prev) => ({ ...prev, [String(review.shiftId)]: review }));
+            }
           }}
         />
       </div>

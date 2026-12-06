@@ -23,6 +23,7 @@ import {
   ShieldCheck,
   Award,
   UserCircle2,
+  Star,
 } from 'lucide-react';
 
 const MAX_SKILL_PILLS = 4;
@@ -167,10 +168,22 @@ export default function WorkerCard({
           <>
             {/* Unified trust & rate summary */}
             <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px]">
-              <span className="inline-flex items-center gap-1 font-bold text-slate-800">
-                <Award className="h-3.5 w-3.5 text-slate-500" />
-                {t('workerEco.reliabilityScoreVal', { score: reliability, defaultValue: `Reliability ${reliability}/100` })}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 font-bold text-slate-800">
+                  <Award className="h-3.5 w-3.5 text-slate-500" />
+                  {t('workerEco.reliabilityScoreVal', { score: reliability, defaultValue: `Reliability ${reliability}/100` })}
+                </span>
+                {(worker.performanceStats?.reviewCount || 0) > 0 && (
+                  <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10.5px] font-bold text-amber-800">
+                    <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-500" />
+                    {t('ratings.badgeLabel', {
+                      rating: Number(worker.performanceStats.avgRating || 0).toFixed(1),
+                      count: worker.performanceStats.reviewCount,
+                      defaultValue: `★ ${Number(worker.performanceStats.avgRating || 0).toFixed(1)} (${worker.performanceStats.reviewCount})`,
+                    })}
+                  </span>
+                )}
+              </div>
               <span className="font-semibold text-slate-600 truncate">{rateParts.join(' • ')}</span>
             </div>
 

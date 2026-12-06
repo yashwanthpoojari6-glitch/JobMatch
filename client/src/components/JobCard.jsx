@@ -20,6 +20,7 @@ import {
   Zap,
   ExternalLink,
   Star,
+  AlertTriangle,
   Wallet,
   Calendar,
   Clock,
@@ -385,6 +386,31 @@ export default function JobCard({
                   rating: Number(job.employer.employerSafetyStats.avgRating || 0).toFixed(1),
                   onTimePct: Math.round(job.employer.employerSafetyStats.onTimePaymentPct || 0),
                   defaultValue: `★ ${Number(job.employer.employerSafetyStats.avgRating || 0).toFixed(1)} Safety · ${Math.round(job.employer.employerSafetyStats.onTimePaymentPct || 0)}% On-Time Pay`,
+                })}
+              </span>
+            </span>
+          )}
+
+          {job.employer?.role !== 'admin' && (job.employer?.performanceStats?.reviewCount || 0) > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-amber-50 border border-amber-200/80 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+              <Star className="h-3 w-3 shrink-0 fill-amber-400 text-amber-500" />
+              <span>
+                {t('ratings.badgeLabel', {
+                  rating: Number(job.employer.performanceStats.avgRating || 0).toFixed(1),
+                  count: job.employer.performanceStats.reviewCount,
+                  defaultValue: `★ ${Number(job.employer.performanceStats.avgRating || 0).toFixed(1)} (${job.employer.performanceStats.reviewCount})`,
+                })}
+              </span>
+            </span>
+          )}
+
+          {job.employer?.role !== 'admin' && Number(job.employer?.unpaidDisputeStrikes || 0) > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-rose-50 border border-rose-200/90 px-2 py-0.5 text-[11px] font-bold text-rose-700">
+              <AlertTriangle className="h-3 w-3 shrink-0 text-rose-600" />
+              <span>
+                {t('dispute.strikeWarningBadge', {
+                  count: job.employer.unpaidDisputeStrikes,
+                  defaultValue: `${job.employer.unpaidDisputeStrikes} Unpaid Dispute Strike(s)`,
                 })}
               </span>
             </span>

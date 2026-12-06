@@ -9,6 +9,7 @@ import SidebarLayout from '../components/SidebarLayout';
 import AdminOverview from '../components/dashboard/AdminOverview';
 import AdminIdVerificationPanel from '../components/dashboard/AdminIdVerificationPanel';
 import AdminSafetyReportsPanel from '../components/dashboard/AdminSafetyReportsPanel';
+import AdminDisputesPanel from '../components/dashboard/AdminDisputesPanel';
 import UserAvatar from '../components/UserAvatar';
 import GlobalFeedSection from '../components/GlobalFeedSection';
 import ChatSection from '../components/ChatSection';
@@ -67,6 +68,7 @@ import {
   Phone,
   IndianRupee,
   Building2,
+  Receipt,
   Ban,
   MessageSquareQuote,
   CheckCheck,
@@ -93,7 +95,7 @@ export default function AdminDashboard() {
   const [activeTab, setActiveTab] = useState(() => {
     if (searchParams.get('chatWith')) return 'messages';
     const tabParam = searchParams.get('tab');
-    const validTabs = new Set(['overview', 'users', 'jobs', 'verifications', 'safety', 'feedback', 'feed', 'notifications', 'messages']);
+    const validTabs = new Set(['overview', 'users', 'jobs', 'verifications', 'safety', 'disputes', 'feedback', 'feed', 'notifications', 'messages']);
     return tabParam && validTabs.has(tabParam) ? tabParam : 'overview';
   });
   const [chatRecipientId, setChatRecipientId] = useState(() => searchParams.get('chatWith'));
@@ -107,7 +109,7 @@ export default function AdminDashboard() {
     const tabParam = searchParams.get('tab');
     const chatParam = searchParams.get('chatWith');
     if (!tabParam && !chatParam) return;
-    const validTabs = new Set(['overview', 'users', 'jobs', 'verifications', 'safety', 'feedback', 'feed', 'notifications', 'messages']);
+    const validTabs = new Set(['overview', 'users', 'jobs', 'verifications', 'safety', 'disputes', 'feedback', 'feed', 'notifications', 'messages']);
     queueMicrotask(() => {
       if (chatParam) {
         setChatRecipientId(chatParam);
@@ -143,6 +145,7 @@ export default function AdminDashboard() {
   const [loadingFeedback, setLoadingFeedback] = useState(true);
   const [unreadFeedbackCount, setUnreadFeedbackCount] = useState(0);
   const [pendingVerificationsCount, setPendingVerificationsCount] = useState(0);
+  const [openDisputesCount, setOpenDisputesCount] = useState(0);
   const [feedbackStatusFilter, setFeedbackStatusFilter] = useState('all');
   const [feedbackCategoryFilter, setFeedbackCategoryFilter] = useState('all');
   const [actionFeedbackId, setActionFeedbackId] = useState(null);
@@ -234,12 +237,13 @@ export default function AdminDashboard() {
   useEffect(() => {
     let cancelled = false;
     const loadDashboard = async () => {
-      const [statsRes, usersRes, jobsRes, feedbackRes, sosRes] = await Promise.allSettled([
+      const [statsRes, usersRes, jobsRes, feedbackRes, sosRes, disputesRes] = await Promise.allSettled([
         API.get('/admin/stats'),
         API.get('/admin/users'),
         API.get('/admin/jobs'),
         API.get('/feedback'),
         API.get('/safety/sos-alerts'),
+        API.get('/disputes/admin/all'),
       ]);
       if (cancelled) return;
       if (statsRes.status === 'fulfilled' && statsRes.value.data?.success) {
@@ -260,6 +264,13 @@ export default function AdminDashboard() {
       if (sosRes.status === 'fulfilled' && sosRes.value.data?.success) {
         setInitialActiveSosAlerts(
           (sosRes.value.data.data || []).filter((item) => item.status === 'sos_active')
+        );
+      }
+      if (disputesRes.status === 'fulfilled' && disputesRes.value.data?.success) {
+        setOpenDisputesCount(
+          (disputesRes.value.data.disputes || []).filter(
+            (d) => d.status === 'open' || d.status === 'proof_submitted'
+          ).length
         );
       }
       setLoadingUsers(false);
@@ -556,6 +567,14 @@ export default function AdminDashboard() {
       icon: ShieldAlert,
       liveDot: activeSosCount > 0,
       badge: activeSosCount > 0 ? activeSosCount : undefined,
+      badgeVariant: 'danger',
+    },
+    {
+      id: 'disputes',
+      label: t('dispute.panelTitle', 'Payment Disputes'),
+      labelKey: 'dispute.panelTitle',
+      icon: Receipt,
+      badge: openDisputesCount > 0 ? openDisputesCount : undefined,
       badgeVariant: 'danger',
     },
     {
@@ -1202,6 +1221,15 @@ export default function AdminDashboard() {
               onSosResolved={(id) =>
                 setResolvedSosIds((prev) => Array.from(new Set([...prev, String(id)])))
               }
+            />
+          </div>
+        )}
+
+        {activeTab === 'disputes' && (
+          <div className="mt-6">
+            <AdminDisputesPanel
+              onCountChange={setOpenDisputesCount}
+              onNotify={(type, message) => setBanner({ type, message })}
             />
           </div>
         )}

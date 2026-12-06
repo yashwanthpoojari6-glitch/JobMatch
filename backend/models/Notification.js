@@ -31,6 +31,8 @@ const notificationSchema = new mongoose.Schema(
         'safety_report',
         'sos_alert',
         'shift_cancelled',
+        'payment_dispute',
+        'performance_review',
       ],
       required: true,
     },

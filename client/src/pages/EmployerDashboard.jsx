@@ -17,6 +17,7 @@ import {
   Phone,
   Loader2,
   AlertCircle,
+  AlertTriangle,
   Calendar,
   RotateCcw,
   MessageCircle,
@@ -63,6 +64,8 @@ import WorkerCard from '../components/employer/WorkerCard';
 import EmptyState from '../components/EmptyState';
 import OfferNegotiationModal from '../components/OfferNegotiationModal';
 import OfferSummaryBlock from '../components/OfferSummaryBlock';
+import { requestDisputesSubTab, countActiveDisputes } from '../utils/notificationNav';
+import PerformanceRatingModal from '../components/PerformanceRatingModal';
 import { WorkerCardGridSkeleton } from '../components/Skeletons';
 import { getPublicDisplayName } from '../utils/displayName';
 import { toTitleCase } from '../utils/textFormat';
@@ -115,7 +118,6 @@ export default function EmployerDashboard() {
   const totalUnreadMessages = socketCtx?.totalUnreadMessages || 0;
   const unreadNotificationsCount = socketCtx?.unreadNotificationsCount || 0;
   const pendingFollowRequestsCount = socketCtx?.pendingFollowRequestsCount || 0;
-  const notifBadgeCount = Math.max(unreadNotificationsCount, pendingFollowRequestsCount);
   const acceptedShiftAlerts = socketCtx?.acceptedShiftAlerts || [];
   const dismissAcceptedShiftAlert = socketCtx?.dismissAcceptedShiftAlert;
 
@@ -227,6 +229,12 @@ export default function EmployerDashboard() {
   const [updatingAppId, setUpdatingAppId] = useState(null);
   const [completingAppId, setCompletingAppId] = useState(null);
   const [ratingWorkerApp, setRatingWorkerApp] = useState(null);
+  const [perfRatingTarget, setPerfRatingTarget] = useState(null);
+  const [givenReviewsByApp, setGivenReviewsByApp] = useState({});
+  const [myDisputes, setMyDisputes] = useState([]);
+  const activeDisputesCount = countActiveDisputes(myDisputes);
+  const notifBadgeCount =
+    Math.max(unreadNotificationsCount, pendingFollowRequestsCount) + activeDisputesCount;
   const [lightboxPhoto, setLightboxPhoto] = useState(null);
   const [counterOfferApp, setCounterOfferApp] = useState(null);
 
@@ -334,9 +342,11 @@ export default function EmployerDashboard() {
   useEffect(() => {
     let cancelled = false;
     const loadInitial = async () => {
-      const [jobsRes, appsRes] = await Promise.allSettled([
+      const [jobsRes, appsRes, disputesRes, reviewsRes] = await Promise.allSettled([
         API.get('/jobs/employer'),
         API.get('/applications/employer'),
+        API.get('/disputes/my'),
+        API.get('/reviews/my-given'),
       ]);
       if (cancelled) return;
       if (jobsRes.status === 'fulfilled' && jobsRes.value.data?.success) {
@@ -344,6 +354,12 @@ export default function EmployerDashboard() {
       }
       if (appsRes.status === 'fulfilled' && appsRes.value.data?.success) {
         setApplications(appsRes.value.data.data || []);
+      }
+      if (disputesRes.status === 'fulfilled' && disputesRes.value.data?.success) {
+        setMyDisputes(disputesRes.value.data.disputes || []);
+      }
+      if (reviewsRes.status === 'fulfilled' && reviewsRes.value.data?.success) {
+        setGivenReviewsByApp(reviewsRes.value.data.byApplicationId || {});
       }
       setLoadingJobs(false);
       setLoadingApps(false);
@@ -939,6 +955,31 @@ export default function EmployerDashboard() {
               <AlertCircle className="h-5 w-5 shrink-0 text-rose-600" />
             )}
             <p className="text-sm font-medium leading-snug">{banner.message}</p>
+          </div>
+        )}
+
+        {myDisputes.some((d) => d.status === 'open') && activeTab !== 'notifications' && (
+          <div className="rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-rose-900">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+              <span className="text-xs sm:text-sm font-bold">
+                {t('dispute.panelTitle', 'Payment Disputes')} ·{' '}
+                {t('dispute.openCountBadge', {
+                  count: myDisputes.filter((d) => d.status === 'open').length,
+                  defaultValue: `${myDisputes.filter((d) => d.status === 'open').length} Pending`,
+                })}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                requestDisputesSubTab();
+                setActiveTab('notifications');
+              }}
+              className="rounded-xl bg-rose-600 hover:bg-rose-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition"
+            >
+              {t('dispute.submitProofBtn', 'Submit Payment Proof')}
+            </button>
           </div>
         )}
 
@@ -2081,6 +2122,16 @@ export default function EmployerDashboard() {
                                   tier={app.performanceTier || app.worker?.performanceTier || 'Rising'}
                                   onClick={() => app.worker?._id && setScorecardUserId(app.worker._id)}
                                 />
+                                {(app.worker?.performanceStats?.reviewCount || 0) > 0 && (
+                                  <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10.5px] font-bold text-amber-800">
+                                    <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
+                                    {t('ratings.badgeLabel', {
+                                      rating: Number(app.worker.performanceStats.avgRating || 0).toFixed(1),
+                                      count: app.worker.performanceStats.reviewCount,
+                                      defaultValue: `★ ${Number(app.worker.performanceStats.avgRating || 0).toFixed(1)} (${app.worker.performanceStats.reviewCount})`,
+                                    })}
+                                  </span>
+                                )}
                                 {(app.worker?.workerProfile?.completedShiftsCount || 0) > 0 ? (
                                   <>
                                     <span>{app.worker.workerProfile.completedShiftsCount} {t('trustProof.shiftsCompleted', 'Shifts Completed')}</span>
@@ -2320,35 +2371,95 @@ export default function EmployerDashboard() {
                                 </button>
                               </div>
                             ) : isAccepted ? (
-                              <button
-                                type="button"
-                                onClick={() => handleCompleteShift(app)}
-                                disabled={completingAppId === app._id}
-                                className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] py-2 text-xs font-bold text-white shadow-xs transition disabled:opacity-60"
-                              >
-                                {completingAppId === app._id ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <CheckCircle2 className="h-3.5 w-3.5" />
-                                )}
-                                <span>{t('trustProof.markShiftCompleted', 'Mark Shift Completed')}</span>
-                              </button>
-                            ) : app.status === 'completed' ? (
-                              app.employerRating?.ratedAt ? (
-                                <div className="flex items-center justify-center gap-1 text-xs font-bold text-emerald-700">
-                                  <CheckCircle2 className="h-3.5 w-3.5" />
-                                  <span>{t('trustProof.alreadyRated', 'Rated')} ({app.employerRating.overall} ★)</span>
-                                </div>
-                              ) : (
+                              <div className="space-y-2">
                                 <button
                                   type="button"
-                                  onClick={() => setRatingWorkerApp(app)}
-                                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 py-2 text-xs font-bold text-amber-800 transition"
+                                  onClick={() => handleCompleteShift(app)}
+                                  disabled={completingAppId === app._id}
+                                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] py-2 text-xs font-bold text-white shadow-xs transition disabled:opacity-60"
                                 >
-                                  <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
-                                  <span>{t('trustProof.rateWorker', 'Rate Worker')} ★</span>
+                                  {completingAppId === app._id ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                  )}
+                                  <span>{t('trustProof.markShiftCompleted', 'Mark Shift Completed')}</span>
                                 </button>
-                              )
+                                {app.worker?._id &&
+                                  (givenReviewsByApp[String(app._id)] ? (
+                                    <div className="flex items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 py-1.5 text-xs font-bold text-emerald-800">
+                                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                                      <span>
+                                        {t('ratings.ratedPill', {
+                                          rating: givenReviewsByApp[String(app._id)].rating,
+                                          defaultValue: `Rated ★ ${givenReviewsByApp[String(app._id)].rating}`,
+                                        })}
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setPerfRatingTarget({
+                                          revieweeId: app.worker._id,
+                                          revieweeName: getPublicDisplayName(app.worker, 'Applicant'),
+                                          revieweeRole: app.worker.role || 'worker',
+                                          applicationId: app._id,
+                                        })
+                                      }
+                                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 py-1.5 text-xs font-bold text-amber-900 transition"
+                                    >
+                                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                                      <span>{t('ratings.ratePerformanceBtn', 'Rate Performance (★)')}</span>
+                                    </button>
+                                  ))}
+                              </div>
+                            ) : app.status === 'completed' ? (
+                              <div className="space-y-2">
+                                {app.employerRating?.ratedAt ? (
+                                  <div className="flex items-center justify-center gap-1 text-xs font-bold text-emerald-700">
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    <span>{t('trustProof.alreadyRated', 'Rated')} ({app.employerRating.overall} ★)</span>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setRatingWorkerApp(app)}
+                                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 py-2 text-xs font-bold text-amber-800 transition"
+                                  >
+                                    <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                                    <span>{t('trustProof.rateWorker', 'Rate Worker')} ★</span>
+                                  </button>
+                                )}
+                                {app.worker?._id &&
+                                  (givenReviewsByApp[String(app._id)] ? (
+                                    <div className="flex items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 py-1.5 text-xs font-bold text-emerald-800">
+                                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                                      <span>
+                                        {t('ratings.ratedPill', {
+                                          rating: givenReviewsByApp[String(app._id)].rating,
+                                          defaultValue: `Rated ★ ${givenReviewsByApp[String(app._id)].rating}`,
+                                        })}
+                                      </span>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setPerfRatingTarget({
+                                          revieweeId: app.worker._id,
+                                          revieweeName: getPublicDisplayName(app.worker, 'Applicant'),
+                                          revieweeRole: app.worker.role || 'worker',
+                                          applicationId: app._id,
+                                        })
+                                      }
+                                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-white hover:bg-amber-50 py-1.5 text-xs font-bold text-amber-900 transition"
+                                    >
+                                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                                      <span>{t('ratings.ratePerformanceBtn', 'Rate Performance (★)')}</span>
+                                    </button>
+                                  ))}
+                              </div>
                             ) : (
                               <div className="text-center text-xs text-gray-400 font-medium">
                                 Application has been {app.status}
@@ -3044,6 +3155,16 @@ export default function EmployerDashboard() {
                   targetName={ratingWorkerApp?.worker?.name || 'Worker'}
                   shiftTitle={ratingWorkerApp?.job?.title || ratingWorkerApp?.job?.requiredSkill || ''}
                   onSubmit={handleSubmitWorkerRating}
+                />
+                <PerformanceRatingModal
+                  target={perfRatingTarget}
+                  onClose={() => setPerfRatingTarget(null)}
+                  onNotify={(type, message) => setBanner({ type, message })}
+                  onSubmitted={(review) => {
+                    if (!review?.applicationId) return;
+                    setGivenReviewsByApp((prev) => ({ ...prev, [String(review.applicationId)]: review }));
+                    fetchApplications();
+                  }}
                 />
 
                 {/* Work Photo Lightbox */}

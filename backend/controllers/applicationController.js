@@ -439,7 +439,7 @@ const getEmployerApplications = async (req, res) => {
     const applications = await Application.find(filter)
       .populate(
         'worker',
-        'name phone avatarUrl role gender resumeUrl resumeFileName resumeUpdatedAt workerProfile studentProfile'
+        'name phone avatarUrl role gender resumeUrl resumeFileName resumeUpdatedAt workerProfile studentProfile performanceStats'
       )
       .populate(
         'pairWork.partnerUserId',
@@ -614,7 +614,7 @@ const getWorkerApplications = async (req, res) => {
         'job',
         'title requiredSkill dailyWage payUnit workFormat timeSlot categoryGroup status location city pincode exactAddress employer workersNeeded hiredCount isUrgent shiftTiming payoutFrequency'
       )
-      .populate('employer', 'name phone email role gender employerProfile employerSafetyStats')
+      .populate('employer', 'name phone email role gender employerProfile employerSafetyStats performanceStats unpaidDisputeStrikes')
       .sort({ updatedAt: -1 })
       .limit(50)
       .lean();
@@ -631,6 +631,15 @@ const getWorkerApplications = async (req, res) => {
             phone: app.employer.role === 'admin' ? '' : app.employer.phone,
             email: app.employer.role === 'admin' ? '' : app.employer.email,
             gender: getPublicGender(app.employer),
+            unpaidDisputeStrikes:
+              app.employer.role === 'admin' ? 0 : Number(app.employer.unpaidDisputeStrikes || 0),
+            performanceStats:
+              app.employer.role === 'admin'
+                ? { avgRating: 0, reviewCount: 0 }
+                : {
+                    avgRating: Number(app.employer.performanceStats?.avgRating || 0),
+                    reviewCount: Number(app.employer.performanceStats?.reviewCount || 0),
+                  },
           }
         : app.employer;
       return {

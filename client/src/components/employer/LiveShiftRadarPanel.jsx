@@ -18,6 +18,7 @@ import {
 import { useTranslatedTrade } from '../../i18n/tradeTranslator';
 import WorkerCard from './WorkerCard';
 import EmptyState from '../EmptyState';
+import PerformanceRatingModal from '../PerformanceRatingModal';
 import { WorkerCardGridSkeleton } from '../Skeletons';
 import {
   Radio,
@@ -30,6 +31,7 @@ import {
   Home,
   Laptop,
   Sparkles,
+  Star,
 } from 'lucide-react';
 
 const RADIUS_OPTIONS = [5, 10, 15];
@@ -59,6 +61,8 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
   const [workers, setWorkers] = useState([]);
   const [loadingWorkers, setLoadingWorkers] = useState(true);
   const [myShifts, setMyShifts] = useState([]);
+  const [givenReviewsByShift, setGivenReviewsByShift] = useState({});
+  const [perfRatingTarget, setPerfRatingTarget] = useState(null);
 
   // Broadcast Modal state
   const [broadcastOpen, setBroadcastOpen] = useState(false);
@@ -109,12 +113,14 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
       if (city.trim()) params.city = city.trim();
       if (pincode.trim()) params.pincode = pincode.trim();
 
-      const [workersRes, shiftsRes] = await Promise.all([
+      const [workersRes, shiftsRes, reviewsRes] = await Promise.all([
         API.get('/radar/nearby-workers', { params }),
         API.get('/radar/my-shifts'),
+        API.get('/reviews/my-given'),
       ]);
       if (workersRes.data?.success) setWorkers(workersRes.data.data || []);
       if (shiftsRes.data?.success) setMyShifts(shiftsRes.data.shifts || []);
+      if (reviewsRes.data?.success) setGivenReviewsByShift(reviewsRes.data.byShiftId || {});
     } catch (err) {
       console.error('fetchRadarData error:', err);
     } finally {
@@ -143,13 +149,15 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
         if (city.trim()) params.city = city.trim();
         if (pincode.trim()) params.pincode = pincode.trim();
 
-        const [workersRes, shiftsRes] = await Promise.all([
+        const [workersRes, shiftsRes, reviewsRes] = await Promise.all([
           API.get('/radar/nearby-workers', { params }),
           API.get('/radar/my-shifts'),
+          API.get('/reviews/my-given'),
         ]);
         if (cancelled) return;
         if (workersRes.data?.success) setWorkers(workersRes.data.data || []);
         if (shiftsRes.data?.success) setMyShifts(shiftsRes.data.shifts || []);
+        if (reviewsRes.data?.success) setGivenReviewsByShift(reviewsRes.data.byShiftId || {});
       } catch (err) {
         console.error('loadRadarData error:', err);
       } finally {
@@ -514,6 +522,34 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
                       </div>
                     </div>
                   )}
+                  {acceptedWorker &&
+                    (givenReviewsByShift[String(s._id)] ? (
+                      <div className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-800">
+                        <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
+                        <span>
+                          {t('ratings.ratedPill', {
+                            rating: givenReviewsByShift[String(s._id)].rating,
+                            defaultValue: `Rated ★ ${givenReviewsByShift[String(s._id)].rating}`,
+                          })}
+                        </span>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPerfRatingTarget({
+                            revieweeId: acceptedWorker._id,
+                            revieweeName: acceptedWorker.name || t('sidebar.roleWorker', 'Worker'),
+                            revieweeRole: 'worker',
+                            shiftId: s._id,
+                          })
+                        }
+                        className="w-full inline-flex items-center justify-center gap-1 rounded-lg border border-amber-200 bg-amber-50/80 hover:bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900 transition"
+                      >
+                        <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
+                        <span>{t('ratings.ratePerformanceBtn', 'Rate Performance (★)')}</span>
+                      </button>
+                    ))}
                 </div>
               );
             })}
@@ -878,6 +914,15 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
           </form>
         </div>
       )}
+      <PerformanceRatingModal
+        target={perfRatingTarget}
+        onClose={() => setPerfRatingTarget(null)}
+        onNotify={onNotify}
+        onSubmitted={(review) => {
+          if (!review?.shiftId) return;
+          setGivenReviewsByShift((prev) => ({ ...prev, [String(review.shiftId)]: review }));
+        }}
+      />
     </div>
   );
 }

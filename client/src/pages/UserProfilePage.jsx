@@ -32,6 +32,7 @@ import {
   ExternalLink,
   CheckCircle2,
   Star,
+  AlertTriangle,
   Hammer,
   Film,
   MessageSquare,
@@ -69,15 +70,30 @@ export default function UserProfilePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [safetyReportOpen, setSafetyReportOpen] = useState(false);
+  const [reviewsData, setReviewsData] = useState({ stats: null, reviews: [] });
 
   useEffect(() => {
     let cancelled = false;
     const loadProfile = async () => {
       try {
-        const res = await API.get(`/users/${userId}/profile`);
-        if (!cancelled && res.data?.success) {
-          setData(res.data);
+        const [res, revRes] = await Promise.allSettled([
+          API.get(`/users/${userId}/profile`),
+          API.get(`/reviews/user/${userId}`),
+        ]);
+        if (!cancelled && res.status === 'fulfilled' && res.value.data?.success) {
+          setData(res.value.data);
           setError('');
+        } else if (!cancelled && res.status === 'rejected') {
+          setError(
+            res.reason?.response?.data?.message ||
+              t('publicProfile.loadProfileFail', 'Unable to load profile.')
+          );
+        }
+        if (!cancelled && revRes.status === 'fulfilled' && revRes.value.data?.success) {
+          setReviewsData({
+            stats: revRes.value.data.stats || null,
+            reviews: revRes.value.data.reviews || [],
+          });
         }
       } catch (err) {
         if (!cancelled) {
@@ -210,6 +226,25 @@ export default function UserProfilePage() {
                   )}
                   {!isLocked && (
                     <GenderBadge gender={profile.gender} role={profile.role} />
+                  )}
+                  {!isLocked && profile.role !== 'admin' && (profile.performanceStats?.reviewCount || 0) > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                      <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
+                      {t('ratings.badgeLabel', {
+                        rating: Number(profile.performanceStats.avgRating || 0).toFixed(1),
+                        count: profile.performanceStats.reviewCount,
+                        defaultValue: `★ ${Number(profile.performanceStats.avgRating || 0).toFixed(1)} (${profile.performanceStats.reviewCount})`,
+                      })}
+                    </span>
+                  )}
+                  {!isLocked && profile.role === 'employer' && Number(profile.unpaidDisputeStrikes || 0) > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">
+                      <AlertTriangle className="h-3 w-3 text-rose-600" />
+                      {t('dispute.strikeWarningBadge', {
+                        count: profile.unpaidDisputeStrikes,
+                        defaultValue: `${profile.unpaidDisputeStrikes} Unpaid Dispute Strike(s)`,
+                      })}
+                    </span>
                   )}
                   {(profile.isPrivate || profile.isPrivateAccount) && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
@@ -588,6 +623,68 @@ export default function UserProfilePage() {
               reportedUserName={displayName}
               onClose={() => setSafetyReportOpen(false)}
             />
+
+            {/* Two-Way Performance Reviews */}
+            {profile.role !== 'admin' && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
+                    {t('ratings.recentReviewsTitle', 'Recent Performance Reviews')}
+                  </h2>
+                  {(reviewsData.stats?.reviewCount || profile.performanceStats?.reviewCount || 0) > 0 && (
+                    <span className="rounded-full bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-bold text-amber-800">
+                      ★ {Number(reviewsData.stats?.avgRating || profile.performanceStats?.avgRating || 0).toFixed(1)} ·{' '}
+                      {t('ratings.reviewsCount', {
+                        count: reviewsData.stats?.reviewCount || profile.performanceStats?.reviewCount || 0,
+                        defaultValue: `${reviewsData.stats?.reviewCount || profile.performanceStats?.reviewCount || 0} reviews`,
+                      })}
+                    </span>
+                  )}
+                </div>
+
+                {reviewsData.reviews.length === 0 ? (
+                  <p className="text-xs text-slate-500">
+                    {t('ratings.noReviewsYet', 'No performance reviews yet.')}
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {reviewsData.reviews.map((rev) => (
+                      <div
+                        key={rev._id}
+                        className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 space-y-1.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-slate-900">
+                            {rev.reviewer?.name || t('common.member', 'Member')}
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-extrabold text-amber-800">
+                            <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
+                            {rev.rating}.0
+                          </span>
+                        </div>
+                        {Array.isArray(rev.tags) && rev.tags.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {rev.tags.map((tagKey) => (
+                              <span
+                                key={tagKey}
+                                className="rounded-md bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 text-[10px] font-semibold text-emerald-800"
+                              >
+                                {t(`ratings.tags.${tagKey}`, tagKey)}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        {rev.comment && <p className="text-xs text-slate-700">{rev.comment}</p>}
+                        <p className="text-[10px] text-slate-400">
+                          {new Date(rev.createdAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Recent Global Feed Posts */}
             {recentPosts.length > 0 && (
