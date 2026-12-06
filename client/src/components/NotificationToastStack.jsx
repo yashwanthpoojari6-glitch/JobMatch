@@ -39,6 +39,10 @@ function getToastMeta(type, t) {
       return { Icon: Handshake, pillCls: 'bg-rose-50 text-rose-600 border-rose-200', label: t('notifications.toasts.offerDeclined', 'Offer Declined') };
     case 'safety_report':
       return { Icon: ShieldAlert, pillCls: 'bg-rose-50 text-rose-600 border-rose-200', label: t('notifications.toasts.safetyReport', 'Safety Report') };
+    case 'sos_alert':
+      return { Icon: ShieldAlert, pillCls: 'bg-rose-600 text-white border-rose-700', label: t('notifications.toasts.sosAlert', 'Emergency SOS Alert') };
+    case 'shift_cancelled':
+      return { Icon: X, pillCls: 'bg-amber-50 text-amber-700 border-amber-200', label: t('notifications.toasts.shiftCancelled', 'Shift Cancelled') };
     default:
       return { Icon: Bell, pillCls: 'bg-slate-100 text-slate-700 border-slate-200', label: t('notifications.toasts.activity', 'Activity') };
   }

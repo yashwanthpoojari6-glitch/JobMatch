@@ -86,6 +86,7 @@ export default function AdminDashboard() {
   const totalUnreadMessages = socketCtx?.totalUnreadMessages || 0;
   const unreadNotificationsCount = socketCtx?.unreadNotificationsCount || 0;
   const pendingFollowRequestsCount = socketCtx?.pendingFollowRequestsCount || 0;
+  const socketAdminSosAlerts = socketCtx?.adminSosAlerts || [];
   const notifBadgeCount = Math.max(unreadNotificationsCount, pendingFollowRequestsCount);
 
   // Active Tab: 'overview' | 'users' | 'jobs' | 'verifications' | 'safety' | 'feedback' | 'feed' | 'notifications' | 'messages'
@@ -148,6 +149,8 @@ export default function AdminDashboard() {
 
   // Toast Notification Banner
   const [banner, setBanner] = useState(null); // { type: 'success' | 'error', message: string }
+  const [initialActiveSosAlerts, setInitialActiveSosAlerts] = useState([]);
+  const [resolvedSosIds, setResolvedSosIds] = useState([]);
 
   // Auto-dismiss toast banner
   useEffect(() => {
@@ -231,11 +234,12 @@ export default function AdminDashboard() {
   useEffect(() => {
     let cancelled = false;
     const loadDashboard = async () => {
-      const [statsRes, usersRes, jobsRes, feedbackRes] = await Promise.allSettled([
+      const [statsRes, usersRes, jobsRes, feedbackRes, sosRes] = await Promise.allSettled([
         API.get('/admin/stats'),
         API.get('/admin/users'),
         API.get('/admin/jobs'),
         API.get('/feedback'),
+        API.get('/safety/sos-alerts'),
       ]);
       if (cancelled) return;
       if (statsRes.status === 'fulfilled' && statsRes.value.data?.success) {
@@ -252,6 +256,11 @@ export default function AdminDashboard() {
         if (typeof feedbackRes.value.data.unreadCount === 'number') {
           setUnreadFeedbackCount(feedbackRes.value.data.unreadCount);
         }
+      }
+      if (sosRes.status === 'fulfilled' && sosRes.value.data?.success) {
+        setInitialActiveSosAlerts(
+          (sosRes.value.data.data || []).filter((item) => item.status === 'sos_active')
+        );
       }
       setLoadingUsers(false);
       setLoadingJobs(false);
@@ -503,6 +512,14 @@ export default function AdminDashboard() {
   });
 
   const flaggedJobsCount = jobsList.filter((j) => j.flagged).length;
+  const resolvedSosSet = new Set(resolvedSosIds);
+  const activeSosIds = new Set(
+    [...initialActiveSosAlerts, ...socketAdminSosAlerts]
+      .filter((item) => item?._id && item.status === 'sos_active' && !resolvedSosSet.has(String(item._id)))
+      .map((item) => String(item._id))
+  );
+  const activeSosCount = activeSosIds.size;
+
   const adminTabs = [
     {
       id: 'overview',
@@ -537,6 +554,9 @@ export default function AdminDashboard() {
       label: t('safety.adminTabTitle', 'Safety Reports'),
       labelKey: 'safety.adminTabTitle',
       icon: ShieldAlert,
+      liveDot: activeSosCount > 0,
+      badge: activeSosCount > 0 ? activeSosCount : undefined,
+      badgeVariant: 'danger',
     },
     {
       id: 'feedback',
@@ -597,6 +617,28 @@ export default function AdminDashboard() {
       primaryAction={adminPrimaryAction}
     >
       <div className="space-y-5">
+
+        {/* High-Priority Sticky Live SOS Emergency Banner */}
+        {activeSosCount > 0 && (
+          <div className="sticky top-2 z-30 rounded-2xl border border-rose-400 bg-rose-600 px-4 py-3 text-white shadow-lg flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <ShieldAlert className="h-5 w-5 shrink-0 text-white animate-pulse" />
+              <span className="text-xs sm:text-sm font-extrabold tracking-tight">
+                {t('safety.sos.adminStickyBanner', {
+                  count: activeSosCount,
+                  defaultValue: `EMERGENCY: ${activeSosCount} Active Shift SOS Alert(s) Need Attention`,
+                })}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('safety')}
+              className="rounded-xl bg-white px-3.5 py-1.5 text-xs font-extrabold text-rose-700 hover:bg-rose-50 shadow-2xs transition shrink-0"
+            >
+              {t('safety.sos.adminViewNowBtn', 'Open Live SOS Alerts')}
+            </button>
+          </div>
+        )}
 
         {/* Banner */}
         {banner && (
@@ -1156,6 +1198,10 @@ export default function AdminDashboard() {
           <div className="mt-6">
             <AdminSafetyReportsPanel
               onNotify={(type, message) => setBanner({ type, message })}
+              sosRefreshTrigger={socketAdminSosAlerts.length}
+              onSosResolved={(id) =>
+                setResolvedSosIds((prev) => Array.from(new Set([...prev, String(id)])))
+              }
             />
           </div>
         )}

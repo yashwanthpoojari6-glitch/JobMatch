@@ -38,6 +38,7 @@ import {
   MessageSquare,
   MessageCircle,
   QrCode,
+  IdCard,
 } from 'lucide-react';
 
 const DASHBOARD_BY_ROLE = {
@@ -385,6 +386,12 @@ export default function PublicWorkerPass() {
                     <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
                       <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
                       {t('workerEco.idVerified', 'ID Verified')}
+                    </span>
+                  )}
+                  {worker.hasEShramCard && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                      <IdCard className="h-3.5 w-3.5 text-emerald-600" />
+                      {t('welfare.eshramProfile.badge', 'e-Shram Registered')}
                     </span>
                   )}
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">

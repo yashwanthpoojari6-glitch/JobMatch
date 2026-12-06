@@ -18,6 +18,7 @@ const {
 const {
   CATEGORY_GROUP_IDS,
   WORK_FORMATS,
+  WORK_MODES,
   PREFERRED_SHIFT_TIMES,
   COMFORT_PREFERENCES,
   EMPLOYER_HOUSEHOLD_TYPES,
@@ -419,10 +420,16 @@ router.post('/urgent-shift', protect, authorize('employer', 'admin'), async (req
       radiusKm,
       categoryGroup,
       workFormat,
+      workMode,
+      careerRestartFriendly,
       timeSlot,
       isInHomeJob,
       comfortPreference,
+      pairFriendly,
     } = req.body;
+
+    const cleanWorkMode = WORK_MODES.includes(workMode) ? workMode : 'on_site';
+    const cleanCareerRestartFriendly = Boolean(careerRestartFriendly);
 
     if (!title || !String(title).trim()) {
       return res.status(400).json({ success: false, message: 'Shift title is required.' });
@@ -433,14 +440,19 @@ router.post('/urgent-shift', protect, authorize('employer', 'admin'), async (req
     if (payAmount === undefined || Number(payAmount) <= 0) {
       return res.status(400).json({ success: false, message: 'Valid pay amount is required.' });
     }
-    if (!city || !String(city).trim()) {
+    if ((!city || !String(city).trim()) && cleanWorkMode !== 'remote') {
       return res.status(400).json({ success: false, message: 'City is required.' });
     }
 
-    const cleanCity = String(city).trim().toLowerCase();
+    const cleanCity =
+      city && String(city).trim() ? String(city).trim().toLowerCase() : 'remote';
     const cleanPincode = typeof pincode === 'string' ? pincode.trim().slice(0, 10) : '';
     const cleanExactAddress =
-      typeof exactAddress === 'string' ? exactAddress.trim().slice(0, 300) : '';
+      cleanWorkMode === 'remote'
+        ? ''
+        : typeof exactAddress === 'string'
+          ? exactAddress.trim().slice(0, 300)
+          : '';
     const cleanPayType = ['hourly', 'daily', 'monthly', 'shift', 'fixed'].includes(payType) ? payType : 'daily';
     const cleanRadius = Math.min(100, Math.max(1, Number(radiusKm) || 10));
     const coords = hasValidCoordinates(lng, lat) ? [Number(lng), Number(lat)] : [0, 0];
@@ -463,9 +475,12 @@ router.post('/urgent-shift', protect, authorize('employer', 'admin'), async (req
       tradeCategory: String(tradeCategory).trim(),
       categoryGroup: cleanCategoryGroup,
       workFormat: cleanWorkFormat,
+      workMode: cleanWorkMode,
+      careerRestartFriendly: cleanCareerRestartFriendly,
       timeSlot: cleanTimeSlot,
       isInHomeJob: cleanIsInHome,
       comfortPreference: cleanComfort,
+      pairFriendly: Boolean(pairFriendly),
       payAmount: Number(payAmount),
       payType: cleanPayType,
       city: cleanCity,
@@ -487,9 +502,12 @@ router.post('/urgent-shift', protect, authorize('employer', 'admin'), async (req
         requiredSkill: shift.tradeCategory,
         categoryGroup: shift.categoryGroup,
         workFormat: shift.workFormat,
+        workMode: shift.workMode || 'on_site',
+        careerRestartFriendly: Boolean(shift.careerRestartFriendly),
         timeSlot: shift.timeSlot,
         isInHomeJob: shift.isInHomeJob,
         comfortPreference: shift.comfortPreference,
+        pairFriendly: Boolean(shift.pairFriendly),
         payAmount: shift.payAmount,
         payType: shift.payType,
         dailyWage: shift.payAmount,
@@ -610,7 +628,20 @@ router.get('/active-shifts', protect, authorize('worker'), async (req, res) => {
       .toLowerCase();
     const workerPincode = String(req.user.pincode || req.user.workerProfile?.pincode || '').trim();
 
-    if (!workerCity && !workerPincode) {
+    const {
+      comfortPreference,
+      employerHouseholdType,
+      minSafetyRating,
+      pairFriendly,
+      workMode,
+      careerRestartFriendly,
+    } = req.query;
+
+    const cleanWorkMode =
+      workMode === 'wfh_all' || WORK_MODES.includes(workMode) ? workMode : '';
+    const isRemoteQuery = cleanWorkMode === 'remote' || cleanWorkMode === 'wfh_all';
+
+    if (!workerCity && !workerPincode && !isRemoteQuery) {
       return res.status(200).json({ success: true, shifts: [] });
     }
 
@@ -618,25 +649,60 @@ router.get('/active-shifts', protect, authorize('worker'), async (req, res) => {
     if (workerCity) areaClauses.push({ city: workerCity });
     if (workerPincode) areaClauses.push({ pincode: workerPincode });
 
-    const { comfortPreference, employerHouseholdType, minSafetyRating } = req.query;
-    const shiftFilter = {
-      status: 'open',
-      $or: areaClauses,
-    };
+    const shiftFilter = { status: 'open' };
+    const andClauses = [];
+
+    if (cleanWorkMode === 'remote') {
+      shiftFilter.workMode = 'remote';
+    } else if (cleanWorkMode === 'wfh_all') {
+      if (areaClauses.length > 0) {
+        andClauses.push({
+          $or: [
+            { workMode: 'remote' },
+            { workMode: 'home_based', $or: areaClauses },
+          ],
+        });
+      } else {
+        shiftFilter.workMode = { $in: ['home_based', 'remote'] };
+      }
+    } else {
+      if (areaClauses.length > 0) {
+        andClauses.push({ $or: areaClauses });
+      }
+      if (cleanWorkMode === 'home_based') {
+        shiftFilter.workMode = 'home_based';
+      } else if (cleanWorkMode === 'on_site') {
+        andClauses.push({
+          $or: [
+            { workMode: 'on_site' },
+            { workMode: { $exists: false } },
+            { workMode: null },
+          ],
+        });
+      }
+    }
+
+    if (careerRestartFriendly === 'true') {
+      shiftFilter.careerRestartFriendly = true;
+    }
+    if (pairFriendly === 'true') {
+      shiftFilter.pairFriendly = true;
+    }
     if (comfortPreference && COMFORT_PREFERENCES.includes(comfortPreference)) {
       if (comfortPreference === 'open_to_all') {
-        shiftFilter.$and = [
-          {
-            $or: [
-              { comfortPreference: 'open_to_all' },
-              { comfortPreference: { $exists: false } },
-              { comfortPreference: null },
-            ],
-          },
-        ];
+        andClauses.push({
+          $or: [
+            { comfortPreference: 'open_to_all' },
+            { comfortPreference: { $exists: false } },
+            { comfortPreference: null },
+          ],
+        });
       } else {
         shiftFilter.comfortPreference = comfortPreference;
       }
+    }
+    if (andClauses.length > 0) {
+      shiftFilter.$and = andClauses;
     }
 
     const shifts = await UrgentShift.find(shiftFilter)
@@ -678,7 +744,8 @@ router.get('/active-shifts', protect, authorize('worker'), async (req, res) => {
       .map((s) => {
         const emp = s.employerId || {};
         const isAdminEmp = emp.role === 'admin';
-        const distKm = haversineDistanceKm(workerCoords, s.location?.coordinates);
+        const isRemoteShift = s.workMode === 'remote';
+        const distKm = isRemoteShift ? null : haversineDistanceKm(workerCoords, s.location?.coordinates);
         const masked = maskJobAddressForViewer(s, req.user, false);
         return {
           shiftId: String(s._id),
@@ -687,9 +754,12 @@ router.get('/active-shifts', protect, authorize('worker'), async (req, res) => {
           requiredSkill: s.tradeCategory,
           categoryGroup: s.categoryGroup || 'other',
           workFormat: s.workFormat || 'one_time',
+          workMode: s.workMode || 'on_site',
+          careerRestartFriendly: Boolean(s.careerRestartFriendly),
           timeSlot: s.timeSlot || '',
           isInHomeJob: Boolean(s.isInHomeJob),
           comfortPreference: s.comfortPreference || 'open_to_all',
+          pairFriendly: Boolean(s.pairFriendly),
           payAmount: s.payAmount,
           payType: s.payType,
           dailyWage: s.payAmount,
@@ -725,13 +795,25 @@ router.get('/active-shifts', protect, authorize('worker'), async (req, res) => {
 // =============================================================================
 router.get('/my-claimed-shifts', protect, authorize('worker'), async (req, res) => {
   try {
-    const shifts = await UrgentShift.find({ acceptedBy: req.user._id })
+    const shifts = await UrgentShift.find({
+      $or: [{ acceptedBy: req.user._id }, { safetyCancelledBy: req.user._id }],
+    })
       .sort({ createdAt: -1 })
-      .limit(20)
+      .limit(25)
       .populate('employerId', 'name role phone employerProfile employerSafetyStats')
       .lean();
 
-    const data = shifts.map((s) => maskJobAddressForViewer(s, req.user, true));
+    const data = shifts.map((s) => {
+      const isCancelledSafely =
+        Array.isArray(s.safetyCancelledBy) &&
+        s.safetyCancelledBy.some((id) => String(id) === String(req.user._id)) &&
+        String(s.acceptedBy || '') !== String(req.user._id);
+      const masked = maskJobAddressForViewer(s, req.user, !isCancelledSafely);
+      return {
+        ...masked,
+        isSafetyCancelledByMe: isCancelledSafely,
+      };
+    });
     return res.status(200).json({ success: true, count: data.length, shifts: data });
   } catch (err) {
     console.error('radar my-claimed-shifts error:', err);

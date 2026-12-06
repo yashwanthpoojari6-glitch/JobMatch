@@ -84,10 +84,24 @@ const applicationSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: {
-        values: ['pending', 'shortlisted', 'accepted', 'rejected', 'completed'],
+        values: ['pending', 'shortlisted', 'accepted', 'rejected', 'completed', 'cancelled_safety'],
         message: '{VALUE} is not a valid application status.',
       },
       default: 'pending',
+    },
+    safetyCancelled: {
+      type: Boolean,
+      default: false,
+    },
+    safetyCancelReason: {
+      type: String,
+      trim: true,
+      maxlength: 60,
+      default: '',
+    },
+    safetyCancelledAt: {
+      type: Date,
+      default: null,
     },
     coverNote: {
       type: String,
@@ -177,6 +191,35 @@ const applicationSchema = new mongoose.Schema(
       offerHistory: {
         type: [offerHistoryItemSchema],
         default: [],
+      },
+    },
+    pairWork: {
+      isPairApplication: {
+        type: Boolean,
+        default: false,
+      },
+      partnerName: {
+        type: String,
+        trim: true,
+        maxlength: 80,
+        default: '',
+      },
+      partnerPhone: {
+        type: String,
+        trim: true,
+        maxlength: 20,
+        default: '',
+      },
+      partnerUserId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
+        default: null,
+      },
+      partnerRelation: {
+        type: String,
+        trim: true,
+        maxlength: 40,
+        default: '',
       },
     },
     completedAt: {

@@ -7,7 +7,8 @@ import CollegeAutocompleteSelector from '../CollegeAutocompleteSelector';
 import LocationGpsField from './LocationGpsField';
 import ProfileAvatarUploader from './ProfileAvatarUploader';
 import DmPrivacyCard from './DmPrivacyCard';
-import { GENDER_OPTIONS } from '../../constants/tradeCategories';
+import EmergencyContactCard from './EmergencyContactCard';
+import { GENDER_OPTIONS, WORK_MODE_OPTIONS } from '../../constants/tradeCategories';
 import {
   DEGREE_CATEGORIES,
   GRADUATION_YEARS,
@@ -29,6 +30,7 @@ import {
   X,
   ArrowRight,
   CheckCircle2,
+  Sparkles,
 } from 'lucide-react';
 
 const AVAILABILITY_OPTIONS = [
@@ -56,8 +58,15 @@ export default function StudentProfileSection({
   const [phone, setPhone] = useState(user?.phone || '');
   const [email, setEmail] = useState(user?.email || '');
   const [bio, setBio] = useState(user?.bio || '');
+  const [emergencyName, setEmergencyName] = useState(user?.emergencyContact?.name || '');
+  const [emergencyPhone, setEmergencyPhone] = useState(user?.emergencyContact?.phone || '');
+  const [emergencyRelation, setEmergencyRelation] = useState(user?.emergencyContact?.relation || '');
   const [location, setLocation] = useState(user?.location || null);
   const [locationLabel, setLocationLabel] = useState(user?.locationLabel || '');
+  const [preferredWorkModes, setPreferredWorkModes] = useState(
+    Array.isArray(user?.preferredWorkModes) ? user.preferredWorkModes : []
+  );
+  const [isCareerRestart, setIsCareerRestart] = useState(Boolean(user?.isCareerRestart));
 
   // Academic Credentials
   const initCat = sp.programCategory || DEFAULT_CATEGORY;
@@ -92,8 +101,13 @@ export default function StudentProfileSection({
     setPhone(user.phone || '');
     setEmail(user.email || '');
     setBio(user.bio || '');
+    setEmergencyName(user.emergencyContact?.name || '');
+    setEmergencyPhone(user.emergencyContact?.phone || '');
+    setEmergencyRelation(user.emergencyContact?.relation || '');
     setLocation(user.location || null);
     setLocationLabel(user.locationLabel || '');
+    setPreferredWorkModes(Array.isArray(user.preferredWorkModes) ? user.preferredWorkModes : []);
+    setIsCareerRestart(Boolean(user.isCareerRestart));
   }
 
   const addSkillChip = () => {
@@ -119,7 +133,14 @@ export default function StudentProfileSection({
         phone: phone.replace(/\D/g, ''),
         email: email.trim().toLowerCase(),
         bio: bio.trim(),
+        emergencyContact: {
+          name: emergencyName.trim(),
+          phone: emergencyPhone.replace(/\D/g, ''),
+          relation: emergencyRelation.trim(),
+        },
         locationLabel: locationLabel.trim(),
+        preferredWorkModes,
+        isCareerRestart: Boolean(isCareerRestart),
         programCategory,
         degreeTitle,
         specialization,
@@ -269,6 +290,81 @@ export default function StudentProfileSection({
               placeholder={t('profile.studentBioPlaceholder', 'Tell recruiters about your coding journey, interests, hackathons, or projects...')}
               className="w-full resize-none rounded-xl bg-[#F4F2ED] border border-stone-200/90 p-3 text-sm text-stone-800 outline-none focus:bg-white focus:border-emerald-700"
             />
+          </div>
+
+          <EmergencyContactCard
+            name={emergencyName}
+            phone={emergencyPhone}
+            relation={emergencyRelation}
+            onNameChange={setEmergencyName}
+            onPhoneChange={setEmergencyPhone}
+            onRelationChange={setEmergencyRelation}
+          />
+
+          {/* Work Mode & Career Restart Preferences */}
+          <div className="space-y-3 rounded-2xl border border-stone-200/80 bg-[#F4F2ED]/60 p-3.5">
+            <div>
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wide text-stone-600">
+                {t('workMode.preferredLabel', 'Preferred Work Mode')}
+              </label>
+              <p className="mb-1.5 text-[11px] text-stone-500">
+                {t('workMode.preferredHint', 'Select all work modes you are comfortable with.')}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {WORK_MODE_OPTIONS.map((modeOpt) => {
+                  const active = preferredWorkModes.includes(modeOpt.value);
+                  return (
+                    <button
+                      key={modeOpt.value}
+                      type="button"
+                      onClick={() =>
+                        setPreferredWorkModes((prev) =>
+                          prev.includes(modeOpt.value)
+                            ? prev.filter((m) => m !== modeOpt.value)
+                            : [...prev, modeOpt.value]
+                        )
+                      }
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                        active
+                          ? modeOpt.value === 'remote'
+                            ? 'border-indigo-700 bg-indigo-50 text-indigo-900 shadow-2xs'
+                            : 'border-emerald-700 bg-emerald-50 text-emerald-900 shadow-2xs'
+                          : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                      }`}
+                    >
+                      {t(modeOpt.labelKey, modeOpt.fallback)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/50 px-3.5 py-2.5">
+              <div className="flex items-start gap-2">
+                <Sparkles className="h-4 w-4 shrink-0 text-emerald-700 mt-0.5" />
+                <div>
+                  <p className="text-xs font-bold text-stone-800">
+                    {t('careerRestart.profileToggle', 'Returning After a Career Break')}
+                  </p>
+                  <p className="text-[11px] text-stone-500">
+                    {t('careerRestart.profileHint', 'Optional — helps match you with welcoming, flexible roles.')}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCareerRestart((v) => !v)}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${
+                  isCareerRestart ? 'bg-emerald-600' : 'bg-stone-300'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
+                    isCareerRestart ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
           </div>
         </div>
 

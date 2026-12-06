@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const {
   CATEGORY_GROUP_IDS,
   WORK_FORMATS,
+  WORK_MODES,
   COMFORT_PREFERENCES,
 } = require('../utils/tradeCategories');
 
@@ -33,6 +34,17 @@ const urgentShiftSchema = new mongoose.Schema({
     enum: WORK_FORMATS,
     default: 'one_time',
   },
+  workMode: {
+    type: String,
+    enum: WORK_MODES,
+    default: 'on_site',
+    index: true,
+  },
+  careerRestartFriendly: {
+    type: Boolean,
+    default: false,
+    index: true,
+  },
   isInHomeJob: {
     type: Boolean,
     default: false,
@@ -41,6 +53,10 @@ const urgentShiftSchema = new mongoose.Schema({
     type: String,
     enum: COMFORT_PREFERENCES,
     default: 'open_to_all',
+  },
+  pairFriendly: {
+    type: Boolean,
+    default: false,
   },
   timeSlot: {
     type: String,
@@ -102,6 +118,16 @@ const urgentShiftSchema = new mongoose.Schema({
     ref: 'User',
     default: null,
   },
+  safetyFlagged: {
+    type: Boolean,
+    default: false,
+  },
+  safetyCancelledBy: [
+    {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+  ],
   createdAt: {
     type: Date,
     default: Date.now,

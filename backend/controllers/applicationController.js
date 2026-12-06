@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const Application = require('../models/Application');
 const JobPost = require('../models/JobPost');
 const User = require('../models/User');
@@ -103,18 +104,98 @@ const appendOfferHistory = (negotiation, entry) => {
   negotiation.offerHistory = next.slice(-20);
 };
 
-const claimShiftSlotAtomically = async (jobId) => {
-  const updatedJob = await JobPost.findOneAndUpdate(
-    {
-      _id: jobId,
-      status: 'open',
-      $expr: {
-        $lt: [{ $ifNull: ['$hiredCount', 0] }, { $ifNull: ['$workersNeeded', 1] }],
+const parsePairWorkPayload = async (rawBody = {}) => {
+  let src = rawBody?.pairWork;
+  if (typeof src === 'string') {
+    try {
+      src = JSON.parse(src);
+    } catch {
+      return { error: 'Invalid pairWork payload format.' };
+    }
+  }
+  if (!src || typeof src !== 'object') {
+    return { provided: false, data: null };
+  }
+
+  const isPairApplication = src.isPairApplication === true || src.isPairApplication === 'true';
+  if (!isPairApplication) {
+    return {
+      provided: true,
+      data: {
+        isPairApplication: false,
+        partnerName: '',
+        partnerPhone: '',
+        partnerUserId: null,
+        partnerRelation: '',
       },
+    };
+  }
+
+  const partnerName = typeof src.partnerName === 'string' ? src.partnerName.trim().slice(0, 80) : '';
+  const partnerRelation =
+    typeof src.partnerRelation === 'string' ? src.partnerRelation.trim().slice(0, 40) : '';
+  let partnerPhone = '';
+  if (typeof src.partnerPhone === 'string' && src.partnerPhone.trim()) {
+    partnerPhone = src.partnerPhone.trim().replace(/[^\d+]/g, '').slice(0, 20);
+  }
+
+  let partnerUserId = null;
+  if (src.partnerUserId && mongoose.Types.ObjectId.isValid(src.partnerUserId)) {
+    const found = await User.findById(src.partnerUserId).select('name role').lean();
+    if (!found || found.role === 'admin') {
+      return { error: 'Invalid JobMatch partner account.' };
+    }
+    partnerUserId = found._id;
+  }
+
+  if (!partnerName && !partnerUserId) {
+    return { error: 'Please provide your partner name when applying as a pair.' };
+  }
+
+  return {
+    provided: true,
+    data: {
+      isPairApplication: true,
+      partnerName,
+      partnerPhone,
+      partnerUserId,
+      partnerRelation,
     },
-    { $inc: { hiredCount: 1 } },
-    { new: true }
-  );
+  };
+};
+
+const claimShiftSlotAtomically = async (jobId, isPair = false) => {
+  let updatedJob = null;
+  if (isPair) {
+    updatedJob = await JobPost.findOneAndUpdate(
+      {
+        _id: jobId,
+        status: 'open',
+        workersNeeded: { $gte: 2 },
+        $expr: {
+          $lte: [
+            { $add: [{ $ifNull: ['$hiredCount', 0] }, 2] },
+            { $ifNull: ['$workersNeeded', 1] },
+          ],
+        },
+      },
+      { $inc: { hiredCount: 2 } },
+      { new: true }
+    );
+  }
+  if (!updatedJob) {
+    updatedJob = await JobPost.findOneAndUpdate(
+      {
+        _id: jobId,
+        status: 'open',
+        $expr: {
+          $lt: [{ $ifNull: ['$hiredCount', 0] }, { $ifNull: ['$workersNeeded', 1] }],
+        },
+      },
+      { $inc: { hiredCount: 1 } },
+      { new: true }
+    );
+  }
 
   if (!updatedJob) {
     return { ok: false, job: null, autoClosed: false };
@@ -231,6 +312,12 @@ const applyForJob = async (req, res) => {
       resumeFileName = applicant?.resumeFileName || (resumeUrl ? 'Resume.pdf' : '');
     }
 
+    // ------ Parse Optional Pair-Work Payload --------------------------------
+    const parsedPair = await parsePairWorkPayload(req.body);
+    if (parsedPair.error) {
+      return res.status(400).json({ success: false, message: parsedPair.error });
+    }
+
     // ------ Parse Optional Custom Offer / Negotiation Terms -----------------
     const parsedOffer = parseOfferPayload(req.body, 'per_day');
     if (parsedOffer.error) {
@@ -285,15 +372,19 @@ const applyForJob = async (req, res) => {
       resumeUrl,
       resumeFileName,
       negotiation: negotiationData,
+      ...(parsedPair.data ? { pairWork: parsedPair.data } : {}),
     });
 
-    if (useCustomOffer) {
+    if (useCustomOffer || parsedPair.data?.isPairApplication) {
       const jobTitle = job.title || job.requiredSkill || 'Shift';
-      const snippet = formatOfferSnippet(parsedOffer);
+      const snippet = useCustomOffer ? formatOfferSnippet(parsedOffer) : '';
       const actorName = req.user.name || 'An applicant';
+      const pairNote = parsedPair.data?.isPairApplication
+        ? ` as a pair with ${parsedPair.data.partnerName || 'a partner'}`
+        : '';
       const notifMsg = snippet
-        ? `${actorName} sent a custom offer (${snippet}) for ${jobTitle}`
-        : `${actorName} proposed custom terms for ${jobTitle}`;
+        ? `${actorName} applied${pairNote} (${snippet}) for ${jobTitle}`
+        : `${actorName} applied${pairNote} for ${jobTitle}`;
       await createAndEmitNotification({
         io: req.app.get('io'),
         recipientId: job.employer,
@@ -350,7 +441,11 @@ const getEmployerApplications = async (req, res) => {
         'worker',
         'name phone avatarUrl role gender resumeUrl resumeFileName resumeUpdatedAt workerProfile studentProfile'
       )
-      .populate('job', 'requiredSkill dailyWage payUnit workFormat timeSlot categoryGroup title status workersNeeded hiredCount shiftTiming payoutFrequency')
+      .populate(
+        'pairWork.partnerUserId',
+        'name role avatarUrl workerProfile.isVerifiedWorker'
+      )
+      .populate('job', 'requiredSkill dailyWage payUnit workFormat timeSlot categoryGroup title status workersNeeded hiredCount pairFriendly shiftTiming payoutFrequency')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limitNum)
@@ -378,8 +473,17 @@ const getEmployerApplications = async (req, res) => {
         app.worker,
         appsByWorker[String(app.worker._id)] || []
       );
+      const safePartnerUser =
+        app.pairWork?.partnerUserId?.role === 'admin' ? null : app.pairWork?.partnerUserId || null;
       return {
         ...app,
+        status: app.status === 'cancelled_safety' ? 'cancelled' : app.status,
+        safetyCancelled: undefined,
+        safetyCancelReason: undefined,
+        safetyCancelledAt: undefined,
+        ...(app.pairWork
+          ? { pairWork: { ...app.pairWork, partnerUserId: safePartnerUser } }
+          : {}),
         performanceScore: sc ? sc.overallScore : 0,
         performanceTier: sc ? sc.tier : 'Rising',
         worker: {
@@ -458,8 +562,13 @@ const updateApplicationStatus = async (req, res) => {
     if (status === 'accepted') {
       const job = await JobPost.findById(application.job);
       if (job) {
-        job.hiredCount = (job.hiredCount || 0) + 1;
         targetNeeded = job.workersNeeded || 1;
+        const remainingSlots = Math.max(0, targetNeeded - (job.hiredCount || 0));
+        const slotsToCount =
+          Boolean(application.pairWork?.isPairApplication) && targetNeeded >= 2 && remainingSlots >= 2
+            ? 2
+            : 1;
+        job.hiredCount = Math.min(targetNeeded, (job.hiredCount || 0) + slotsToCount);
         currentHired = job.hiredCount;
 
         if (job.hiredCount >= targetNeeded && job.status === 'open') {
@@ -807,7 +916,10 @@ const updateApplicantOffer = async (req, res) => {
         });
       }
 
-      const claimed = await claimShiftSlotAtomically(job._id);
+      const claimed = await claimShiftSlotAtomically(
+        job._id,
+        Boolean(application.pairWork?.isPairApplication)
+      );
       if (!claimed.ok) {
         return res.status(409).json({
           success: false,
@@ -907,40 +1019,50 @@ const updateApplicantOffer = async (req, res) => {
       });
     }
 
-    // Default: Propose or update offer by applicant
+    // Default: Propose or update offer / pair details by applicant
+    const parsedPair = await parsePairWorkPayload(req.body);
+    if (parsedPair.error) {
+      return res.status(400).json({ success: false, message: parsedPair.error });
+    }
     const parsedOffer = parseOfferPayload(req.body, application.negotiation.payUnit || 'per_day');
     if (parsedOffer.error) {
       return res.status(400).json({ success: false, message: parsedOffer.error });
     }
-    if (!parsedOffer.hasAnyTerm) {
+    if (!parsedOffer.hasAnyTerm && !parsedPair.provided) {
       return res.status(400).json({
         success: false,
         message: 'Please provide at least one term (pay, time window, start date, or note).',
       });
     }
 
+    if (parsedPair.provided && parsedPair.data) {
+      application.pairWork = parsedPair.data;
+    }
+
     const neg = application.negotiation;
     const hadOffer = Boolean(neg.hasCustomOffer);
-    neg.hasCustomOffer = true;
-    neg.proposedPay = parsedOffer.proposedPay;
-    neg.payUnit = parsedOffer.payUnit;
-    neg.proposedTimeWindow = parsedOffer.proposedTimeWindow;
-    neg.proposedStartDate = parsedOffer.proposedStartDate;
-    neg.customTerms = parsedOffer.customTerms;
-    neg.negotiationStatus = 'pending_employer';
-    neg.lastUpdatedBy = 'applicant';
-    neg.declineReason = '';
+    if (parsedOffer.hasAnyTerm) {
+      neg.hasCustomOffer = true;
+      neg.proposedPay = parsedOffer.proposedPay;
+      neg.payUnit = parsedOffer.payUnit;
+      neg.proposedTimeWindow = parsedOffer.proposedTimeWindow;
+      neg.proposedStartDate = parsedOffer.proposedStartDate;
+      neg.customTerms = parsedOffer.customTerms;
+      neg.negotiationStatus = 'pending_employer';
+      neg.lastUpdatedBy = 'applicant';
+      neg.declineReason = '';
 
-    appendOfferHistory(neg, {
-      actorRole: 'applicant',
-      actorId: req.user._id,
-      proposedPay: parsedOffer.proposedPay,
-      payUnit: parsedOffer.payUnit,
-      proposedTimeWindow: parsedOffer.proposedTimeWindow,
-      proposedStartDate: parsedOffer.proposedStartDate,
-      customTerms: parsedOffer.customTerms,
-      action: hadOffer ? 'updated' : 'proposed',
-    });
+      appendOfferHistory(neg, {
+        actorRole: 'applicant',
+        actorId: req.user._id,
+        proposedPay: parsedOffer.proposedPay,
+        payUnit: parsedOffer.payUnit,
+        proposedTimeWindow: parsedOffer.proposedTimeWindow,
+        proposedStartDate: parsedOffer.proposedStartDate,
+        customTerms: parsedOffer.customTerms,
+        action: hadOffer ? 'updated' : 'proposed',
+      });
+    }
 
     await application.save();
 
@@ -1017,7 +1139,10 @@ const decideApplicationOffer = async (req, res) => {
     const empName = req.user.employerProfile?.companyName || req.user.name || 'Employer';
 
     if (action === 'accept') {
-      const claimed = await claimShiftSlotAtomically(job._id);
+      const claimed = await claimShiftSlotAtomically(
+        job._id,
+        Boolean(application.pairWork?.isPairApplication)
+      );
       if (!claimed.ok) {
         return res.status(409).json({
           success: false,

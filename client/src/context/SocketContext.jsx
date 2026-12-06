@@ -45,6 +45,7 @@ export function SocketProvider({ children }) {
   const [acceptedShiftAlerts, setAcceptedShiftAlerts] = useState([]);
   const [lastWorkerAvailabilityEvent, setLastWorkerAvailabilityEvent] = useState(null);
   const [lastWorkerRadarUpdate, setLastWorkerRadarUpdate] = useState(null);
+  const [adminSosAlerts, setAdminSosAlerts] = useState([]);
   const toastTimersRef = useRef(new Map());
 
   const dismissNotificationToast = useCallback((toastId) => {
@@ -318,6 +319,15 @@ export function SocketProvider({ children }) {
       setLastWorkerRadarUpdate({ ...payload, receivedAt: Date.now() });
     });
 
+    sock.on('admin_sos_alert', (payload) => {
+      if (!payload || !payload._id) return;
+      playRadarAlertChime();
+      setAdminSosAlerts((prev) => {
+        const filtered = prev.filter((item) => String(item._id) !== String(payload._id));
+        return [payload, ...filtered].slice(0, 20);
+      });
+    });
+
     queueMicrotask(() => {
       if (!cancelled) setSocket(sock);
     });
@@ -356,6 +366,8 @@ export function SocketProvider({ children }) {
         dismissAcceptedShiftAlert,
         lastWorkerAvailabilityEvent: isAuthed ? lastWorkerAvailabilityEvent : null,
         lastWorkerRadarUpdate: isAuthed ? lastWorkerRadarUpdate : null,
+        adminSosAlerts: isAuthed ? adminSosAlerts : [],
+        setAdminSosAlerts,
         joinEmployerRadarCity,
       }}
     >

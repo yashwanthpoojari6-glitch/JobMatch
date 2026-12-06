@@ -12,6 +12,7 @@ const CATEGORY_GROUPS = [
       'Housekeeping & Cleaning',
       'Deep Cleaning',
       'Laundry & Ironing',
+      'Home Tiffin & Catering',
     ],
   },
   {
@@ -28,8 +29,10 @@ const CATEGORY_GROUPS = [
     label: 'Personal & Skilled Services',
     trades: [
       'Tailoring & Stitching',
+      'Tailoring from Home',
       'Salon & Mehendi Artist',
       'Home Tutor',
+      'Online / Home Tutor',
       'Office & Reception Assistant',
     ],
   },
@@ -55,6 +58,7 @@ const CATEGORY_GROUP_IDS = [
 ];
 
 const WORK_FORMATS = ['one_time', 'part_time_daily', 'monthly_recurring'];
+const WORK_MODES = ['on_site', 'home_based', 'remote'];
 const PAY_UNITS = ['per_day', 'per_hour', 'per_shift', 'per_month', 'fixed'];
 const PREFERRED_SHIFT_TIMES = ['any', 'morning', 'daytime_only', 'evening'];
 const IN_HOME_ALLOWED_GROUPS = ['home_kitchen', 'care_support', 'personal_services'];
@@ -108,6 +112,8 @@ const LEGACY_GROUP_KEYWORDS = {
     'laundry',
     'iron',
     'dish',
+    'tiffin',
+    'catering',
   ],
   care_support: [
     'child',
@@ -196,6 +202,7 @@ module.exports = {
   CATEGORY_GROUPS,
   CATEGORY_GROUP_IDS,
   WORK_FORMATS,
+  WORK_MODES,
   PAY_UNITS,
   PREFERRED_SHIFT_TIMES,
   IN_HOME_ALLOWED_GROUPS,

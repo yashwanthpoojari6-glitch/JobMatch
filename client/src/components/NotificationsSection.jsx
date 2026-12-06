@@ -75,6 +75,10 @@ function getNotifTypeMeta(type) {
       return { Icon: Handshake, cls: 'bg-rose-50 text-rose-500 border-rose-200' };
     case 'safety_report':
       return { Icon: ShieldAlert, cls: 'bg-rose-50 text-rose-600 border-rose-200' };
+    case 'sos_alert':
+      return { Icon: ShieldAlert, cls: 'bg-rose-600 text-white border-rose-700' };
+    case 'shift_cancelled':
+      return { Icon: X, cls: 'bg-amber-50 text-amber-700 border-amber-200' };
     default:
       return { Icon: Bell, cls: 'bg-slate-100 text-slate-600 border-slate-200' };
   }

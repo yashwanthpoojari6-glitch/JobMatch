@@ -741,6 +741,9 @@ router.get('/:userId/profile', protect, async (req, res) => {
           avatarUrl: target.avatarUrl || '',
           avatar: target.avatarUrl || '',
           gender: null,
+          preferredWorkModes: [],
+          isCareerRestart: false,
+          hasEShramCard: false,
           isPrivate: true,
           isPrivateAccount: true,
           followersCount,
@@ -807,6 +810,14 @@ router.get('/:userId/profile', protect, async (req, res) => {
         avatarUrl: target.avatarUrl || '',
         avatar: target.avatarUrl || '',
         gender: getPublicGender(target),
+        preferredWorkModes:
+          target.role === 'admin'
+            ? []
+            : Array.isArray(target.preferredWorkModes)
+              ? target.preferredWorkModes
+              : [],
+        isCareerRestart: target.role === 'admin' ? false : Boolean(target.isCareerRestart),
+        hasEShramCard: target.role === 'admin' ? false : Boolean(target.hasEShramCard),
         bio: target.role === 'admin' ? 'Official JobMatch Platform Administrator' : target.bio || wp.bio || '',
         isPrivate: isPriv,
         isPrivateAccount: isPriv,

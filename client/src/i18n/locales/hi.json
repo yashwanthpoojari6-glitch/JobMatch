@@ -500,7 +500,10 @@
     "Salon & Mehendi Artist": "सैलून और मेहंदी कलाकार",
     "Home Tutor": "होम ट्यूटर (शिक्षक)",
     "Office & Reception Assistant": "ऑफिस और रिसेप्शन सहायक",
-    "Delivery & Driver": "डिलीवरी और ड्राइवर"
+    "Delivery & Driver": "डिलीवरी और ड्राइवर",
+    "Home Tiffin & Catering": "घर से टिफिन और केटरिंग",
+    "Tailoring from Home": "घर से सिलाई-कढ़ाई",
+    "Online / Home Tutor": "ऑनलाइन / होम ट्यूटर"
   },
   "sidebar": {
     "workspace": "कार्यक्षेत्र",
@@ -1086,7 +1089,9 @@
       "offerCountered": "काउंटर-ऑफर",
       "offerAccepted": "ऑफर स्वीकृत",
       "offerDeclined": "ऑफर अस्वीकृत",
-      "safetyReport": "सुरक्षा रिपोर्ट"
+      "safetyReport": "सुरक्षा रिपोर्ट",
+      "sosAlert": "आपातकालीन SOS अलर्ट",
+      "shiftCancelled": "शिफ्ट रद्द की गई"
     }
   },
   "privacy": {
@@ -1810,7 +1815,9 @@
       "unsafe_location": "असुरक्षित स्थान / परिस्थितियां",
       "wage_theft": "वेतन न देना / मजदूरी चोरी",
       "fake_listing": "नकली / भ्रामक पोस्ट",
-      "other": "अन्य सुरक्षा चिंता"
+      "other": "अन्य सुरक्षा चिंता",
+      "uncomfortable_behavior": "असहज व्यवहार",
+      "misleading_job": "भ्रामक नौकरी विवरण"
     },
     "reportDetailsLabel": "क्या हुआ बताएं (वैकल्पिक)",
     "reportDetailsPlaceholder": "तारीख, व्यवहार या स्थान से जुड़ी महत्वपूर्ण जानकारी लिखें...",
@@ -1833,7 +1840,67 @@
     "reporterLabel": "रिपोर्टकर्ता",
     "blockedBadge": "ब्लॉक किया गया",
     "claimedShiftsTitle": "पक्की की गई अर्जेंट शिफ्ट्स ({{count}})",
-    "blockedBannerDesc": "इस उपयोगकर्ता के साथ संदेश भेजना और कॉल करना अक्षम है।"
+    "blockedBannerDesc": "इस उपयोगकर्ता के साथ संदेश भेजना और कॉल करना अक्षम है।",
+    "sos": {
+      "emergencyContactTitle": "आपातकालीन संपर्क (निजी)",
+      "emergencyContactPrivacy": "पूरी तरह निजी — केवल आपके 1-टैप WhatsApp SOS और एडमिन आपातकालीन सहायता के लिए उपयोग होता है।",
+      "contactNameLabel": "संपर्क का नाम",
+      "contactNamePlaceholder": "जैसे माता, पति, भाई",
+      "contactPhoneLabel": "संपर्क फ़ोन नंबर",
+      "contactRelationLabel": "रिश्ता (वैकल्पिक)",
+      "contactRelationPlaceholder": "जैसे माता, पति, बहन",
+      "checkInBtn": "चेक-इन (शिफ्ट शुरू)",
+      "checkingIn": "चेक-इन हो रहा है...",
+      "checkedInTimer": "चेक-इन · {{elapsed}}",
+      "checkedOutBtn": "सुरक्षित चेक-आउट",
+      "checkingOut": "चेक-आउट हो रहा है...",
+      "checkedOutBadge": "सुरक्षित चेक-आउट हो गया",
+      "tellFamilySafeBtn": "परिवार को बताएं कि मैं सुरक्षित हूं",
+      "sosBtn": "SOS",
+      "sosActiveBtn": "SOS सक्रिय — आपातकालीन मदद",
+      "modalTitle": "आपातकालीन शिफ्ट SOS",
+      "modalSub": "JobMatch एडमिन को तुरंत अलर्ट करें और अपने आपातकालीन संपर्क को लाइव GPS भेजें।",
+      "noteLabel": "त्वरित आपातकालीन नोट (वैकल्पिक)",
+      "notePlaceholder": "जैसे साइट पर असुरक्षित महसूस हो रहा है, तुरंत कॉल करें...",
+      "sendSosNowBtn": "अभी SOS अलर्ट भेजें",
+      "sendingSos": "SOS और GPS भेजा जा रहा है...",
+      "sosSentTitle": "SOS भेजा गया — एडमिन को सूचना मिली",
+      "sosSentDesc": "आपका आपातकालीन अलर्ट और शिफ्ट विवरण दर्ज कर लिया गया है। अभी नीचे दिए बटन का उपयोग करें:",
+      "whatsappSosBtn": "WhatsApp पर लाइव GPS भेजें",
+      "call112Btn": "112 पर कॉल करें (आपातकाल)",
+      "call181Btn": "181 पर कॉल करें (महिला हेल्पलाइन)",
+      "whatsappSosTemplate": "🚨 तुरंत मदद चाहिए 🚨\nमैंने अपनी JobMatch शिफ्ट पर SOS भेजा है।\nकाम: {{title}}\nनियोक्ता: {{employer}}\nपता: {{address}}",
+      "whatsappGpsLine": "मेरा लाइव GPS पिन: {{mapUrl}}",
+      "whatsappSafeTemplate": "✅ सुरक्षित चेक-आउट अपडेट\nमैंने अपनी JobMatch शिफ्ट सुरक्षित रूप से पूरी कर ली है।\nकाम: {{title}}\nनियोक्ता: {{employer}}",
+      "adminStickyBanner": "आपातकाल: {{count}} सक्रिय शिफ्ट SOS अलर्ट पर तुरंत ध्यान दें",
+      "adminViewNowBtn": "लाइव SOS अलर्ट खोलें",
+      "adminLiveSectionTitle": "लाइव SOS अलर्ट",
+      "adminLiveSectionSub": "लाइव GPS और आपातकालीन संपर्क के साथ सक्रिय वर्कर और छात्र आपातकाल।",
+      "noActiveSos": "कोई सक्रिय या हाल का SOS अलर्ट नहीं है।",
+      "statusActive": "SOS सक्रिय",
+      "statusResolved": "हल हो गया",
+      "openGpsPinBtn": "Google Maps में GPS पिन खोलें",
+      "markResolvedBtn": "हल चिह्नित करें",
+      "resolutionNotePlaceholder": "समाधान नोट (जैसे वर्कर से बात हुई, सुरक्षित)...",
+      "emergencyContactRow": "आपातकालीन संपर्क",
+      "noEmergencySaved": "सहेजा नहीं गया",
+      "shiftLocationRow": "शिफ्ट स्थान",
+      "triggeredAtRow": "अलर्ट समय"
+    },
+    "cancel": {
+      "triggerBtn": "रद्द करें — असुरक्षित / असहज",
+      "modalTitle": "जीरो-पेनल्टी सेफ्टी कैंसिल",
+      "zeroPenaltyBadge": "कोई दंड नहीं: आपका विश्वसनीयता स्कोर 100% सुरक्षित है।",
+      "selectReasonLabel": "आप यह शिफ्ट क्यों रद्द कर रहे हैं?",
+      "detailsLabel": "अतिरिक्त विवरण (वैकल्पिक)",
+      "detailsPlaceholder": "हमारी एडमिन सुरक्षा टीम के लिए कोई जानकारी लिखें (नियोक्ता को कभी नहीं दिखाया जाएगा)...",
+      "blockEmployerLabel": "इस नियोक्ता को मुझे संदेश भेजने से ब्लॉक करें",
+      "confirmBtn": "सुरक्षित रूप से शिफ्ट रद्द करें",
+      "cancelling": "सुरक्षित रूप से रद्द हो रहा है...",
+      "cancelledSafelyBadge": "सुरक्षित रद्द · स्कोर सुरक्षित",
+      "successToast": "शिफ्ट सुरक्षित रूप से रद्द हो गई। आपका विश्वसनीयता स्कोर प्रभावित नहीं हुआ।",
+      "adminPill": "सेफ्टी कैंसिल"
+    }
   },
   "landing": {
     "featureHyperlocalDesc": "लाइव GPS दूरी के साथ होम कुक, दर्जी, केयरगिवर, इलेक्ट्रीशियन, प्लंबर और स्थानीय सेवा कर्मियों के लिए तुरंत मिलान।"
@@ -1847,5 +1914,99 @@
     "other": "अन्य",
     "preferNotToSay": "बताना नहीं चाहते",
     "prefer_not_to_say": "बताना नहीं चाहते"
+  },
+  "pairWork": {
+    "toggleLabel": "पेयर-फ्रेंडली (2 वर्कर साथ आ सकते हैं)",
+    "toggleHint": "दो मित्रों, परिवार के सदस्यों या सहकर्मियों को एक साथ आवेदन करने की अनुमति दें।",
+    "badgeShort": "पेयर-फ्रेंडली (2)",
+    "filterPill": "पेयर-फ्रेंडली",
+    "applyToggleLabel": "पार्टनर साथ लाएं / जोड़ी में आवेदन करें",
+    "applyToggleSub": "घरेलू या 2-वर्कर शिफ्ट के लिए बेहतरीन — मित्र या परिवार के सदस्य के साथ आवेदन करें।",
+    "partnerNameLabel": "पार्टनर का पूरा नाम *",
+    "partnerNamePlaceholder": "जैसे सुनीता देवी",
+    "partnerNameRequiredErr": "जोड़ी में आवेदन करते समय कृपया अपने पार्टनर का नाम लिखें।",
+    "partnerRelationLabel": "रिश्ता / संबंध",
+    "relations": {
+      "friend": "मित्र",
+      "sisterFamily": "बहन / परिवार",
+      "coworker": "सहकर्मी"
+    },
+    "partnerPhoneLabel": "पार्टनर का फ़ोन (वैकल्पिक)",
+    "partnerPhonePlaceholder": "वैकल्पिक 10-अंकीय नंबर",
+    "employerPairBanner": "जोड़ी के रूप में आवेदन (2 वर्कर)",
+    "verifiedOnJobMatch": "JobMatch पर सत्यापित",
+    "myAppPairBadge": "पेयर आवेदन · {{partnerName}} के साथ"
+  },
+  "workMode": {
+    "label": "कार्य मोड (Work Mode)",
+    "onSite": "ऑन-साइट",
+    "homeBased": "घर-आधारित",
+    "homeBasedLocal": "घर से (स्थानीय)",
+    "remoteWfh": "रिमोट / WFH",
+    "wfhFilter": "वर्क फ्रॉम होम",
+    "remoteNoAddressNote": "रिमोट भूमिका — किसी भौतिक स्थान पर जाने की आवश्यकता नहीं",
+    "preferredLabel": "पसंदीदा कार्य मोड",
+    "preferredHint": "वे सभी कार्य मोड चुनें जिनमें आप सहज हैं।"
+  },
+  "careerRestart": {
+    "label": "करियर रीस्टार्ट फ्रेंडली",
+    "helperNote": "करियर ब्रेक के बाद लौटने वाले आवेदकों का स्वागत है",
+    "badge": "करियर रीस्टार्ट फ्रेंडली",
+    "profileToggle": "करियर ब्रेक के बाद वापसी",
+    "profileHint": "वैकल्पिक — आपको सहयोगी और लचीली भूमिकाओं से जोड़ने में मदद करता है।"
+  },
+  "welfare": {
+    "cardTitle": "कामगार सुरक्षा, लाभ और अधिकार",
+    "cardSubtitle": "सरकारी योजनाएं, कार्यस्थल सुरक्षा और 1-टैप हेल्पलाइन",
+    "studentCardTitle": "कार्यस्थल सुरक्षा और अधिकार (POSH · हेल्पलाइन)",
+    "studentCardSubtitle": "POSH कानून, SHe-Box पोर्टल और 24/7 आपातकालीन नंबर",
+    "sidebarBtn": "लाभ और अधिकार",
+    "openGuideBtn": "अधिकार गाइड खोलें",
+    "modalTitle": "कामगार सुरक्षा, लाभ और अधिकार",
+    "modalSubtitle": "सत्यापित भारत सरकार के पोर्टल और 1-टैप आपातकालीन हेल्पलाइन",
+    "officialPortalNote": "भारत सरकार की आधिकारिक वेबसाइट नए टैब में खुलेगी।",
+    "tabs": {
+      "eshram": "ई-श्रम (e-Shram)",
+      "ayushman": "आयुष्मान भारत",
+      "posh": "POSH और SHe-Box",
+      "helplines": "हेल्पलाइन और अधिकार"
+    },
+    "eshram": {
+      "title": "ई-श्रम (e-Shram) — असंगठित और गिग वर्कर कार्ड",
+      "desc": "असंगठित, घरेलू, निर्माण और गिग/प्लेटफ़ॉर्म कामगारों के लिए भारत सरकार का मुफ़्त राष्ट्रीय पहचान कार्ड, जिससे सरकारी कल्याण और सामाजिक सुरक्षा योजनाओं का लाभ मिलता है।",
+      "docsTitle": "पंजीकरण के लिए ज़रूरी दस्तावेज़",
+      "docAadhaar": "आधार नंबर",
+      "docMobile": "आधार से जुड़ा मोबाइल नंबर (या नज़दीकी CSC केंद्र जाएं)",
+      "portalBtn": "ई-श्रम पोर्टल खोलें (eshram.gov.in)",
+      "helplineBtn": "ई-श्रम हेल्पडेस्क पर कॉल करें (14434)"
+    },
+    "ayushman": {
+      "title": "आयुष्मान भारत — PM-JAY स्वास्थ्य बीमा",
+      "desc": "पात्र परिवारों को पूरे भारत के सरकारी और सूचीबद्ध निजी अस्पतालों में प्रति वर्ष ₹5 लाख तक का मुफ़्त कैशलेस इलाज मिलता है।",
+      "checkBtn": "पात्रता जांचें / कार्ड डाउनलोड करें",
+      "infoBtn": "आधिकारिक PM-JAY वेबसाइट देखें",
+      "helplineBtn": "24/7 आयुष्मान हेल्पलाइन पर कॉल करें (14555)"
+    },
+    "posh": {
+      "title": "POSH कानून (2013) और SHe-Box पोर्टल",
+      "highlight": "भारत का POSH कानून संगठित और असंगठित दोनों कार्यस्थलों पर महिलाओं की रक्षा करता है — जिसमें घरेलू कामगार, घर से काम करने वाली महिलाएं, गिग वर्कर और इंटर्न शामिल हैं।",
+      "desc": "आपको सुरक्षित और सम्मानजनक कार्यस्थल का कानूनी अधिकार है। किसी भी उत्पीड़न के खिलाफ आप सीधे भारत सरकार के SHe-Box पोर्टल पर ऑनलाइन शिकायत दर्ज कर सकती हैं।",
+      "portalBtn": "SHe-Box शिकायत पोर्टल खोलें"
+    },
+    "helplines": {
+      "emergencyTitle": "1-टैप आपातकालीन हेल्पलाइन",
+      "call112": "112 पर कॉल करें — राष्ट्रीय आपातकाल",
+      "call181": "181 पर कॉल करें — महिला हेल्पलाइन",
+      "platformTitle": "JobMatch पर आपके अधिकार",
+      "rightAddress": "शिफ्ट कन्फर्म होने तक आपका सटीक पता गोपनीय रहता है।",
+      "rightSafetyCancel": "ज़िरो-पेनल्टी सेफ्टी कैंसल — असुरक्षित शिफ्ट छोड़ने पर स्कोर सुरक्षित रहता है।",
+      "rightAntiRetaliation": "बदले की कार्रवाई से सुरक्षा — एडमिन रिपोर्ट की जांच कर दोषी को ब्लॉक करते हैं।",
+      "rightTransparentPay": "स्पष्ट और तय भुगतान — पारदर्शी वेतन और लिखित ऑफर।"
+    },
+    "eshramProfile": {
+      "toggleLabel": "मेरे पास ई-श्रम (e-Shram) कार्ड है",
+      "toggleHint": "वैकल्पिक — हम कभी आपका आधार या ई-श्रम नंबर नहीं मांगते और न ही स्टोर करते हैं।",
+      "badge": "ई-श्रम पंजीकृत"
+    }
   }
 }

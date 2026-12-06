@@ -5,6 +5,7 @@ import {
   ActivityTimelineCard,
   AvailabilityProgressCard,
 } from './BentoWidgets';
+import WorkerWelfareCard from '../WorkerWelfareCard';
 
 export default function StudentOverview({
   profile = {},
@@ -293,6 +294,8 @@ export default function StudentOverview({
               ))}
             </div>
           </div>
+
+          <WorkerWelfareCard variant="compact" defaultTab="posh" />
 
           <ActivityTimelineCard title={t('bento.recentActivityTitle', 'Recent Portal Activity')} items={activityItems} />
 

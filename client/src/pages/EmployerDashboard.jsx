@@ -7,6 +7,7 @@ import { useSocket } from '../context/SocketContext';
 import API from '../api/axios';
 import {
   Briefcase,
+  Home,
   Users,
   PlusCircle,
   IndianRupee,
@@ -70,6 +71,7 @@ import GenderBadge from '../components/GenderBadge';
 import {
   CATEGORY_GROUPS,
   WORK_FORMAT_OPTIONS,
+  WORK_MODE_OPTIONS,
   PAY_UNIT_OPTIONS,
   TIME_SLOT_PRESETS,
   COMFORT_PREFERENCE_OPTIONS,
@@ -164,10 +166,13 @@ export default function EmployerDashboard() {
   const [shiftTiming, setShiftTiming] = useState('full_day');
   const [categoryGroup, setCategoryGroup] = useState('home_kitchen');
   const [workFormat, setWorkFormat] = useState('one_time');
+  const [workMode, setWorkMode] = useState('on_site');
+  const [careerRestartFriendly, setCareerRestartFriendly] = useState(false);
   const [payUnit, setPayUnit] = useState('per_day');
   const [timeSlot, setTimeSlot] = useState('');
   const [isInHomeJob, setIsInHomeJob] = useState(false);
   const [comfortPreference, setComfortPreference] = useState('open_to_all');
+  const [pairFriendly, setPairFriendly] = useState(false);
   const [perks, setPerks] = useState([]);
   const [submittingJob, setSubmittingJob] = useState(false);
   const [isUrgent, setIsUrgent] = useState(false);
@@ -609,23 +614,28 @@ export default function EmployerDashboard() {
       setBanner({ type: 'error', message: 'Please provide a valid daily wage.' });
       return;
     }
-    if (!location || !location.coordinates) {
+    if (workMode !== 'remote' && (!location || !location.coordinates)) {
       setBanner({ type: 'error', message: 'Please locate the job location using the search tool.' });
       return;
     }
 
     setSubmittingJob(true);
     try {
+      const effectiveLocation =
+        workMode === 'remote' && (!location || !location.coordinates)
+          ? { type: 'Point', coordinates: [0, 0] }
+          : location;
+
       const payload = {
         title: title.trim(),
         requiredSkill: requiredSkill.trim(),
         dailyWage: Number(dailyWage),
         description: description.trim(),
-        location,
-        city: jobCity || cityQuery.trim(),
+        location: effectiveLocation,
+        city: jobCity || cityQuery.trim() || (workMode === 'remote' ? 'Remote' : ''),
         pincode: jobPincode,
-        locationName,
-        exactAddress: exactAddress.trim(),
+        locationName: locationName || (workMode === 'remote' ? 'Remote' : ''),
+        exactAddress: workMode === 'remote' ? '' : exactAddress.trim(),
         workersNeeded: Math.max(1, Math.min(50, Number(workersNeeded) || 1)),
         jobType,
         isUrgent,
@@ -635,12 +645,15 @@ export default function EmployerDashboard() {
         shiftTiming,
         categoryGroup: jobType === 'local' ? categoryGroup || inferCategoryGroup(requiredSkill) : inferCategoryGroup(requiredSkill),
         workFormat,
+        workMode,
+        careerRestartFriendly: Boolean(careerRestartFriendly),
         payUnit,
         timeSlot: timeSlot.trim(),
         isInHomeJob: Boolean(isInHomeJob),
         comfortPreference: canUseComfortPreference(categoryGroup, isInHomeJob, jobType)
           ? comfortPreference
           : 'open_to_all',
+        pairFriendly: Boolean(pairFriendly),
         perks,
       };
 
@@ -658,10 +671,13 @@ export default function EmployerDashboard() {
         setShiftTiming('full_day');
         setCategoryGroup('home_kitchen');
         setWorkFormat('one_time');
+        setWorkMode('on_site');
+        setCareerRestartFriendly(false);
         setPayUnit('per_day');
         setTimeSlot('');
         setIsInHomeJob(false);
         setComfortPreference('open_to_all');
+        setPairFriendly(false);
         setPerks([]);
         setIsUrgent(false);
         setAllowDirectCall(false);
@@ -1233,8 +1249,40 @@ export default function EmployerDashboard() {
                         />
                       </div>
 
-                      {/* Work Format + Pay Unit */}
+                      {/* Work Mode + Work Format + Pay Unit */}
                       <div className="space-y-3 rounded-2xl border border-slate-200/85 bg-slate-50/60 p-3.5">
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                            {t('workMode.label', 'Work Mode')}
+                          </label>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                            {WORK_MODE_OPTIONS.map((modeOpt) => {
+                              const active = workMode === modeOpt.value;
+                              return (
+                                <button
+                                  key={modeOpt.value}
+                                  type="button"
+                                  onClick={() => setWorkMode(modeOpt.value)}
+                                  className={`rounded-xl border px-2.5 py-2 text-xs font-semibold transition flex items-center justify-center gap-1.5 ${
+                                    active
+                                      ? modeOpt.value === 'remote'
+                                        ? 'bg-indigo-50 border-indigo-600 text-indigo-800 shadow-2xs'
+                                        : 'bg-emerald-50 border-[#16A34A] text-[#15803D] shadow-2xs'
+                                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  {modeOpt.value === 'remote' ? (
+                                    <Laptop className="h-3.5 w-3.5 shrink-0" />
+                                  ) : modeOpt.value === 'home_based' ? (
+                                    <Home className="h-3.5 w-3.5 shrink-0" />
+                                  ) : null}
+                                  <span className="truncate">{t(modeOpt.labelKey, modeOpt.fallback)}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
                         <div>
                           <label className="block text-xs font-semibold text-gray-700 mb-1.5">
                             {t('inclusive.labels.workFormat', 'Work Format')}
@@ -1401,9 +1449,11 @@ export default function EmployerDashboard() {
                               min="1"
                               max="50"
                               value={workersNeeded}
-                              onChange={(e) =>
-                                setWorkersNeeded(Math.max(1, Math.min(50, Number(e.target.value) || 1)))
-                              }
+                              onChange={(e) => {
+                                const nextCount = Math.max(1, Math.min(50, Number(e.target.value) || 1));
+                                setWorkersNeeded(nextCount);
+                                if (nextCount >= 2) setPairFriendly(true);
+                              }}
                               required
                               className="w-full rounded-xl border border-gray-300 py-2.5 pl-9 pr-3.5 text-sm transition focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                             />
@@ -1561,25 +1611,107 @@ export default function EmployerDashboard() {
                         )}
 
                         <div className="mt-3">
-                          <label className="block text-xs font-semibold text-gray-700 mb-1">
-                            {t('safety.exactAddressLabel', 'Exact Address (Hidden until hired)')}
-                          </label>
-                          <input
-                            type="text"
-                            maxLength={300}
-                            value={exactAddress}
-                            onChange={(e) => setExactAddress(e.target.value)}
-                            placeholder={t('safety.exactAddressPlaceholder', 'Flat no., building name, gate/landmark (optional)')}
-                            className="w-full rounded-xl border border-gray-300 px-3.5 py-2 text-sm transition focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                          />
-                          <p className="mt-1 text-[11px] text-slate-500">
-                            {t('safety.exactAddressHint', 'Only visible to confirmed workers or candidates after you accept them.')}
-                          </p>
+                          {workMode === 'remote' ? (
+                            <div className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs font-medium text-indigo-800">
+                              <Laptop className="h-4 w-4 shrink-0 text-indigo-600" />
+                              <span>{t('workMode.remoteNoAddressNote', 'Remote role — no physical visit required')}</span>
+                            </div>
+                          ) : (
+                            <>
+                              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                                {t('safety.exactAddressLabel', 'Exact Address (Hidden until hired)')}
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={300}
+                                value={exactAddress}
+                                onChange={(e) => setExactAddress(e.target.value)}
+                                placeholder={t('safety.exactAddressPlaceholder', 'Flat no., building name, gate/landmark (optional)')}
+                                className="w-full rounded-xl border border-gray-300 px-3.5 py-2 text-sm transition focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                              />
+                              <p className="mt-1 text-[11px] text-slate-500">
+                                {t('safety.exactAddressHint', 'Only visible to confirmed workers or candidates after you accept them.')}
+                              </p>
+                            </>
+                          )}
                         </div>
                       </div>
 
                       {/* Instant Daily-Wage Hiring Controls */}
                       <div className="space-y-3 pt-3 border-t border-gray-100">
+                        {/* Career Restart Friendly Toggle */}
+                        <div
+                          onClick={() => setCareerRestartFriendly((prev) => !prev)}
+                          className={`p-3.5 rounded-2xl border cursor-pointer transition select-none ${
+                            careerRestartFriendly
+                              ? 'bg-emerald-50/80 border-emerald-300 shadow-2xs'
+                              : 'bg-stone-50/70 border-stone-200/80 hover:bg-stone-100/60'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-start gap-2.5">
+                              <div className={`p-1.5 rounded-xl ${careerRestartFriendly ? 'bg-emerald-100 text-emerald-700' : 'bg-stone-200 text-stone-500'}`}>
+                                <Sparkles className="h-4 w-4" />
+                              </div>
+                              <div>
+                                <div className="text-xs font-bold text-gray-900">
+                                  {t('careerRestart.label', 'Career Restart Friendly')}
+                                </div>
+                                <p className="text-[11px] text-gray-500 mt-0.5">
+                                  {t('careerRestart.helperNote', 'Welcomes applicants returning after a career break')}
+                                </p>
+                              </div>
+                            </div>
+                            <div
+                              className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                                careerRestartFriendly ? 'bg-emerald-600' : 'bg-stone-300'
+                              }`}
+                            >
+                              <span
+                                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                  careerRestartFriendly ? 'translate-x-5' : 'translate-x-0'
+                                }`}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                        {/* Pair-Friendly (2 Workers Welcome) Toggle */}
+                        <div
+                          onClick={() => setPairFriendly((prev) => !prev)}
+                          className={`p-3.5 rounded-2xl border cursor-pointer transition select-none ${
+                            pairFriendly || workersNeeded >= 2 || categoryGroup === 'home_kitchen' || categoryGroup === 'care_support'
+                              ? 'bg-teal-50/80 border-teal-300 shadow-2xs'
+                              : 'bg-stone-50/70 border-stone-200/80 hover:bg-stone-100/60'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-start gap-2.5">
+                              <div className={`p-1.5 rounded-xl ${pairFriendly ? 'bg-teal-100 text-teal-700' : 'bg-stone-200 text-stone-500'}`}>
+                                <Users className="h-4 w-4" />
+                              </div>
+                              <div>
+                                <div className="text-xs font-bold text-gray-900">
+                                  {t('pairWork.toggleLabel', 'Pair-Friendly (2 Workers Welcome)')}
+                                </div>
+                                <p className="text-[11px] text-gray-500 mt-0.5">
+                                  {t('pairWork.toggleHint', 'Let two friends, family members, or co-workers apply and report together.')}
+                                </p>
+                              </div>
+                            </div>
+                            <div
+                              className={`relative inline-flex h-6 w-11 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                                pairFriendly ? 'bg-teal-600' : 'bg-stone-300'
+                              }`}
+                            >
+                              <span
+                                className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                                  pairFriendly ? 'translate-x-5' : 'translate-x-0'
+                                }`}
+                              />
+                            </div>
+                          </div>
+                        </div>
+
                         {/* Urgent Shift Toggle */}
                         <div
                           onClick={() => setIsUrgent((prev) => !prev)}
@@ -1965,6 +2097,31 @@ export default function EmployerDashboard() {
                               </div>
 
                               {/* Work Portfolio Thumbnails */}
+                              {app.pairWork?.isPairApplication && (
+                                <div className="mt-2.5 rounded-xl border border-teal-200 bg-teal-50/80 px-3 py-2 text-xs text-teal-950 space-y-1">
+                                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                    <span className="inline-flex items-center gap-1.5 font-extrabold text-teal-800">
+                                      <Users className="h-3.5 w-3.5 text-teal-600 shrink-0" />
+                                      <span>{t('pairWork.employerPairBanner', 'Applying as a Pair (2 Workers)')}</span>
+                                    </span>
+                                    {app.pairWork.partnerUserId && (
+                                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                                        <ShieldCheck className="h-3 w-3 text-[#16A34A]" />
+                                        <span>{t('pairWork.verifiedOnJobMatch', 'Verified on JobMatch')}</span>
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-[11px] font-medium text-teal-900">
+                                    {[
+                                      app.pairWork.partnerName || app.pairWork.partnerUserId?.name,
+                                      app.pairWork.partnerRelation ? `(${app.pairWork.partnerRelation})` : '',
+                                      app.pairWork.partnerPhone || '',
+                                    ]
+                                      .filter(Boolean)
+                                      .join(' • ')}
+                                  </p>
+                                </div>
+                              )}
                               {app.worker?.workerProfile?.workPhotos?.length > 0 && (
                                 <div className="mt-2.5 flex items-center gap-1.5">
                                   {app.worker.workerProfile.workPhotos.slice(0, 4).map((photo, idx) => (

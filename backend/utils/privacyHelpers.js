@@ -12,6 +12,10 @@ function sanitizeAdminIdentity(user) {
     plain.avatarUrl = '';
     plain.avatar = '';
     plain.gender = null;
+    plain.preferredWorkModes = [];
+    plain.isCareerRestart = false;
+    plain.hasEShramCard = false;
+    delete plain.emergencyContact;
   }
   return plain;
 }
@@ -81,6 +85,14 @@ function stripPrivateFields(viewer, target) {
   const followStatus = getFollowStatus(viewer, safeTarget);
 
   if (canView) {
+    const isSelf = Boolean(
+      viewer && String(viewer._id || viewer) === String(safeTarget._id)
+    );
+    if (!isSelf && viewer?.role !== 'admin') {
+      delete safeTarget.emergencyContact;
+    } else if (safeTarget.role === 'admin') {
+      delete safeTarget.emergencyContact;
+    }
     return {
       ...safeTarget,
       avatar: safeTarget.role === 'admin' ? '' : safeTarget.avatarUrl || '',
@@ -99,6 +111,9 @@ function stripPrivateFields(viewer, target) {
     avatarUrl: safeTarget.avatarUrl || '',
     avatar: safeTarget.avatarUrl || '',
     gender: null,
+    preferredWorkModes: [],
+    isCareerRestart: false,
+    hasEShramCard: false,
     isPrivate: true,
     isPrivateAccount: true,
     isLocked: true,

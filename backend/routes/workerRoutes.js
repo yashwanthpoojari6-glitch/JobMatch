@@ -884,7 +884,7 @@ router.get('/public/:id', async (req, res) => {
 
     const worker = await User.findOne({ _id: id, role: 'worker', status: 'active' })
       .select(
-        'name role phone email bio avatarUrl city pincode isAvailableNow isPrivate isPrivateAccount isPhoneVerified dailyRate hourlyRate experienceYears primaryTrade secondaryTrades rateNegotiable completedJobsCount voiceIntroUrl voiceIntroDuration followers following followRequests followRequestsReceived location locationLabel preferences workerProfile createdAt updatedAt'
+        'name role phone email bio avatarUrl city pincode isAvailableNow isPrivate isPrivateAccount isPhoneVerified hasEShramCard dailyRate hourlyRate experienceYears primaryTrade secondaryTrades rateNegotiable completedJobsCount voiceIntroUrl voiceIntroDuration followers following followRequests followRequestsReceived location locationLabel preferences workerProfile createdAt updatedAt'
       )
       .lean();
 
@@ -912,6 +912,7 @@ router.get('/public/:id', async (req, res) => {
           followingCount: Array.isArray(worker.following) ? worker.following.length : 0,
           isAvailableNow: Boolean(worker.isAvailableNow || worker.workerProfile?.isAvailableNow),
           isPhoneVerified: false,
+          hasEShramCard: false,
           phone: null,
           email: '',
           canWhatsApp: false,

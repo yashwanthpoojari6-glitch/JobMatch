@@ -4,9 +4,11 @@ const router = express.Router();
 const { protect, authorize } = require('../middleware/authMiddleware');
 const User = require('../models/User');
 const Application = require('../models/Application');
+const JobPost = require('../models/JobPost');
 const UrgentShift = require('../models/UrgentShift');
 const EmployerSafetyReview = require('../models/EmployerSafetyReview');
 const SafetyReport = require('../models/SafetyReport');
+const ShiftSafetySession = require('../models/ShiftSafetySession');
 const { createAndEmitNotification } = require('../utils/notificationHelpers');
 const { recomputeEmployerSafetyStats } = require('../utils/safetyHelpers');
 
@@ -322,5 +324,680 @@ router.patch('/reports/:id', protect, authorize('admin'), async (req, res) => {
     res.status(500).json({ success: false, message: 'Server error updating safety report.' });
   }
 });
+
+// =============================================================================
+// Helper — Verify worker/student has a confirmed job application or claimed shift
+// =============================================================================
+async function resolveConfirmedEngagement(userId, applicationId, shiftId) {
+  if (applicationId && mongoose.Types.ObjectId.isValid(applicationId)) {
+    const app = await Application.findOne({
+      _id: applicationId,
+      worker: userId,
+      status: { $in: ['accepted', 'completed'] },
+    })
+      .populate('job', 'title requiredSkill city pincode exactAddress')
+      .populate('employer', 'name role employerProfile.companyName')
+      .lean();
+    if (!app || !app.job) return null;
+    const emp = app.employer || {};
+    const locality = [app.job.city, app.job.pincode].filter(Boolean).join(', ');
+    const locationSnapshot = [locality, app.job.exactAddress].filter(Boolean).join(' — ');
+    return {
+      employerId: emp._id || app.employer,
+      employerName:
+        emp.role === 'admin'
+          ? 'Admin'
+          : emp.employerProfile?.companyName || emp.name || 'Employer',
+      jobTitle: app.job.title || app.job.requiredSkill || 'Shift',
+      locationSnapshot: locationSnapshot.slice(0, 400),
+      applicationId: app._id,
+      shiftId: null,
+    };
+  }
+
+  if (shiftId && mongoose.Types.ObjectId.isValid(shiftId)) {
+    const shift = await UrgentShift.findOne({
+      _id: shiftId,
+      acceptedBy: userId,
+      status: { $in: ['accepted', 'completed'] },
+    })
+      .populate('employerId', 'name role employerProfile.companyName')
+      .lean();
+    if (!shift) return null;
+    const emp = shift.employerId || {};
+    const locality = [shift.city, shift.pincode].filter(Boolean).join(', ');
+    const locationSnapshot = [locality, shift.exactAddress].filter(Boolean).join(' — ');
+    return {
+      employerId: emp._id || shift.employerId,
+      employerName:
+        emp.role === 'admin'
+          ? 'Admin'
+          : emp.employerProfile?.companyName || emp.name || 'Employer',
+      jobTitle: shift.title || shift.tradeCategory || 'Urgent Shift',
+      locationSnapshot: locationSnapshot.slice(0, 400),
+      applicationId: null,
+      shiftId: shift._id,
+    };
+  }
+
+  return null;
+}
+
+// =============================================================================
+// @desc    Worker/Student fetches their active/recent safety sessions
+// @route   GET /api/safety/my-sessions
+// @access  Private — Worker or Student
+// =============================================================================
+router.get(
+  '/my-sessions',
+  protect,
+  authorize('worker', 'student'),
+  async (req, res) => {
+    try {
+      const sessions = await ShiftSafetySession.find({ workerId: req.user._id })
+        .sort({ updatedAt: -1 })
+        .limit(60)
+        .lean();
+
+      const byApplicationId = {};
+      const byShiftId = {};
+      for (const s of sessions) {
+        if (s.applicationId) {
+          const key = String(s.applicationId);
+          if (!byApplicationId[key]) byApplicationId[key] = s;
+        }
+        if (s.shiftId) {
+          const key = String(s.shiftId);
+          if (!byShiftId[key]) byShiftId[key] = s;
+        }
+      }
+
+      res.status(200).json({
+        success: true,
+        data: sessions,
+        byApplicationId,
+        byShiftId,
+      });
+    } catch (error) {
+      console.error('GET /api/safety/my-sessions error:', error);
+      res.status(500).json({ success: false, message: 'Server error loading safety sessions.' });
+    }
+  }
+);
+
+// =============================================================================
+// @desc    Worker/Student checks in to an active confirmed shift
+// @route   POST /api/safety/check-in
+// @access  Private — Worker or Student
+// =============================================================================
+router.post(
+  '/check-in',
+  protect,
+  authorize('worker', 'student'),
+  async (req, res) => {
+    try {
+      const { applicationId = null, shiftId = null } = req.body;
+      const engagement = await resolveConfirmedEngagement(
+        req.user._id,
+        applicationId,
+        shiftId
+      );
+      if (!engagement) {
+        return res.status(403).json({
+          success: false,
+          message: 'Check-in requires an accepted job application or claimed urgent shift.',
+        });
+      }
+
+      const existingQuery = {
+        workerId: req.user._id,
+        status: { $in: ['checked_in', 'sos_active'] },
+      };
+      if (engagement.applicationId) existingQuery.applicationId = engagement.applicationId;
+      else if (engagement.shiftId) existingQuery.shiftId = engagement.shiftId;
+
+      const existing = await ShiftSafetySession.findOne(existingQuery).lean();
+      if (existing) {
+        return res.status(200).json({
+          success: true,
+          message: 'Shift safety check-in already active.',
+          data: existing,
+        });
+      }
+
+      const session = await ShiftSafetySession.create({
+        workerId: req.user._id,
+        employerId: engagement.employerId,
+        applicationId: engagement.applicationId,
+        shiftId: engagement.shiftId,
+        jobTitle: engagement.jobTitle,
+        locationSnapshot: engagement.locationSnapshot,
+        status: 'checked_in',
+        checkedInAt: new Date(),
+      });
+
+      res.status(201).json({
+        success: true,
+        message: 'Checked in! Safety timer started.',
+        data: session,
+      });
+    } catch (error) {
+      console.error('POST /api/safety/check-in error:', error);
+      res.status(500).json({ success: false, message: 'Server error checking in.' });
+    }
+  }
+);
+
+// =============================================================================
+// @desc    Worker/Student checks out safely after finishing shift
+// @route   POST /api/safety/check-out
+// @access  Private — Worker or Student
+// =============================================================================
+router.post(
+  '/check-out',
+  protect,
+  authorize('worker', 'student'),
+  async (req, res) => {
+    try {
+      const { sessionId = null, applicationId = null, shiftId = null } = req.body;
+      let session = null;
+
+      if (sessionId && mongoose.Types.ObjectId.isValid(sessionId)) {
+        session = await ShiftSafetySession.findOne({
+          _id: sessionId,
+          workerId: req.user._id,
+        });
+      } else if (applicationId && mongoose.Types.ObjectId.isValid(applicationId)) {
+        session = await ShiftSafetySession.findOne({
+          workerId: req.user._id,
+          applicationId,
+          status: { $in: ['checked_in', 'sos_active'] },
+        }).sort({ createdAt: -1 });
+      } else if (shiftId && mongoose.Types.ObjectId.isValid(shiftId)) {
+        session = await ShiftSafetySession.findOne({
+          workerId: req.user._id,
+          shiftId,
+          status: { $in: ['checked_in', 'sos_active'] },
+        }).sort({ createdAt: -1 });
+      }
+
+      if (!session) {
+        return res.status(404).json({
+          success: false,
+          message: 'Active safety check-in session not found.',
+        });
+      }
+
+      session.status = 'checked_out_safe';
+      session.checkedOutAt = new Date();
+      await session.save();
+
+      res.status(200).json({
+        success: true,
+        message: 'Checked out safely.',
+        data: session,
+      });
+    } catch (error) {
+      console.error('POST /api/safety/check-out error:', error);
+      res.status(500).json({ success: false, message: 'Server error checking out.' });
+    }
+  }
+);
+
+// =============================================================================
+// @desc    Worker/Student triggers 1-Tap Emergency SOS Alert
+// @route   POST /api/safety/sos
+// @access  Private — Worker or Student
+// =============================================================================
+router.post(
+  '/sos',
+  protect,
+  authorize('worker', 'student'),
+  async (req, res) => {
+    try {
+      const {
+        sessionId = null,
+        applicationId = null,
+        shiftId = null,
+        sosCoords = null,
+        sosNote = '',
+      } = req.body;
+
+      let coordsObj = { lat: null, lng: null };
+      if (sosCoords && typeof sosCoords === 'object') {
+        const latNum = Number(sosCoords.lat);
+        const lngNum = Number(sosCoords.lng);
+        if (
+          Number.isFinite(latNum) &&
+          Number.isFinite(lngNum) &&
+          latNum >= -90 &&
+          latNum <= 90 &&
+          lngNum >= -180 &&
+          lngNum <= 180
+        ) {
+          coordsObj = { lat: latNum, lng: lngNum };
+        }
+      }
+
+      const cleanNote = typeof sosNote === 'string' ? sosNote.trim().slice(0, 300) : '';
+      let session = null;
+
+      if (sessionId && mongoose.Types.ObjectId.isValid(sessionId)) {
+        session = await ShiftSafetySession.findOne({
+          _id: sessionId,
+          workerId: req.user._id,
+        });
+      }
+
+      const engagement = await resolveConfirmedEngagement(
+        req.user._id,
+        applicationId || session?.applicationId,
+        shiftId || session?.shiftId
+      );
+
+      if (!session && !engagement) {
+        return res.status(403).json({
+          success: false,
+          message: 'Confirmed shift or job is required to link an SOS alert.',
+        });
+      }
+
+      if (!session) {
+        const lookup = { workerId: req.user._id };
+        if (engagement.applicationId) lookup.applicationId = engagement.applicationId;
+        else if (engagement.shiftId) lookup.shiftId = engagement.shiftId;
+        session = await ShiftSafetySession.findOne({
+          ...lookup,
+          status: { $in: ['checked_in', 'sos_active'] },
+        }).sort({ createdAt: -1 });
+      }
+
+      const now = new Date();
+      if (session) {
+        session.status = 'sos_active';
+        session.sosTriggeredAt = now;
+        session.sosCoords = coordsObj;
+        session.sosNote = cleanNote;
+        if (engagement?.locationSnapshot && !session.locationSnapshot) {
+          session.locationSnapshot = engagement.locationSnapshot;
+        }
+        await session.save();
+      } else {
+        session = await ShiftSafetySession.create({
+          workerId: req.user._id,
+          employerId: engagement.employerId,
+          applicationId: engagement.applicationId,
+          shiftId: engagement.shiftId,
+          jobTitle: engagement.jobTitle,
+          locationSnapshot: engagement.locationSnapshot,
+          status: 'sos_active',
+          checkedInAt: now,
+          sosTriggeredAt: now,
+          sosCoords: coordsObj,
+          sosNote: cleanNote,
+        });
+      }
+
+      const [workerUser, employerUser, admins] = await Promise.all([
+        User.findById(req.user._id)
+          .select('name phone role city emergencyContact')
+          .lean(),
+        User.findById(session.employerId)
+          .select('name phone role employerProfile.companyName')
+          .lean(),
+        User.find({ role: 'admin', status: 'active' }).select('_id').lean(),
+      ]);
+
+      const empName =
+        employerUser?.role === 'admin'
+          ? 'Admin'
+          : employerUser?.employerProfile?.companyName ||
+            employerUser?.name ||
+            engagement?.employerName ||
+            'Employer';
+
+      const io = req.app.get('io');
+      const workerName = workerUser?.name || req.user.name || 'Worker';
+      const notifMsg = `EMERGENCY SOS: ${workerName} triggered SOS on "${session.jobTitle || 'Shift'}"`.slice(0, 300);
+
+      const adminPayload = {
+        _id: String(session._id),
+        status: session.status,
+        jobTitle: session.jobTitle,
+        locationSnapshot: session.locationSnapshot,
+        sosTriggeredAt: session.sosTriggeredAt,
+        sosCoords: session.sosCoords,
+        sosNote: session.sosNote,
+        workerId: workerUser || {
+          _id: req.user._id,
+          name: workerName,
+          phone: req.user.phone || '',
+          emergencyContact: req.user.emergencyContact || null,
+        },
+        employerId:
+          employerUser?.role === 'admin'
+            ? { _id: employerUser._id, name: 'Admin', role: 'admin' }
+            : employerUser || { _id: session.employerId, name: empName },
+      };
+
+      await Promise.all(
+        admins.map(async (admin) => {
+          await createAndEmitNotification({
+            io,
+            recipientId: admin._id,
+            senderUser: req.user,
+            type: 'sos_alert',
+            message: notifMsg,
+            referenceId: String(session._id),
+          }).catch(() => null);
+
+          if (io) {
+            io.to(`user:${String(admin._id)}`).emit('admin_sos_alert', adminPayload);
+          }
+        })
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'SOS alert sent! JobMatch safety team has been notified.',
+        data: session,
+      });
+    } catch (error) {
+      console.error('POST /api/safety/sos error:', error);
+      res.status(500).json({ success: false, message: 'Server error triggering SOS alert.' });
+    }
+  }
+);
+
+// =============================================================================
+// @desc    Admin lists active & resolved SOS emergency alerts
+// @route   GET /api/safety/sos-alerts
+// @access  Private — Admin only
+// =============================================================================
+router.get('/sos-alerts', protect, authorize('admin'), async (req, res) => {
+  try {
+    const sessions = await ShiftSafetySession.find({
+      status: { $in: ['sos_active', 'sos_resolved'] },
+    })
+      .sort({ sosTriggeredAt: -1, createdAt: -1 })
+      .limit(100)
+      .populate('workerId', 'name phone role city emergencyContact')
+      .populate('employerId', 'name phone role employerProfile.companyName')
+      .lean();
+
+    sessions.sort((a, b) => {
+      if (a.status === 'sos_active' && b.status !== 'sos_active') return -1;
+      if (a.status !== 'sos_active' && b.status === 'sos_active') return 1;
+      const tA = new Date(a.sosTriggeredAt || a.createdAt).getTime();
+      const tB = new Date(b.sosTriggeredAt || b.createdAt).getTime();
+      return tB - tA;
+    });
+
+    const sanitized = sessions.map((s) => ({
+      ...s,
+      employerId:
+        s.employerId?.role === 'admin'
+          ? { _id: s.employerId._id, name: 'Admin', role: 'admin' }
+          : s.employerId,
+    }));
+
+    res.status(200).json({
+      success: true,
+      count: sanitized.length,
+      activeCount: sanitized.filter((s) => s.status === 'sos_active').length,
+      data: sanitized,
+    });
+  } catch (error) {
+    console.error('GET /api/safety/sos-alerts error:', error);
+    res.status(500).json({ success: false, message: 'Server error loading SOS alerts.' });
+  }
+});
+
+// =============================================================================
+// @desc    Admin marks an SOS alert as resolved
+// @route   PATCH /api/safety/sos-alerts/:id/resolve
+// @access  Private — Admin only
+// =============================================================================
+router.patch(
+  '/sos-alerts/:id/resolve',
+  protect,
+  authorize('admin'),
+  async (req, res) => {
+    try {
+      const { id } = req.params;
+      if (!mongoose.Types.ObjectId.isValid(id)) {
+        return res.status(400).json({ success: false, message: 'Invalid SOS alert ID.' });
+      }
+
+      const session = await ShiftSafetySession.findById(id);
+      if (!session) {
+        return res.status(404).json({ success: false, message: 'SOS alert not found.' });
+      }
+
+      session.status = 'sos_resolved';
+      session.resolvedBy = req.user._id;
+      session.resolvedAt = new Date();
+      if (typeof req.body?.resolutionNote === 'string') {
+        session.resolutionNote = req.body.resolutionNote.trim().slice(0, 300);
+      }
+      await session.save();
+
+      res.status(200).json({
+        success: true,
+        message: 'SOS alert marked as resolved.',
+        data: session,
+      });
+    } catch (error) {
+      console.error('PATCH /api/safety/sos-alerts/:id/resolve error:', error);
+      res.status(500).json({ success: false, message: 'Server error resolving SOS alert.' });
+    }
+  }
+);
+
+const VALID_CANCEL_REASONS = new Set([
+  'unsafe_location',
+  'uncomfortable_behavior',
+  'misleading_job',
+  'harassment',
+  'other',
+]);
+
+// =============================================================================
+// @desc    Zero-Penalty Safety Cancel for an accepted job or claimed Urgent Shift
+// @route   POST /api/safety/cancel-shift
+// @access  Private — Worker or Student (owner of accepted application or claimed shift)
+// =============================================================================
+router.post(
+  '/cancel-shift',
+  protect,
+  authorize('worker', 'student'),
+  async (req, res) => {
+    try {
+      const {
+        applicationId = null,
+        shiftId = null,
+        reason,
+        details = '',
+        blockEmployer = true,
+      } = req.body;
+
+      if (!reason || !VALID_CANCEL_REASONS.has(reason)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please select a valid safety cancellation reason.',
+        });
+      }
+
+      const hasValidAppId = Boolean(applicationId && mongoose.Types.ObjectId.isValid(applicationId));
+      const hasValidShiftId = Boolean(shiftId && mongoose.Types.ObjectId.isValid(shiftId));
+      if (!hasValidAppId && !hasValidShiftId) {
+        return res.status(400).json({
+          success: false,
+          message: 'Valid applicationId or shiftId is required.',
+        });
+      }
+
+      const cleanDetails = typeof details === 'string' ? details.trim().slice(0, 400) : '';
+      const shouldBlock = blockEmployer !== false;
+      const now = new Date();
+
+      let employerId = null;
+      let jobId = null;
+      let resolvedShiftId = null;
+      let jobTitle = 'Shift';
+
+      if (hasValidAppId) {
+        const app = await Application.findOne({
+          _id: applicationId,
+          worker: req.user._id,
+        }).populate('job', 'title requiredSkill hiredCount status workersNeeded');
+
+        if (!app) {
+          return res.status(404).json({ success: false, message: 'Application not found.' });
+        }
+        if (app.status === 'cancelled_safety') {
+          return res.status(200).json({
+            success: true,
+            message: 'Shift already cancelled safely with zero penalty.',
+            data: app,
+          });
+        }
+        if (app.status !== 'accepted') {
+          return res.status(400).json({
+            success: false,
+            message: 'Only accepted shifts can be safety-cancelled.',
+          });
+        }
+
+        employerId = app.employer;
+        jobId = app.job?._id || app.job;
+        jobTitle = app.job?.title || app.job?.requiredSkill || 'Shift';
+
+        app.status = 'cancelled_safety';
+        app.safetyCancelled = true;
+        app.safetyCancelReason = reason;
+        app.safetyCancelledAt = now;
+        await app.save();
+
+        // Safely release spot on JobPost without deducting any score from the worker
+        if (jobId) {
+          await JobPost.updateOne(
+            { _id: jobId, hiredCount: { $gt: 0 } },
+            { $inc: { hiredCount: -1 } }
+          ).catch(() => null);
+        }
+
+        // Close any active check-in session for this application
+        await ShiftSafetySession.updateMany(
+          {
+            workerId: req.user._id,
+            applicationId: app._id,
+            status: 'checked_in',
+          },
+          { $set: { status: 'checked_out_safe', checkedOutAt: now } }
+        );
+      } else {
+        const shift = await UrgentShift.findOne({
+          _id: shiftId,
+          acceptedBy: req.user._id,
+        });
+
+        if (!shift) {
+          return res.status(404).json({ success: false, message: 'Claimed urgent shift not found.' });
+        }
+        if (shift.status !== 'accepted') {
+          return res.status(400).json({
+            success: false,
+            message: 'Only accepted urgent shifts can be safety-cancelled.',
+          });
+        }
+
+        employerId = shift.employerId;
+        resolvedShiftId = shift._id;
+        jobTitle = shift.title || shift.tradeCategory || 'Urgent Shift';
+
+        shift.acceptedBy = null;
+        shift.status = 'cancelled';
+        shift.safetyFlagged = true;
+        if (!Array.isArray(shift.safetyCancelledBy)) shift.safetyCancelledBy = [];
+        if (!shift.safetyCancelledBy.some((id) => String(id) === String(req.user._id))) {
+          shift.safetyCancelledBy.push(req.user._id);
+        }
+        await shift.save();
+
+        // Close any active check-in session for this urgent shift
+        await ShiftSafetySession.updateMany(
+          {
+            workerId: req.user._id,
+            shiftId: shift._id,
+            status: 'checked_in',
+          },
+          { $set: { status: 'checked_out_safe', checkedOutAt: now } }
+        );
+      }
+
+      const reportDetails = `[Safety Cancel]${cleanDetails ? ` ${cleanDetails}` : ''}`.slice(0, 500);
+      const report = await SafetyReport.create({
+        reporterId: req.user._id,
+        reportedUserId: employerId,
+        jobId: jobId || null,
+        shiftId: resolvedShiftId || null,
+        reason,
+        isSafetyCancel: true,
+        details: reportDetails,
+        blockUser: shouldBlock,
+        status: 'open',
+      });
+
+      if (shouldBlock && employerId) {
+        await User.updateOne(
+          { _id: req.user._id },
+          { $addToSet: { blockedUsers: employerId } }
+        );
+      }
+
+      const io = req.app.get('io');
+
+      // Neutral non-revealing notification to employer (never leak safety accusations)
+      if (employerId) {
+        await createAndEmitNotification({
+          io,
+          recipientId: employerId,
+          senderUser: req.user,
+          type: 'shift_cancelled',
+          message: `A worker cancelled their shift for "${jobTitle}".`.slice(0, 300),
+          referenceId: String(hasValidAppId ? applicationId : resolvedShiftId),
+        }).catch(() => null);
+      }
+
+      // High-priority report notification to all active Admins
+      const admins = await User.find({ role: 'admin', status: 'active' }).select('_id').lean();
+      const reporterLabel = req.user.name || 'A member';
+      const adminMsg = `[Safety Cancel] (${reason.replace(/_/g, ' ')}) by ${reporterLabel} on "${jobTitle}"`.slice(0, 300);
+      await Promise.all(
+        admins.map((admin) =>
+          createAndEmitNotification({
+            io,
+            recipientId: admin._id,
+            senderUser: req.user,
+            type: 'safety_report',
+            message: adminMsg,
+            referenceId: String(report._id),
+          }).catch(() => null)
+        )
+      );
+
+      res.status(200).json({
+        success: true,
+        message: 'Shift cancelled safely with zero penalty. Your Reliability Score is 100% protected.',
+        reportId: report._id,
+        blockedUserId: shouldBlock && employerId ? String(employerId) : null,
+      });
+    } catch (error) {
+      console.error('POST /api/safety/cancel-shift error:', error);
+      res.status(500).json({ success: false, message: 'Server error performing safety cancel.' });
+    }
+  }
+);
 
 module.exports = router;

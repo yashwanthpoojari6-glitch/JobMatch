@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const {
   CATEGORY_GROUP_IDS,
   WORK_FORMATS,
+  WORK_MODES,
   PAY_UNITS,
   COMFORT_PREFERENCES,
 } = require('../utils/tradeCategories');
@@ -128,6 +129,20 @@ const jobPostSchema = new mongoose.Schema(
       default: 'one_time',
       index: true,
     },
+    workMode: {
+      type: String,
+      enum: {
+        values: WORK_MODES,
+        message: '{VALUE} is not a valid work mode.',
+      },
+      default: 'on_site',
+      index: true,
+    },
+    careerRestartFriendly: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
     timeSlot: {
       type: String,
       trim: true,
@@ -153,6 +168,11 @@ const jobPostSchema = new mongoose.Schema(
         message: '{VALUE} is not a valid comfort preference.',
       },
       default: 'open_to_all',
+      index: true,
+    },
+    pairFriendly: {
+      type: Boolean,
+      default: false,
       index: true,
     },
     flagged: {

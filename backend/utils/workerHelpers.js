@@ -163,6 +163,7 @@ function buildPublicWorkerPass(user, { completedJobsCount: liveCompletedJobs } =
     previousCompany: wp.previousCompany || '',
     companyIndustry: wp.companyIndustry || '',
     isVerifiedWorker: Boolean(wp.isVerifiedWorker),
+    hasEShramCard: plain.role === 'admin' ? false : Boolean(plain.hasEShramCard),
     completedShiftsCount: completedJobsCount,
     completedJobsCount,
     averageRating: Number(wp.averageRating) || 0,

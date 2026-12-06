@@ -34,6 +34,9 @@ import OfferNegotiationModal from '../components/OfferNegotiationModal';
 import OfferSummaryBlock from '../components/OfferSummaryBlock';
 import EmployerSafetyModal from '../components/EmployerSafetyModal';
 import SafetyReportModal from '../components/SafetyReportModal';
+import ShiftSafetyBar from '../components/ShiftSafetyBar';
+import SosEmergencyModal from '../components/SosEmergencyModal';
+import SafetyCancelModal from '../components/SafetyCancelModal';
 import { buildFamilySafetyShare } from '../utils/safetyShare';
 import CompactAudioPlayer from '../components/CompactAudioPlayer';
 import { getPublicDisplayName } from '../utils/displayName';
@@ -67,6 +70,7 @@ import {
   Sparkles,
   LayoutGrid,
   ShieldCheck,
+  Users,
   ShieldAlert,
   Lock,
   Share2,
@@ -132,6 +136,9 @@ export default function WorkerDashboard() {
   const [householdFilter, setHouseholdFilter] = useState('all'); // 'all' | 'family_female'
   const [minSafetyRating, setMinSafetyRating] = useState(0); // 0 | 4
   const [comfortFilter, setComfortFilter] = useState('all'); // 'all' | 'open_to_all' | 'female_preferred'
+  const [pairFriendlyOnly, setPairFriendlyOnly] = useState(false);
+  const [wfhOnly, setWfhOnly] = useState(false);
+  const [careerRestartOnly, setCareerRestartOnly] = useState(false);
 
   // ── Live Availability State ──────────────────────────────────────────────────
   const [availableToday, setAvailableToday] = useState(
@@ -155,6 +162,26 @@ export default function WorkerDashboard() {
   const [claimedShifts, setClaimedShifts] = useState([]);
   const [employerSafetyTarget, setEmployerSafetyTarget] = useState(null);
   const [safetyReportTarget, setSafetyReportTarget] = useState(null);
+  const [safetySessionsByApp, setSafetySessionsByApp] = useState({});
+  const [safetySessionsByShift, setSafetySessionsByShift] = useState({});
+  const [sosModalTarget, setSosModalTarget] = useState(null);
+  const [safetyCancelTarget, setSafetyCancelTarget] = useState(null);
+
+  const upsertSafetySession = (session) => {
+    if (!session) return;
+    if (session.applicationId) {
+      setSafetySessionsByApp((prev) => ({
+        ...prev,
+        [String(session.applicationId)]: session,
+      }));
+    }
+    if (session.shiftId) {
+      setSafetySessionsByShift((prev) => ({
+        ...prev,
+        [String(session.shiftId)]: session,
+      }));
+    }
+  };
 
   // ── Tab: 'overview' | 'nearby' | 'saved' | 'feed' | 'notifications' | 'messages' | 'profile' ──
   const [activeTab, setActiveTab] = useState(() => {
@@ -245,6 +272,9 @@ export default function WorkerDashboard() {
       }
       if (minSafetyRating > 0) params.minSafetyRating = minSafetyRating;
       if (comfortFilter !== 'all') params.comfortPreference = comfortFilter;
+      if (pairFriendlyOnly) params.pairFriendly = true;
+      if (wfhOnly) params.workMode = 'wfh_all';
+      if (careerRestartOnly) params.careerRestartFriendly = 'true';
 
       const res = await API.get('/jobs/nearby', { params });
       if (res.data?.success) setJobs(res.data.data || []);
@@ -291,6 +321,9 @@ export default function WorkerDashboard() {
         }
         if (minSafetyRating > 0) params.minSafetyRating = minSafetyRating;
         if (comfortFilter !== 'all') params.comfortPreference = comfortFilter;
+        if (pairFriendlyOnly) params.pairFriendly = true;
+        if (wfhOnly) params.workMode = 'wfh_all';
+        if (careerRestartOnly) params.careerRestartFriendly = 'true';
 
         const res = await API.get('/jobs/nearby', { params });
         if (!cancelled && res.data?.success) {
@@ -309,7 +342,7 @@ export default function WorkerDashboard() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [radiusKm, skillSearch, minWage, sortBy, trackFilter, urgentOnly, sameDayPayOnly, shiftTimingFilter, categoryGroupFilter, workFormatFilter, householdFilter, minSafetyRating, comfortFilter]);
+  }, [radiusKm, skillSearch, minWage, sortBy, trackFilter, urgentOnly, sameDayPayOnly, shiftTimingFilter, categoryGroupFilter, workFormatFilter, householdFilter, minSafetyRating, comfortFilter, pairFriendlyOnly, wfhOnly, careerRestartOnly]);
 
   useEffect(() => {
     let cancelled = false;
@@ -362,6 +395,9 @@ export default function WorkerDashboard() {
         if (payloadOrJobId.negotiation?.hasCustomOffer) {
           formData.append('negotiation', JSON.stringify(payloadOrJobId.negotiation));
         }
+        if (payloadOrJobId.pairWork?.isPairApplication) {
+          formData.append('pairWork', JSON.stringify(payloadOrJobId.pairWork));
+        }
         formData.append('voiceNoteDuration', String(payloadOrJobId.voiceDuration || 0));
         formData.append('voiceNote', blob, `job-pitch.${ext}`);
         res = await API.post('/applications', formData, {
@@ -373,6 +409,9 @@ export default function WorkerDashboard() {
           coverNote: isPayload ? payloadOrJobId.coverNote || '' : '',
           ...(isPayload && payloadOrJobId.negotiation?.hasCustomOffer
             ? { negotiation: payloadOrJobId.negotiation }
+            : {}),
+          ...(isPayload && payloadOrJobId.pairWork?.isPairApplication
+            ? { pairWork: payloadOrJobId.pairWork }
             : {}),
         });
       }
@@ -404,6 +443,7 @@ export default function WorkerDashboard() {
     const res = await API.patch(`/applications/${payload.applicationId}/offer`, {
       action: 'update',
       ...payload.negotiation,
+      ...(payload.pairWork ? { pairWork: payload.pairWork } : {}),
     });
     if (res.data?.success) {
       setBanner({
@@ -630,15 +670,20 @@ export default function WorkerDashboard() {
     let cancelled = false;
     const loadMyApps = async () => {
       try {
-        const [appsRes, shiftsRes] = await Promise.allSettled([
+        const [appsRes, shiftsRes, sessionsRes] = await Promise.allSettled([
           API.get('/applications/my'),
           API.get('/radar/my-claimed-shifts'),
+          API.get('/safety/my-sessions'),
         ]);
         if (!cancelled && appsRes.status === 'fulfilled' && appsRes.value.data?.success) {
           setMyApplications(appsRes.value.data.data || []);
         }
         if (!cancelled && shiftsRes.status === 'fulfilled' && shiftsRes.value.data?.success) {
           setClaimedShifts(shiftsRes.value.data.shifts || []);
+        }
+        if (!cancelled && sessionsRes.status === 'fulfilled' && sessionsRes.value.data?.success) {
+          setSafetySessionsByApp(sessionsRes.value.data.byApplicationId || {});
+          setSafetySessionsByShift(sessionsRes.value.data.byShiftId || {});
         }
       } catch (err) {
         console.error('fetchMyApplications error:', err);
@@ -1249,6 +1294,45 @@ export default function WorkerDashboard() {
                   >
                     {t('inclusive.filters.femalePreferred', 'Female Preferred')}
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setPairFriendlyOnly((prev) => !prev)}
+                    className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${
+                      pairFriendlyOnly
+                        ? 'border-teal-600 bg-teal-50 text-teal-800'
+                        : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                    }`}
+                  >
+                    <Users className="h-3 w-3 text-teal-600" />
+                    <span>{t('pairWork.filterPill', 'Pair-Friendly')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setWfhOnly((prev) => !prev)}
+                    className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${
+                      wfhOnly
+                        ? 'border-indigo-600 bg-indigo-50 text-indigo-800'
+                        : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                    }`}
+                  >
+                    <Laptop className="h-3 w-3 text-indigo-600" />
+                    <span>{t('workMode.wfhFilter', 'Work From Home')}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setCareerRestartOnly((prev) => !prev)}
+                    className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${
+                      careerRestartOnly
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                        : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                    }`}
+                  >
+                    <Sparkles className="h-3 w-3 text-emerald-600" />
+                    <span>{t('careerRestart.label', 'Career Restart Friendly')}</span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -1317,12 +1401,12 @@ export default function WorkerDashboard() {
                   title={t('worker.noJobsTitle')}
                   description={t('worker.noJobsDesc')}
                   actionLabel={
-                    radiusKm < 50 || skillSearch || minWage || urgentOnly || sameDayPayOnly || shiftTimingFilter !== 'all' || categoryGroupFilter !== 'all' || workFormatFilter !== 'all' || householdFilter !== 'all' || minSafetyRating > 0 || comfortFilter !== 'all'
+                    radiusKm < 50 || skillSearch || minWage || urgentOnly || sameDayPayOnly || shiftTimingFilter !== 'all' || categoryGroupFilter !== 'all' || workFormatFilter !== 'all' || householdFilter !== 'all' || minSafetyRating > 0 || comfortFilter !== 'all' || pairFriendlyOnly || wfhOnly || careerRestartOnly
                       ? t('common.clearAll', 'Clear All')
                       : undefined
                   }
                   onAction={
-                    radiusKm < 50 || skillSearch || minWage || urgentOnly || sameDayPayOnly || shiftTimingFilter !== 'all' || categoryGroupFilter !== 'all' || workFormatFilter !== 'all' || householdFilter !== 'all' || minSafetyRating > 0 || comfortFilter !== 'all'
+                    radiusKm < 50 || skillSearch || minWage || urgentOnly || sameDayPayOnly || shiftTimingFilter !== 'all' || categoryGroupFilter !== 'all' || workFormatFilter !== 'all' || householdFilter !== 'all' || minSafetyRating > 0 || comfortFilter !== 'all' || pairFriendlyOnly || wfhOnly || careerRestartOnly
                       ? () => {
                           setRadiusKm(50);
                           setSkillSearch('');
@@ -1335,6 +1419,9 @@ export default function WorkerDashboard() {
                           setHouseholdFilter('all');
                           setMinSafetyRating(0);
                           setComfortFilter('all');
+                          setPairFriendlyOnly(false);
+                          setWfhOnly(false);
+                          setCareerRestartOnly(false);
                         }
                       : undefined
                   }
@@ -1401,15 +1488,18 @@ export default function WorkerDashboard() {
                       const empId = emp._id || shift.employerId;
                       const empName =
                         emp.employerProfile?.companyName || emp.name || t('overview.verifiedEmployer', 'Employer');
-                      const share = buildFamilySafetyShare({
-                        workerName: user?.name || '',
-                        job: {
-                          ...shift,
-                          dailyWage: shift.payAmount,
-                        },
-                        employer: emp,
-                        t,
-                      });
+                      const isCancelledSafely = Boolean(shift.isSafetyCancelledByMe);
+                      const share = !isCancelledSafely
+                        ? buildFamilySafetyShare({
+                            workerName: user?.name || '',
+                            job: {
+                              ...shift,
+                              dailyWage: shift.payAmount,
+                            },
+                            employer: emp,
+                            t,
+                          })
+                        : null;
                       return (
                         <div key={shift._id} className="glass-card p-5 space-y-3 border border-amber-200/80">
                           <div className="flex items-start justify-between gap-2">
@@ -1421,11 +1511,19 @@ export default function WorkerDashboard() {
                                 {empName} • ₹{Number(shift.payAmount || 0).toLocaleString('en-IN')}
                               </p>
                             </div>
-                            <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 shrink-0">
-                              {t('workerEco.shiftAccepted', 'Shift Accepted')}
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold shrink-0 ${
+                                isCancelledSafely
+                                  ? 'bg-emerald-50 border border-emerald-200 text-[#15803D]'
+                                  : 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                              }`}
+                            >
+                              {isCancelledSafely
+                                ? t('safety.cancel.cancelledSafelyBadge', 'Cancelled Safely · Score Protected')
+                                : t('workerEco.shiftAccepted', 'Shift Accepted')}
                             </span>
                           </div>
-                          {shift.exactAddress ? (
+                          {!isCancelledSafely && shift.exactAddress ? (
                             <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-900 flex items-start gap-2">
                               <MapPin className="h-3.5 w-3.5 text-[#16A34A] shrink-0 mt-0.5" />
                               <div className="min-w-0">
@@ -1439,67 +1537,99 @@ export default function WorkerDashboard() {
                               <span>{[shift.city, shift.pincode].filter(Boolean).join(' • ') || '—'}</span>
                             </p>
                           )}
-                          <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
-                            <a
-                              href={share.whatsappUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800 transition"
-                            >
-                              <Share2 className="h-3.5 w-3.5 text-[#16A34A]" />
-                              <span>{t('safety.shareWithFamilyBtn', 'Share Shift With Family')}</span>
-                            </a>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                try {
-                                  await navigator.clipboard.writeText(share.text);
-                                  setBanner({
-                                    type: 'success',
-                                    message: t('safety.safetyCopiedMsg', 'Shift safety details copied!'),
-                                  });
-                                } catch {
-                                  // Ignore clipboard permission errors
-                                }
-                              }}
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition"
-                            >
-                              <Copy className="h-3.5 w-3.5 text-slate-500" />
-                              <span>{t('safety.copySafetyBtn', 'Copy Safety Details')}</span>
-                            </button>
-                            {empId && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setEmployerSafetyTarget({
-                                    employerId: empId,
-                                    employerName: empName,
-                                    shiftId: shift._id,
-                                  })
-                                }
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 px-3 py-1.5 text-xs font-bold text-[#15803D] transition"
-                              >
-                                <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
-                                <span>{t('safety.rateEmployerBtn', 'Rate Employer Safety')}</span>
-                              </button>
-                            )}
-                            {empId && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setSafetyReportTarget({
-                                    reportedUserId: empId,
-                                    reportedUserName: empName,
-                                    shiftId: shift._id,
-                                  })
-                                }
-                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition ml-auto"
-                              >
-                                <ShieldAlert className="h-3 w-3 text-rose-600" />
-                                <span>{t('safety.reportBtn', 'Report')}</span>
-                              </button>
-                            )}
-                          </div>
+                          {!isCancelledSafely && (
+                            <>
+                              <ShiftSafetyBar
+                                shiftId={shift._id}
+                                jobTitle={shift.title || shift.tradeCategory}
+                                employerName={empName}
+                                address={shift.exactAddress || [shift.city, shift.pincode].filter(Boolean).join(', ')}
+                                emergencyContact={user?.emergencyContact}
+                                session={safetySessionsByShift[String(shift._id)] || null}
+                                onSessionChange={upsertSafetySession}
+                                onOpenSos={(tgt) => setSosModalTarget(tgt)}
+                                onError={(msg) => setBanner({ type: 'error', message: msg })}
+                              />
+                              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                                {share && (
+                                  <>
+                                    <a
+                                      href={share.whatsappUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800 transition"
+                                    >
+                                      <Share2 className="h-3.5 w-3.5 text-[#16A34A]" />
+                                      <span>{t('safety.shareWithFamilyBtn', 'Share Shift With Family')}</span>
+                                    </a>
+                                    <button
+                                      type="button"
+                                      onClick={async () => {
+                                        try {
+                                          await navigator.clipboard.writeText(share.text);
+                                          setBanner({
+                                            type: 'success',
+                                            message: t('safety.safetyCopiedMsg', 'Shift safety details copied!'),
+                                          });
+                                        } catch {
+                                          // Ignore clipboard permission errors
+                                        }
+                                      }}
+                                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition"
+                                    >
+                                      <Copy className="h-3.5 w-3.5 text-slate-500" />
+                                      <span>{t('safety.copySafetyBtn', 'Copy Safety Details')}</span>
+                                    </button>
+                                  </>
+                                )}
+                                {empId && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setEmployerSafetyTarget({
+                                        employerId: empId,
+                                        employerName: empName,
+                                        shiftId: shift._id,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 px-3 py-1.5 text-xs font-bold text-[#15803D] transition"
+                                  >
+                                    <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
+                                    <span>{t('safety.rateEmployerBtn', 'Rate Employer Safety')}</span>
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSafetyCancelTarget({
+                                      shiftId: shift._id,
+                                      jobTitle: shift.title || shift.tradeCategory,
+                                      employerName: empName,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-900 transition"
+                                >
+                                  <span>{t('safety.cancel.triggerBtn', 'Cancel — Unsafe / Uncomfortable')}</span>
+                                </button>
+                                {empId && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setSafetyReportTarget({
+                                        reportedUserId: empId,
+                                        reportedUserName: empName,
+                                        shiftId: shift._id,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition ml-auto"
+                                  >
+                                    <ShieldAlert className="h-3 w-3 text-rose-600" />
+                                    <span>{t('safety.reportBtn', 'Report')}</span>
+                                  </button>
+                                )}
+                              </div>
+                            </>
+                          )}
                         </div>
                       );
                     })}
@@ -1528,6 +1658,7 @@ export default function WorkerDashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {myApplications.map((app) => {
                     const isCompleted = app.status === 'completed';
+                    const isCancelledSafely = app.status === 'cancelled_safety';
                     const isConfirmed = app.status === 'accepted' || isCompleted;
                     const alreadyRated = Boolean(app.workerRating?.ratedAt);
                     const empName =
@@ -1557,16 +1688,21 @@ export default function WorkerDashboard() {
                               </p>
                             </div>
                             <span
-                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ${isCompleted
-                                ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
-                                : app.status === 'accepted'
-                                  ? 'bg-sky-50 border border-sky-200 text-sky-700'
-                                  : app.status === 'rejected'
-                                    ? 'bg-rose-50 border border-rose-200 text-rose-700'
-                                    : 'bg-amber-50 border border-amber-200 text-amber-700'
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ${
+                                isCancelledSafely
+                                  ? 'bg-emerald-50 border border-emerald-200 text-[#15803D]'
+                                  : isCompleted
+                                    ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                                    : app.status === 'accepted'
+                                      ? 'bg-sky-50 border border-sky-200 text-sky-700'
+                                      : app.status === 'rejected'
+                                        ? 'bg-rose-50 border border-rose-200 text-rose-700'
+                                        : 'bg-amber-50 border border-amber-200 text-amber-700'
                                 }`}
                             >
-                              {app.status}
+                              {isCancelledSafely
+                                ? t('safety.cancel.cancelledSafelyBadge', 'Cancelled Safely · Score Protected')
+                                : app.status}
                             </span>
                           </div>
                           {isConfirmed && app.job?.exactAddress ? (
@@ -1594,6 +1730,17 @@ export default function WorkerDashboard() {
                             </div>
                           )}
                           <OfferSummaryBlock application={app} viewerRole="applicant" />
+                          {app.pairWork?.isPairApplication && (
+                            <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[11px] font-bold text-teal-800">
+                              <Users className="h-3 w-3 text-teal-600" />
+                              <span>
+                                {t('pairWork.myAppPairBadge', {
+                                  partnerName: app.pairWork.partnerName || 'Partner',
+                                  defaultValue: `Pair Application · With ${app.pairWork.partnerName || 'Partner'}`,
+                                })}
+                              </span>
+                            </div>
+                          )}
                         </div>
 
                         <div className="pt-3 border-t border-slate-100 space-y-2.5">
@@ -1644,6 +1791,22 @@ export default function WorkerDashboard() {
                                 </button>
                               </div>
                             )
+                          )}
+                          {isConfirmed && (
+                            <ShiftSafetyBar
+                              applicationId={app._id}
+                              jobTitle={app.job?.title || app.job?.requiredSkill || 'Shift'}
+                              employerName={empName}
+                              address={
+                                app.job?.exactAddress ||
+                                [app.job?.city, app.job?.pincode].filter(Boolean).join(', ')
+                              }
+                              emergencyContact={user?.emergencyContact}
+                              session={safetySessionsByApp[String(app._id)] || null}
+                              onSessionChange={upsertSafetySession}
+                              onOpenSos={(tgt) => setSosModalTarget(tgt)}
+                              onError={(msg) => setBanner({ type: 'error', message: msg })}
+                            />
                           )}
                           {isConfirmed && familyShare && (
                             <div className="flex flex-wrap items-center gap-2">
@@ -1696,7 +1859,22 @@ export default function WorkerDashboard() {
                           <span className="text-[11px] text-slate-400">
                             Applied {new Date(app.createdAt).toLocaleDateString('en-IN')}
                           </span>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                          {app.status === 'accepted' && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSafetyCancelTarget({
+                                  applicationId: app._id,
+                                  jobTitle: app.job?.title || app.job?.requiredSkill || 'Shift',
+                                  employerName: empName,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-900 transition"
+                            >
+                              <span>{t('safety.cancel.triggerBtn', 'Cancel — Unsafe / Uncomfortable')}</span>
+                            </button>
+                          )}
                           {isCompleted && (
                             alreadyRated ? (
                               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
@@ -1714,7 +1892,7 @@ export default function WorkerDashboard() {
                               </button>
                             )
                           )}
-                          {empId && (
+                          {empId && !isCancelledSafely && (
                             <button
                               type="button"
                               onClick={() =>
@@ -1991,6 +2169,53 @@ export default function WorkerDashboard() {
           jobId={safetyReportTarget?.jobId}
           shiftId={safetyReportTarget?.shiftId}
           onClose={() => setSafetyReportTarget(null)}
+        />
+        <SosEmergencyModal
+          isOpen={Boolean(sosModalTarget)}
+          target={sosModalTarget}
+          emergencyContact={user?.emergencyContact}
+          onClose={() => setSosModalTarget(null)}
+          onSosTriggered={(session) => {
+            upsertSafetySession(session);
+            setBanner({
+              type: 'error',
+              message: t('safety.sos.sosSentTitle', 'SOS Sent — Admins Alerted'),
+            });
+          }}
+        />
+        <SafetyCancelModal
+          isOpen={Boolean(safetyCancelTarget)}
+          target={safetyCancelTarget}
+          onClose={() => setSafetyCancelTarget(null)}
+          onCancelled={() => {
+            const targetAppId = safetyCancelTarget?.applicationId;
+            const targetShiftId = safetyCancelTarget?.shiftId;
+            if (targetAppId) {
+              setMyApplications((prev) =>
+                prev.map((a) =>
+                  String(a._id) === String(targetAppId)
+                    ? { ...a, status: 'cancelled_safety', safetyCancelled: true }
+                    : a
+                )
+              );
+            }
+            if (targetShiftId) {
+              setClaimedShifts((prev) =>
+                prev.map((s) =>
+                  String(s._id) === String(targetShiftId)
+                    ? { ...s, isSafetyCancelledByMe: true, exactAddress: undefined }
+                    : s
+                )
+              );
+            }
+            setBanner({
+              type: 'success',
+              message: t(
+                'safety.cancel.successToast',
+                'Shift cancelled safely. Your Reliability Score was not affected.'
+              ),
+            });
+          }}
         />
       </div>
     </SidebarLayout>

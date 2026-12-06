@@ -26,6 +26,9 @@ import {
   ShieldCheck,
   ShieldAlert,
   Lock,
+  Home,
+  Laptop,
+  Sparkles,
 } from 'lucide-react';
 import {
   ShiftTimingIcon,
@@ -409,6 +412,34 @@ export default function JobCard({
               <span>{t('inclusive.comfort.openToAllBadge', 'Open to All')}</span>
             </span>
           ) : null}
+
+          {job.pairFriendly && (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-teal-50 border border-teal-200/80 px-2 py-0.5 text-[11px] font-bold text-teal-800">
+              <Users className="h-3 w-3 shrink-0 text-teal-600" />
+              <span>{t('pairWork.badgeShort', 'Pair-Friendly (2)')}</span>
+            </span>
+          )}
+
+          {job.workMode === 'home_based' && (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+              <Home className="h-3 w-3 shrink-0 text-emerald-600" />
+              <span>{t('workMode.homeBased', 'Home-Based')}</span>
+            </span>
+          )}
+
+          {job.workMode === 'remote' && (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 text-[11px] font-bold text-indigo-800">
+              <Laptop className="h-3 w-3 shrink-0 text-indigo-600" />
+              <span>{t('workMode.remoteWfh', 'Remote / WFH')}</span>
+            </span>
+          )}
+
+          {job.careerRestartFriendly && (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-teal-50 border border-teal-200/80 px-2 py-0.5 text-[11px] font-bold text-teal-800">
+              <Sparkles className="h-3 w-3 shrink-0 text-teal-600" />
+              <span>{t('careerRestart.badge', 'Career Restart Friendly')}</span>
+            </span>
+          )}
 
           {job.isAddressUnlocked && job.exactAddress ? (
             <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">

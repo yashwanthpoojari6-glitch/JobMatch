@@ -8,6 +8,7 @@ import { WORKER_TRADE_CATEGORIES } from '../../constants/workerTradeCategories';
 import {
   CATEGORY_GROUPS,
   WORK_FORMAT_OPTIONS,
+  WORK_MODE_OPTIONS,
   TIME_SLOT_PRESETS,
   COMFORT_PREFERENCE_OPTIONS,
   GENDER_FILTER_OPTIONS,
@@ -26,6 +27,9 @@ import {
   X,
   IndianRupee,
   CheckCircle2,
+  Home,
+  Laptop,
+  Sparkles,
 } from 'lucide-react';
 
 const RADIUS_OPTIONS = [5, 10, 15];
@@ -61,9 +65,12 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
   const [shiftTitle, setShiftTitle] = useState('');
   const [shiftTrade, setShiftTrade] = useState(WORKER_TRADE_CATEGORIES[0]);
   const [shiftWorkFormat, setShiftWorkFormat] = useState('one_time');
+  const [shiftWorkMode, setShiftWorkMode] = useState('on_site');
+  const [shiftCareerRestartFriendly, setShiftCareerRestartFriendly] = useState(false);
   const [shiftTimeSlot, setShiftTimeSlot] = useState('');
   const [shiftIsInHome, setShiftIsInHome] = useState(false);
   const [shiftComfortPreference, setShiftComfortPreference] = useState('open_to_all');
+  const [shiftPairFriendly, setShiftPairFriendly] = useState(false);
   const [payAmount, setPayAmount] = useState('');
   const [payType, setPayType] = useState('daily');
   const [shiftCity, setShiftCity] = useState(city || '');
@@ -174,7 +181,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
 
   const handleBroadcastShift = async (e) => {
     e.preventDefault();
-    if (!shiftTitle.trim() || !payAmount || !shiftCity.trim()) {
+    if (!shiftTitle.trim() || !payAmount || (!shiftCity.trim() && shiftWorkMode !== 'remote')) {
       onNotify?.('error', t('workerEco.reqFieldsError', 'Title, Pay Amount, and City are required.'));
       return;
     }
@@ -187,14 +194,17 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
         tradeCategory: shiftTrade,
         categoryGroup: shiftGroup,
         workFormat: shiftWorkFormat,
+        workMode: shiftWorkMode,
+        careerRestartFriendly: Boolean(shiftCareerRestartFriendly),
         timeSlot: shiftTimeSlot.trim(),
         isInHomeJob: Boolean(shiftIsInHome),
         comfortPreference: comfortAllowed ? shiftComfortPreference : 'open_to_all',
+        pairFriendly: Boolean(shiftPairFriendly),
         payAmount: Number(payAmount),
         payType,
-        city: shiftCity.trim(),
+        city: shiftCity.trim() || (shiftWorkMode === 'remote' ? 'remote' : ''),
         pincode: shiftPincode.trim(),
-        exactAddress: shiftExactAddress.trim(),
+        exactAddress: shiftWorkMode === 'remote' ? '' : shiftExactAddress.trim(),
         radiusKm: Number(shiftRadius) || 10,
       };
       if (coords && coords.length === 2) {
@@ -209,8 +219,11 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
         setShiftTitle('');
         setPayAmount('');
         setShiftExactAddress('');
+        setShiftWorkMode('on_site');
+        setShiftCareerRestartFriendly(false);
         setShiftIsInHome(false);
         setShiftComfortPreference('open_to_all');
+        setShiftPairFriendly(false);
         fetchRadarData();
       }
     } catch (err) {
@@ -246,8 +259,11 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
               setShiftCity(city || '');
               setShiftPincode(pincode || '');
               setShiftExactAddress('');
+              setShiftWorkMode('on_site');
+              setShiftCareerRestartFriendly(false);
               setShiftIsInHome(false);
               setShiftComfortPreference('open_to_all');
+              setShiftPairFriendly(false);
               setBroadcastOpen(true);
             }}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-3 text-xs sm:text-sm font-bold text-white shadow-sm transition shrink-0"
@@ -434,6 +450,28 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
                       <p className="text-[11px] text-slate-600 capitalize">
                         {translateTrade(s.tradeCategory)} • ₹{Number(s.payAmount || 0).toLocaleString('en-IN')}/{s.payType} • {s.city}
                       </p>
+                      {(s.workMode === 'home_based' || s.workMode === 'remote' || s.careerRestartFriendly) && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {s.workMode === 'home_based' && (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100/80 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                              <Home className="h-2.5 w-2.5" />
+                              {t('workMode.homeBased', 'Home-Based')}
+                            </span>
+                          )}
+                          {s.workMode === 'remote' && (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-indigo-100/80 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">
+                              <Laptop className="h-2.5 w-2.5" />
+                              {t('workMode.remoteWfh', 'Remote / WFH')}
+                            </span>
+                          )}
+                          {s.careerRestartFriendly && (
+                            <span className="inline-flex items-center gap-1 rounded-md bg-teal-100/80 px-1.5 py-0.5 text-[10px] font-bold text-teal-800">
+                              <Sparkles className="h-2.5 w-2.5" />
+                              {t('careerRestart.badge', 'Career Restart Friendly')}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
@@ -618,10 +656,12 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">{t('workerEco.cityReq', 'City *')}</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    {shiftWorkMode === 'remote' ? `${t('workerEco.cityReq', 'City *').replace('*', '').trim()} (${t('common.optional', 'Optional')})` : t('workerEco.cityReq', 'City *')}
+                  </label>
                   <input
                     type="text"
-                    required
+                    required={shiftWorkMode !== 'remote'}
                     value={shiftCity}
                     onChange={(e) => setShiftCity(e.target.value)}
                     placeholder={t('workerEco.cityPlaceholder', 'e.g. Bengaluru')}
@@ -642,20 +682,59 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {t('safety.exactAddressLabel', 'Exact Address (Hidden until hired)')}
-                </label>
-                <input
-                  type="text"
-                  maxLength={300}
-                  value={shiftExactAddress}
-                  onChange={(e) => setShiftExactAddress(e.target.value)}
-                  placeholder={t('safety.exactAddressPlaceholder', 'Flat no., building name, gate/landmark (optional)')}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-emerald-600"
-                />
-                <p className="mt-1 text-[11px] text-slate-500">
-                  {t('safety.exactAddressHint', 'Only visible to confirmed workers or candidates after you accept them.')}
-                </p>
+                {shiftWorkMode === 'remote' ? (
+                  <div className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3 py-2 text-xs font-medium text-indigo-800">
+                    <Laptop className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                    <span>{t('workMode.remoteNoAddressNote', 'Remote role — no physical visit required')}</span>
+                  </div>
+                ) : (
+                  <>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      {t('safety.exactAddressLabel', 'Exact Address (Hidden until hired)')}
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={300}
+                      value={shiftExactAddress}
+                      onChange={(e) => setShiftExactAddress(e.target.value)}
+                      placeholder={t('safety.exactAddressPlaceholder', 'Flat no., building name, gate/landmark (optional)')}
+                      className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                    />
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      {t('safety.exactAddressHint', 'Only visible to confirmed workers or candidates after you accept them.')}
+                    </p>
+                  </>
+                )}
+              </div>
+
+              {/* Work Mode Selector in Broadcast Modal */}
+              <div className="space-y-1.5 pt-1">
+                <span className="block text-xs font-bold text-slate-700">
+                  {t('workMode.label', 'Work Mode')}
+                </span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {WORK_MODE_OPTIONS.map((modeOpt) => (
+                    <button
+                      key={modeOpt.value}
+                      type="button"
+                      onClick={() => setShiftWorkMode(modeOpt.value)}
+                      className={`rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition flex items-center justify-center gap-1 ${
+                        shiftWorkMode === modeOpt.value
+                          ? modeOpt.value === 'remote'
+                            ? 'border-indigo-600 bg-indigo-50 text-indigo-800'
+                            : 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {modeOpt.value === 'remote' ? (
+                        <Laptop className="h-3 w-3 shrink-0" />
+                      ) : modeOpt.value === 'home_based' ? (
+                        <Home className="h-3 w-3 shrink-0" />
+                      ) : null}
+                      <span className="truncate">{t(modeOpt.labelKey, modeOpt.fallback)}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Work Format + Time Slot in Broadcast Modal */}
@@ -745,6 +824,34 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
                     : t('inclusive.comfort.restrictedNote', 'Available for Home & Kitchen, Care & Support, Personal Services, or when In-Home Work is enabled.')}
                 </p>
               </div>
+
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3 py-2.5 text-xs font-bold text-emerald-900 cursor-pointer select-none">
+                <div>
+                  <span className="flex items-center gap-1.5">
+                    <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+                    {t('careerRestart.label', 'Career Restart Friendly')}
+                  </span>
+                  <span className="block text-[10.5px] font-normal text-emerald-700 mt-0.5">
+                    {t('careerRestart.helperNote', 'Welcomes applicants returning after a career break')}
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={shiftCareerRestartFriendly}
+                  onChange={(e) => setShiftCareerRestartFriendly(e.target.checked)}
+                  className="h-4 w-4 rounded border-emerald-300 text-emerald-600 focus:ring-emerald-500 shrink-0"
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-teal-200 bg-teal-50/70 px-3 py-2.5 text-xs font-bold text-teal-900 cursor-pointer select-none">
+                <span>{t('pairWork.toggleLabel', 'Pair-Friendly (2 Workers Welcome)')}</span>
+                <input
+                  type="checkbox"
+                  checked={shiftPairFriendly}
+                  onChange={(e) => setShiftPairFriendly(e.target.checked)}
+                  className="h-4 w-4 rounded border-teal-300 text-teal-600 focus:ring-teal-500"
+                />
+              </label>
             </div>
 
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">

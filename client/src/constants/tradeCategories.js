@@ -13,6 +13,7 @@ export const CATEGORY_GROUPS = [
       'Housekeeping & Cleaning',
       'Deep Cleaning',
       'Laundry & Ironing',
+      'Home Tiffin & Catering',
     ],
   },
   {
@@ -31,8 +32,10 @@ export const CATEGORY_GROUPS = [
     fallbackLabel: 'Personal & Skilled Services',
     trades: [
       'Tailoring & Stitching',
+      'Tailoring from Home',
       'Salon & Mehendi Artist',
       'Home Tutor',
+      'Online / Home Tutor',
       'Office & Reception Assistant',
     ],
   },
@@ -64,6 +67,14 @@ export const WORK_FORMAT_OPTIONS = [
   { key: 'one_time', labelKey: 'inclusive.formats.one_time', shortKey: 'inclusive.formats.oneTimeShort', fallback: 'One-Time Shift' },
   { key: 'part_time_daily', labelKey: 'inclusive.formats.part_time_daily', shortKey: 'inclusive.formats.partTimeShort', fallback: 'Daily Part-Time' },
   { key: 'monthly_recurring', labelKey: 'inclusive.formats.monthly_recurring', shortKey: 'inclusive.formats.monthlyShort', fallback: 'Monthly Recurring' },
+];
+
+export const WORK_MODES = ['on_site', 'home_based', 'remote'];
+
+export const WORK_MODE_OPTIONS = [
+  { key: 'on_site', value: 'on_site', labelKey: 'workMode.onSite', fallback: 'On-Site' },
+  { key: 'home_based', value: 'home_based', labelKey: 'workMode.homeBasedLocal', fallback: 'Home-Based (Local)' },
+  { key: 'remote', value: 'remote', labelKey: 'workMode.remoteWfh', fallback: 'Remote / WFH' },
 ];
 
 export const PAY_UNIT_OPTIONS = [
@@ -133,7 +144,7 @@ export const TIME_SLOT_PRESETS = [
 ];
 
 const LEGACY_GROUP_KEYWORDS = {
-  home_kitchen: ['cook', 'kitchen', 'chef', 'housekeep', 'clean', 'maid', 'domestic', 'laundry', 'iron'],
+  home_kitchen: ['cook', 'kitchen', 'chef', 'housekeep', 'clean', 'maid', 'domestic', 'laundry', 'iron', 'tiffin', 'catering'],
   care_support: ['child', 'nanny', 'babysit', 'elder', 'senior', 'patient', 'attendant', 'care'],
   personal_services: ['tailor', 'stitch', 'salon', 'mehendi', 'beaut', 'tutor', 'teach', 'office', 'reception'],
   technical_trades: ['plumb', 'electr', 'carpent', 'paint', 'deliver', 'driv', 'mason', 'weld', 'ac', 'repair'],

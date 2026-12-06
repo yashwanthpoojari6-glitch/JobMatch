@@ -500,7 +500,10 @@
     "Salon & Mehendi Artist": "Salon & Mehendi Artist",
     "Home Tutor": "Home Tutor",
     "Office & Reception Assistant": "Office & Reception Assistant",
-    "Delivery & Driver": "Delivery & Driver"
+    "Delivery & Driver": "Delivery & Driver",
+    "Home Tiffin & Catering": "Home Tiffin & Catering",
+    "Tailoring from Home": "Tailoring from Home",
+    "Online / Home Tutor": "Online / Home Tutor"
   },
   "sidebar": {
     "workspace": "Workspace",
@@ -1086,7 +1089,9 @@
       "offerCountered": "Counter-Offer",
       "offerAccepted": "Offer Accepted",
       "offerDeclined": "Offer Declined",
-      "safetyReport": "Safety Report"
+      "safetyReport": "Safety Report",
+      "sosAlert": "Emergency SOS Alert",
+      "shiftCancelled": "Shift Cancelled"
     }
   },
   "privacy": {
@@ -1810,7 +1815,9 @@
       "unsafe_location": "Unsafe Location / Conditions",
       "wage_theft": "Unpaid Wages / Wage Theft",
       "fake_listing": "Fake / Misleading Listing",
-      "other": "Other Safety Concern"
+      "other": "Other Safety Concern",
+      "uncomfortable_behavior": "Uncomfortable Behavior",
+      "misleading_job": "Misleading Job Details"
     },
     "reportDetailsLabel": "Describe What Happened (Optional)",
     "reportDetailsPlaceholder": "Add helpful dates, behavior, or location safety details...",
@@ -1833,7 +1840,67 @@
     "reporterLabel": "Reported By",
     "blockedBadge": "Blocked",
     "claimedShiftsTitle": "Confirmed Urgent Shifts ({{count}})",
-    "blockedBannerDesc": "Messaging and calls are disabled with this user."
+    "blockedBannerDesc": "Messaging and calls are disabled with this user.",
+    "sos": {
+      "emergencyContactTitle": "Emergency Contact (Private)",
+      "emergencyContactPrivacy": "Strictly private — used only for your 1-tap WhatsApp SOS alerts and Admin emergency response.",
+      "contactNameLabel": "Contact Name",
+      "contactNamePlaceholder": "e.g. Mother, Spouse, Sibling",
+      "contactPhoneLabel": "Contact Phone",
+      "contactRelationLabel": "Relation (Optional)",
+      "contactRelationPlaceholder": "e.g. Mother, Husband, Brother",
+      "checkInBtn": "Check In (Started Shift)",
+      "checkingIn": "Checking in...",
+      "checkedInTimer": "Checked in · {{elapsed}}",
+      "checkedOutBtn": "Checked Out Safe",
+      "checkingOut": "Checking out...",
+      "checkedOutBadge": "Checked Out Safe",
+      "tellFamilySafeBtn": "Tell Family I'm Safe",
+      "sosBtn": "SOS",
+      "sosActiveBtn": "SOS Active — Emergency Help",
+      "modalTitle": "Emergency Shift SOS",
+      "modalSub": "Alert JobMatch Admins immediately and share your live GPS with your emergency contact.",
+      "noteLabel": "Quick Emergency Note (Optional)",
+      "notePlaceholder": "e.g. Feeling unsafe at site, need urgent call...",
+      "sendSosNowBtn": "Send SOS Alert Now",
+      "sendingSos": "Sending SOS & GPS...",
+      "sosSentTitle": "SOS Sent — Admins Alerted",
+      "sosSentDesc": "Your emergency alert and shift details have been logged. Use the quick buttons below right now:",
+      "whatsappSosBtn": "Send Live GPS on WhatsApp",
+      "call112Btn": "Call 112 (Emergency)",
+      "call181Btn": "Call 181 (Women Helpline)",
+      "whatsappSosTemplate": "🚨 URGENT HELP NEEDED 🚨\nI triggered SOS on my JobMatch shift.\nJob: {{title}}\nEmployer: {{employer}}\nAddress: {{address}}",
+      "whatsappGpsLine": "My Live GPS Pin: {{mapUrl}}",
+      "whatsappSafeTemplate": "✅ SAFE CHECK-OUT UPDATE\nI have finished my JobMatch shift safely.\nJob: {{title}}\nEmployer: {{employer}}",
+      "adminStickyBanner": "EMERGENCY: {{count}} Active Shift SOS Alert(s) Need Attention",
+      "adminViewNowBtn": "Open Live SOS Alerts",
+      "adminLiveSectionTitle": "Live SOS Alerts",
+      "adminLiveSectionSub": "Pinned active worker & student emergencies with live GPS coordinates and emergency contacts.",
+      "noActiveSos": "No active or recent SOS alerts.",
+      "statusActive": "SOS Active",
+      "statusResolved": "Resolved",
+      "openGpsPinBtn": "Open GPS Pin in Google Maps",
+      "markResolvedBtn": "Mark Resolved",
+      "resolutionNotePlaceholder": "Resolution note (e.g. Spoke with worker, confirmed safe)...",
+      "emergencyContactRow": "Emergency Contact",
+      "noEmergencySaved": "Not saved",
+      "shiftLocationRow": "Shift Location",
+      "triggeredAtRow": "Triggered"
+    },
+    "cancel": {
+      "triggerBtn": "Cancel — Unsafe / Uncomfortable",
+      "modalTitle": "Zero-Penalty Safety Cancel",
+      "zeroPenaltyBadge": "Zero Penalty: Your Reliability Score is 100% protected.",
+      "selectReasonLabel": "Why are you cancelling this shift?",
+      "detailsLabel": "Additional Details (Optional)",
+      "detailsPlaceholder": "Share anything helpful for our Admin safety team (never shown to the employer)...",
+      "blockEmployerLabel": "Block this employer from messaging me",
+      "confirmBtn": "Cancel Shift Safely",
+      "cancelling": "Cancelling Safely...",
+      "cancelledSafelyBadge": "Cancelled Safely · Score Protected",
+      "successToast": "Shift cancelled safely. Your Reliability Score was not affected.",
+      "adminPill": "Safety Cancel"
+    }
   },
   "landing": {
     "featureHyperlocalDesc": "Instant matchmaking for home cooks, tailors, caregivers, electricians, plumbers, and local service pros with live GPS proximity."
@@ -1847,5 +1914,99 @@
     "other": "Other",
     "preferNotToSay": "Prefer not to say",
     "prefer_not_to_say": "Prefer not to say"
+  },
+  "pairWork": {
+    "toggleLabel": "Pair-Friendly (2 Workers Welcome)",
+    "toggleHint": "Let two friends, family members, or co-workers apply and report together.",
+    "badgeShort": "Pair-Friendly (2)",
+    "filterPill": "Pair-Friendly",
+    "applyToggleLabel": "Bring a Partner / Apply as a Pair",
+    "applyToggleSub": "Great for in-home or two-worker shifts — apply with a friend or family member.",
+    "partnerNameLabel": "Partner Full Name *",
+    "partnerNamePlaceholder": "e.g. Sunita Devi",
+    "partnerNameRequiredErr": "Please enter your partner name when applying as a pair.",
+    "partnerRelationLabel": "Relation",
+    "relations": {
+      "friend": "Friend",
+      "sisterFamily": "Sister / Family",
+      "coworker": "Co-worker"
+    },
+    "partnerPhoneLabel": "Partner Phone (Optional)",
+    "partnerPhonePlaceholder": "Optional 10-digit contact number",
+    "employerPairBanner": "Applying as a Pair (2 Workers)",
+    "verifiedOnJobMatch": "Verified on JobMatch",
+    "myAppPairBadge": "Pair Application · With {{partnerName}}"
+  },
+  "workMode": {
+    "label": "Work Mode",
+    "onSite": "On-Site",
+    "homeBased": "Home-Based",
+    "homeBasedLocal": "Home-Based (Local)",
+    "remoteWfh": "Remote / WFH",
+    "wfhFilter": "Work From Home",
+    "remoteNoAddressNote": "Remote role — no physical visit required",
+    "preferredLabel": "Preferred Work Mode",
+    "preferredHint": "Select all work modes you are comfortable with."
+  },
+  "careerRestart": {
+    "label": "Career Restart Friendly",
+    "helperNote": "Welcomes applicants returning after a career break",
+    "badge": "Career Restart Friendly",
+    "profileToggle": "Returning After a Career Break",
+    "profileHint": "Optional — helps match you with welcoming, flexible roles."
+  },
+  "welfare": {
+    "cardTitle": "Worker Safety, Benefits & Rights",
+    "cardSubtitle": "Official govt schemes, workplace protection & 1-tap helplines",
+    "studentCardTitle": "Workplace Safety & Rights (POSH · Helplines)",
+    "studentCardSubtitle": "POSH Act, SHe-Box portal & 24/7 emergency numbers",
+    "sidebarBtn": "Benefits & Rights",
+    "openGuideBtn": "Open Rights Guide",
+    "modalTitle": "Worker Safety, Benefits & Rights",
+    "modalSubtitle": "Verified Government of India portals & 1-tap emergency helplines",
+    "officialPortalNote": "Opens the official Government of India website in a new tab.",
+    "tabs": {
+      "eshram": "e-Shram",
+      "ayushman": "Ayushman Bharat",
+      "posh": "POSH & SHe-Box",
+      "helplines": "Helplines & Rights"
+    },
+    "eshram": {
+      "title": "e-Shram — Unorganised & Gig Worker ID",
+      "desc": "Free Government of India national database & ID card for unorganised, domestic, construction, and gig/platform workers to access welfare and social security schemes.",
+      "docsTitle": "What You Need to Register",
+      "docAadhaar": "Aadhaar Number",
+      "docMobile": "Aadhaar-linked Mobile Number (or visit your nearest CSC centre)",
+      "portalBtn": "Open e-Shram Portal (eshram.gov.in)",
+      "helplineBtn": "Call e-Shram Helpdesk (14434)"
+    },
+    "ayushman": {
+      "title": "Ayushman Bharat — PM-JAY Health Cover",
+      "desc": "Provides up to ₹5 lakh per year in cashless hospital treatment per eligible family at empaneled public and private hospitals across India.",
+      "checkBtn": "Check Eligibility / Download Card",
+      "infoBtn": "Visit Official PM-JAY Website",
+      "helplineBtn": "Call 24/7 Ayushman Helpline (14555)"
+    },
+    "posh": {
+      "title": "POSH Act (2013) & SHe-Box Portal",
+      "highlight": "India's POSH Act protects women in BOTH organised and unorganised workplaces — including domestic workers, home-based workers, gig workers, and interns.",
+      "desc": "You have the legal right to a safe, respectful workplace free from harassment. You can file an official online complaint directly on the Government of India's SHe-Box portal.",
+      "portalBtn": "Open SHe-Box Complaint Portal"
+    },
+    "helplines": {
+      "emergencyTitle": "1-Tap Emergency Helplines",
+      "call112": "Call 112 — National Emergency",
+      "call181": "Call 181 — Women Helpline",
+      "platformTitle": "Your Rights on JobMatch",
+      "rightAddress": "Exact address stays private until a shift is confirmed.",
+      "rightSafetyCancel": "Zero-Penalty Safety Cancel — leave unsafe shifts with your score protected.",
+      "rightAntiRetaliation": "Anti-Retaliation Reporting — admins review reports and block abusers.",
+      "rightTransparentPay": "Transparent Agreed Pay — clear wages and written custom offers."
+    },
+    "eshramProfile": {
+      "toggleLabel": "I have an e-Shram Card",
+      "toggleHint": "Optional — we never ask for or store your Aadhaar or e-Shram ID number.",
+      "badge": "e-Shram Registered"
+    }
   }
 }

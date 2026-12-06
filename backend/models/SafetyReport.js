@@ -27,10 +27,23 @@ const safetyReportSchema = new mongoose.Schema(
     reason: {
       type: String,
       enum: {
-        values: ['harassment', 'unsafe_location', 'wage_theft', 'fake_listing', 'other'],
+        values: [
+          'harassment',
+          'unsafe_location',
+          'wage_theft',
+          'fake_listing',
+          'uncomfortable_behavior',
+          'misleading_job',
+          'other',
+        ],
         message: '{VALUE} is not a valid safety report reason.',
       },
       required: [true, 'Report reason is required.'],
+    },
+    isSafetyCancel: {
+      type: Boolean,
+      default: false,
+      index: true,
     },
     details: {
       type: String,

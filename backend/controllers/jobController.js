@@ -2,10 +2,12 @@ const JobPost = require('../models/JobPost');
 const User = require('../models/User');
 const Application = require('../models/Application');
 const { haversineDistanceKm } = require('../utils/workerHelpers');
+const { isPlaceholderLocation } = require('../utils/profileHelpers');
 const { maskJobAddressForViewer } = require('../utils/safetyHelpers');
 const {
   CATEGORY_GROUP_IDS,
   WORK_FORMATS,
+  WORK_MODES,
   PAY_UNITS,
   PREFERRED_SHIFT_TIMES,
   COMFORT_PREFERENCES,
@@ -53,10 +55,13 @@ const createJob = async (req, res) => {
       perks,
       categoryGroup,
       workFormat,
+      workMode,
+      careerRestartFriendly,
       timeSlot,
       payUnit,
       isInHomeJob,
       comfortPreference,
+      pairFriendly,
     } = req.body;
 
     if (!requiredSkill || dailyWage === undefined) {
@@ -66,24 +71,44 @@ const createJob = async (req, res) => {
       });
     }
 
-    if (
-      !location ||
-      !location.coordinates ||
-      !Array.isArray(location.coordinates) ||
-      location.coordinates.length !== 2
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: 'location with coordinates [longitude, latitude] is required.',
-      });
-    }
+    const sanitizedWorkMode = WORK_MODES.includes(workMode) ? workMode : 'on_site';
+    const cleanCareerRestartFriendly = Boolean(careerRestartFriendly);
 
-    const [lng, lat] = location.coordinates;
-    if (lng < -180 || lng > 180 || lat < -90 || lat > 90) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid coordinates. Longitude must be [-180,180], latitude [-90,90].',
-      });
+    let lng = 0;
+    let lat = 0;
+    const hasCoords =
+      location &&
+      location.coordinates &&
+      Array.isArray(location.coordinates) &&
+      location.coordinates.length === 2;
+
+    if (!hasCoords) {
+      if (sanitizedWorkMode !== 'remote') {
+        return res.status(400).json({
+          success: false,
+          message: 'location with coordinates [longitude, latitude] is required.',
+        });
+      }
+    } else {
+      lng = Number(location.coordinates[0]);
+      lat = Number(location.coordinates[1]);
+      if (
+        Number.isNaN(lng) ||
+        Number.isNaN(lat) ||
+        lng < -180 ||
+        lng > 180 ||
+        lat < -90 ||
+        lat > 90
+      ) {
+        if (sanitizedWorkMode !== 'remote') {
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid coordinates. Longitude must be [-180,180], latitude [-90,90].',
+          });
+        }
+        lng = 0;
+        lat = 0;
+      }
     }
 
     // Sanitize workersNeeded (min 1, max 50, default 1)
@@ -120,7 +145,11 @@ const createJob = async (req, res) => {
           : '';
     const cleanPincode = typeof pincode === 'string' ? pincode.trim().slice(0, 10) : '';
     const cleanExactAddress =
-      typeof exactAddress === 'string' ? exactAddress.trim().slice(0, 300) : '';
+      sanitizedWorkMode === 'remote'
+        ? ''
+        : typeof exactAddress === 'string'
+          ? exactAddress.trim().slice(0, 300)
+          : '';
 
     const sanitizedCategoryGroup = CATEGORY_GROUP_IDS.includes(categoryGroup)
       ? categoryGroup
@@ -151,10 +180,14 @@ const createJob = async (req, res) => {
       jobType: sanitizedJobType,
       categoryGroup: sanitizedCategoryGroup,
       workFormat: sanitizedWorkFormat,
+      workMode: sanitizedWorkMode,
+      careerRestartFriendly: cleanCareerRestartFriendly,
       timeSlot: sanitizedTimeSlot,
       payUnit: sanitizedPayUnit,
       isInHomeJob: cleanIsInHome,
       comfortPreference: cleanComfort,
+      pairFriendly:
+        pairFriendly !== undefined ? Boolean(pairFriendly) : sanitizedWorkersNeeded >= 2,
       isUrgent: Boolean(isUrgent),
       allowDirectCall: Boolean(allowDirectCall),
       contactPhone: sanitizedPhone,
@@ -202,6 +235,8 @@ const createJob = async (req, res) => {
           workersNeeded: job.workersNeeded,
           city: job.city || '',
           pincode: job.pincode || '',
+          workMode: job.workMode || 'on_site',
+          careerRestartFriendly: Boolean(job.careerRestartFriendly),
           employerName,
           allowDirectCall: job.allowDirectCall,
           contactPhone: job.allowDirectCall ? job.contactPhone : '',
@@ -277,31 +312,6 @@ const createJob = async (req, res) => {
 // =============================================================================
 const getNearbyJobs = async (req, res) => {
   try {
-    if (
-      !req.user.location ||
-      !req.user.location.coordinates ||
-      req.user.location.coordinates.length !== 2 ||
-      (Number(req.user.location.coordinates[0]) === 0 && Number(req.user.location.coordinates[1]) === 0)
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: 'Your profile does not have a saved location. Please update your location first.',
-      });
-    }
-
-    const [lng, lat] = req.user.location.coordinates;
-
-    // radiusKm takes precedence; fall back to maxDistance; cap at 100 km
-    let maxDistanceMeters;
-    if (req.query.radiusKm) {
-      maxDistanceMeters = Math.min(parseFloat(req.query.radiusKm) * 1000, 100000);
-    } else {
-      maxDistanceMeters = Math.min(parseInt(req.query.maxDistance, 10) || 20000, 100000);
-    }
-
-    const pageNum = parseInt(req.query.page, 10) || 1;
-    const limitNum = parseInt(req.query.limit, 10) || 20;
-    const skip = (pageNum - 1) * limitNum;
     const {
       skill,
       trade,
@@ -314,11 +324,41 @@ const getNearbyJobs = async (req, res) => {
       perk,
       categoryGroup,
       workFormat,
+      workMode,
+      careerRestartFriendly,
       preferredShiftTime,
       comfortPreference,
       employerHouseholdType,
       minSafetyRating,
+      pairFriendly,
     } = req.query;
+
+    const cleanWorkMode =
+      workMode === 'wfh_all' || WORK_MODES.includes(workMode) ? workMode : '';
+    const isRemoteQuery = cleanWorkMode === 'remote' || cleanWorkMode === 'wfh_all';
+    const hasUserCoords = !isPlaceholderLocation(req.user.location);
+
+    if (!hasUserCoords && !isRemoteQuery) {
+      return res.status(400).json({
+        success: false,
+        message: 'Your profile does not have a saved location. Please update your location first.',
+      });
+    }
+
+    const [lng, lat] = hasUserCoords ? req.user.location.coordinates : [0, 0];
+
+    // radiusKm takes precedence; fall back to maxDistance; cap at 100 km
+    let maxDistanceMeters;
+    if (req.query.radiusKm) {
+      maxDistanceMeters = Math.min(parseFloat(req.query.radiusKm) * 1000, 100000);
+    } else {
+      maxDistanceMeters = Math.min(parseInt(req.query.maxDistance, 10) || 20000, 100000);
+    }
+    const maxDistanceKm = maxDistanceMeters / 1000;
+
+    const pageNum = parseInt(req.query.page, 10) || 1;
+    const limitNum = parseInt(req.query.limit, 10) || 20;
+    const skip = (pageNum - 1) * limitNum;
 
     const geoQuery = { status: 'open', flagged: false };
     if (jobType && ['local', 'skilled'].includes(jobType)) {
@@ -327,18 +367,45 @@ const getNearbyJobs = async (req, res) => {
     if (urgentOnly === 'true') {
       geoQuery.isUrgent = true;
     }
+    if (pairFriendly === 'true') {
+      geoQuery.pairFriendly = true;
+    }
+    if (careerRestartFriendly === 'true') {
+      geoQuery.careerRestartFriendly = true;
+    }
+    if (cleanWorkMode === 'remote') {
+      geoQuery.workMode = 'remote';
+    } else if (cleanWorkMode === 'wfh_all') {
+      geoQuery.workMode = { $in: ['home_based', 'remote'] };
+    } else if (cleanWorkMode === 'home_based') {
+      geoQuery.workMode = 'home_based';
+    }
 
-    const pipeline = [
-      {
-        $geoNear: {
-          near: { type: 'Point', coordinates: [lng, lat] },
-          distanceField: 'distance',
-          maxDistance: maxDistanceMeters,
-          spherical: true,
-          query: geoQuery,
+    const pipeline = isRemoteQuery
+      ? [{ $match: geoQuery }]
+      : [
+          {
+            $geoNear: {
+              near: { type: 'Point', coordinates: [lng, lat] },
+              distanceField: 'distance',
+              maxDistance: maxDistanceMeters,
+              spherical: true,
+              query: geoQuery,
+            },
+          },
+        ];
+
+    if (cleanWorkMode === 'on_site') {
+      pipeline.push({
+        $match: {
+          $or: [
+            { workMode: 'on_site' },
+            { workMode: { $exists: false } },
+            { workMode: null },
+          ],
         },
-      },
-    ];
+      });
+    }
 
     const searchKeyword = (trade || skill || '').trim();
     if (searchKeyword) {
@@ -446,7 +513,7 @@ const getNearbyJobs = async (req, res) => {
     pipeline.push(
       { $lookup: { from: 'users', localField: 'employer', foreignField: '_id', as: 'employer' } },
       { $unwind: '$employer' },
-      { $project: { 'employer.password': 0, 'employer.workerProfile': 0, 'employer.__v': 0 } }
+      { $project: { 'employer.password': 0, 'employer.workerProfile': 0, 'employer.emergencyContact': 0, 'employer.__v': 0 } }
     );
 
     if (employerHouseholdType && typeof employerHouseholdType === 'string') {
@@ -474,23 +541,57 @@ const getNearbyJobs = async (req, res) => {
     }
 
     // Urgent jobs pinned at top of results
-    if (sortBy === 'wage') {
-      pipeline.push({ $sort: { dailyWage: -1, distance: 1 } });
-      pipeline.push({ $sort: { isUrgent: -1, dailyWage: -1, distance: 1 } });
+    if (isRemoteQuery) {
+      if (sortBy === 'wage') {
+        pipeline.push({ $sort: { isUrgent: -1, dailyWage: -1, createdAt: -1 } });
+      } else {
+        pipeline.push({ $sort: { isUrgent: -1, createdAt: -1 } });
+      }
+      pipeline.push({ $limit: 200 });
     } else {
-      pipeline.push({ $sort: { isUrgent: -1, distance: 1 } });
+      if (sortBy === 'wage') {
+        pipeline.push({ $sort: { isUrgent: -1, dailyWage: -1, distance: 1 } });
+      } else {
+        pipeline.push({ $sort: { isUrgent: -1, distance: 1 } });
+      }
+      pipeline.push({
+        $facet: {
+          metadata: [{ $count: 'total' }],
+          data: [{ $skip: skip }, { $limit: limitNum }],
+        },
+      });
     }
 
-    pipeline.push({
-      $facet: {
-        metadata: [{ $count: 'total' }],
-        data: [{ $skip: skip }, { $limit: limitNum }],
-      },
-    });
+    const aggResult = await JobPost.aggregate(pipeline);
+    let total = 0;
+    let rawJobs = [];
 
-    const [result] = await JobPost.aggregate(pipeline);
-    const total = result.metadata.length > 0 ? result.metadata[0].total : 0;
-    const rawJobs = result.data || [];
+    if (isRemoteQuery) {
+      const filteredRemote = (aggResult || [])
+        .map((job) => {
+          if (job.workMode === 'remote') {
+            return { ...job, distance: null };
+          }
+          if (hasUserCoords && job.location?.coordinates) {
+            const distKm = haversineDistanceKm([lng, lat], job.location.coordinates);
+            if (distKm !== null && distKm > maxDistanceKm) {
+              return null;
+            }
+            return {
+              ...job,
+              distance: distKm !== null ? Math.round(distKm * 1000) : null,
+            };
+          }
+          return { ...job, distance: null };
+        })
+        .filter(Boolean);
+      total = filteredRemote.length;
+      rawJobs = filteredRemote.slice(skip, skip + limitNum);
+    } else {
+      const [result] = aggResult;
+      total = result?.metadata?.length > 0 ? result.metadata[0].total : 0;
+      rawJobs = result?.data || [];
+    }
 
     // Privacy-Safe Contact Resolution
     const jobIds = rawJobs.map((j) => j._id);
@@ -522,6 +623,7 @@ const getNearbyJobs = async (req, res) => {
       const employerCopy = job.employer ? { ...job.employer } : undefined;
       if (employerCopy) {
         delete employerCopy.phone;
+        delete employerCopy.emergencyContact;
         employerCopy.gender = getPublicGender(employerCopy);
         if (employerCopy.role === 'admin') {
           employerCopy.name = 'Admin';
@@ -668,10 +770,18 @@ const repostJob = async (req, res) => {
       jobType: original.jobType || 'local',
       categoryGroup: original.categoryGroup || 'other',
       workFormat: original.workFormat || 'one_time',
+      workMode: WORK_MODES.includes(req.body?.workMode)
+        ? req.body.workMode
+        : original.workMode || 'on_site',
+      careerRestartFriendly:
+        req.body?.careerRestartFriendly !== undefined
+          ? Boolean(req.body.careerRestartFriendly)
+          : Boolean(original.careerRestartFriendly),
       timeSlot: original.timeSlot || '',
       payUnit: original.payUnit || 'per_day',
       isInHomeJob: Boolean(original.isInHomeJob),
       comfortPreference: original.comfortPreference || 'open_to_all',
+      pairFriendly: Boolean(original.pairFriendly),
       isUrgent: Boolean(original.isUrgent),
       allowDirectCall: Boolean(original.allowDirectCall),
       contactPhone: original.contactPhone || '',
@@ -744,7 +854,7 @@ const getSavedJobs = async (req, res) => {
   try {
     const worker = await User.findById(req.user._id).populate({
       path: 'savedJobs',
-      populate: { path: 'employer', select: '-password -workerProfile -__v' },
+      populate: { path: 'employer', select: '-password -workerProfile -emergencyContact -__v' },
     });
 
     const savedList = worker?.savedJobs || [];
@@ -778,6 +888,7 @@ const getSavedJobs = async (req, res) => {
       const employerCopy = job.employer ? { ...job.employer } : undefined;
       if (employerCopy) {
         delete employerCopy.phone;
+        delete employerCopy.emergencyContact;
         employerCopy.gender = getPublicGender(employerCopy);
         if (employerCopy.role === 'admin') {
           employerCopy.name = 'Admin';

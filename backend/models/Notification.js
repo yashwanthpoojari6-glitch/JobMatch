@@ -29,6 +29,8 @@ const notificationSchema = new mongoose.Schema(
         'offer_accepted',
         'offer_declined',
         'safety_report',
+        'sos_alert',
+        'shift_cancelled',
       ],
       required: true,
     },

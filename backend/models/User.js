@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const {
   CATEGORY_GROUP_IDS,
   WORK_FORMATS,
+  WORK_MODES,
   PREFERRED_SHIFT_TIMES,
   EMPLOYER_HOUSEHOLD_TYPES,
   USER_GENDERS,
@@ -131,6 +132,19 @@ const workerProfileSchema = new mongoose.Schema(
         enum: WORK_FORMATS,
       },
     ],
+    preferredWorkModes: {
+      type: [
+        {
+          type: String,
+          enum: WORK_MODES,
+        },
+      ],
+      default: [],
+    },
+    isCareerRestart: {
+      type: Boolean,
+      default: false,
+    },
     preferredShiftTime: {
       type: String,
       enum: PREFERRED_SHIFT_TIMES,
@@ -643,6 +657,23 @@ const userSchema = new mongoose.Schema(
         enum: WORK_FORMATS,
       },
     ],
+    preferredWorkModes: {
+      type: [
+        {
+          type: String,
+          enum: WORK_MODES,
+        },
+      ],
+      default: [],
+    },
+    isCareerRestart: {
+      type: Boolean,
+      default: false,
+    },
+    hasEShramCard: {
+      type: Boolean,
+      default: false,
+    },
     preferredShiftTime: {
       type: String,
       enum: PREFERRED_SHIFT_TIMES,
@@ -672,6 +703,11 @@ const userSchema = new mongoose.Schema(
       enum: USER_GENDERS,
       default: 'prefer_not_to_say',
       index: true,
+    },
+    emergencyContact: {
+      name: { type: String, trim: true, maxlength: 80, default: '' },
+      phone: { type: String, trim: true, maxlength: 20, default: '' },
+      relation: { type: String, trim: true, maxlength: 40, default: '' },
     },
     workerProfile: {
       type: workerProfileSchema,

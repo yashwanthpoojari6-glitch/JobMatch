@@ -15,6 +15,9 @@ import OfferNegotiationModal from '../components/OfferNegotiationModal';
 import OfferSummaryBlock from '../components/OfferSummaryBlock';
 import EmployerSafetyModal from '../components/EmployerSafetyModal';
 import SafetyReportModal from '../components/SafetyReportModal';
+import ShiftSafetyBar from '../components/ShiftSafetyBar';
+import SosEmergencyModal from '../components/SosEmergencyModal';
+import SafetyCancelModal from '../components/SafetyCancelModal';
 import { buildFamilySafetyShare } from '../utils/safetyShare';
 import EmptyState from '../components/EmptyState';
 import PerformanceScorecardModal from '../components/PerformanceScorecardModal';
@@ -55,6 +58,7 @@ import {
   Edit3,
   RefreshCw,
   ShieldCheck,
+  Users,
   ShieldAlert,
   Lock,
   Share2,
@@ -70,6 +74,7 @@ import {
   Bell,
   Handshake,
   XCircle,
+  Laptop,
 } from 'lucide-react';
 
 const GithubIcon = ({ className = 'h-4 w-4' }) => (
@@ -264,6 +269,8 @@ export default function StudentDashboard() {
   // Open Jobs Feed state
   const [jobs, setJobs] = useState([]);
   const [jobsLoading, setJobsLoading] = useState(false);
+  const [wfhOnly, setWfhOnly] = useState(false);
+  const [careerRestartOnly, setCareerRestartOnly] = useState(false);
   const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
   const [myApplications, setMyApplications] = useState([]);
   const [loadingMyApps, setLoadingMyApps] = useState(false);
@@ -271,6 +278,17 @@ export default function StudentDashboard() {
   const [actingOfferId, setActingOfferId] = useState(null);
   const [employerSafetyTarget, setEmployerSafetyTarget] = useState(null);
   const [safetyReportTarget, setSafetyReportTarget] = useState(null);
+  const [safetySessionsByApp, setSafetySessionsByApp] = useState({});
+  const [sosModalTarget, setSosModalTarget] = useState(null);
+  const [safetyCancelTarget, setSafetyCancelTarget] = useState(null);
+
+  const upsertSafetySession = (session) => {
+    if (!session || !session.applicationId) return;
+    setSafetySessionsByApp((prev) => ({
+      ...prev,
+      [String(session.applicationId)]: session,
+    }));
+  };
   const [appliedJobIds, setAppliedJobIds] = useState(() => {
     try {
       const stored = localStorage.getItem(`applied_jobs_${user?._id}`);
@@ -389,7 +407,10 @@ export default function StudentDashboard() {
     let cancelled = false;
     const loadJobs = async () => {
       try {
-        const res = await API.get('/jobs/nearby', { params: { radiusKm: 50 } });
+        const params = { radiusKm: 50 };
+        if (wfhOnly) params.workMode = 'wfh_all';
+        if (careerRestartOnly) params.careerRestartFriendly = 'true';
+        const res = await API.get('/jobs/nearby', { params });
         if (!cancelled && res.data?.success) {
           setJobs(res.data.data || []);
         }
@@ -407,9 +428,9 @@ export default function StudentDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [activeTab]);
+  }, [activeTab, wfhOnly, careerRestartOnly]);
 
-  const fetchMyApplications = useCallback(async () => {
+  const fetchMyApplications = async () => {
     setLoadingMyApps(true);
     try {
       const res = await API.get('/applications/my');
@@ -421,19 +442,22 @@ export default function StudentDashboard() {
     } finally {
       setLoadingMyApps(false);
     }
-  }, []);
+  };
 
   useEffect(() => {
     let cancelled = false;
-    API.get('/applications/my')
-      .then((res) => {
-        if (!cancelled && res.data?.success) {
-          setMyApplications(res.data.data || []);
-        }
-      })
-      .catch((err) => {
-        console.error('Student fetchMyApplications Error:', err);
-      });
+    Promise.allSettled([
+      API.get('/applications/my'),
+      API.get('/safety/my-sessions'),
+    ]).then(([appsRes, sessionsRes]) => {
+      if (cancelled) return;
+      if (appsRes.status === 'fulfilled' && appsRes.value.data?.success) {
+        setMyApplications(appsRes.value.data.data || []);
+      }
+      if (sessionsRes.status === 'fulfilled' && sessionsRes.value.data?.success) {
+        setSafetySessionsByApp(sessionsRes.value.data.byApplicationId || {});
+      }
+    });
     return () => {
       cancelled = true;
     };
@@ -697,6 +721,9 @@ export default function StudentDashboard() {
       if (payload.negotiation?.hasCustomOffer) {
         formData.append('negotiation', JSON.stringify(payload.negotiation));
       }
+      if (payload.pairWork?.isPairApplication) {
+        formData.append('pairWork', JSON.stringify(payload.pairWork));
+      }
       formData.append('resume', payload.customPdfFile);
       res = await API.post('/applications', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -707,6 +734,7 @@ export default function StudentDashboard() {
         coverNote: payload.coverNote || '',
         attachProfileResume: Boolean(payload.attachProfileResume),
         ...(payload.negotiation?.hasCustomOffer ? { negotiation: payload.negotiation } : {}),
+        ...(payload.pairWork?.isPairApplication ? { pairWork: payload.pairWork } : {}),
       });
     }
 
@@ -719,6 +747,7 @@ export default function StudentDashboard() {
     const res = await API.patch(`/applications/${payload.applicationId}/offer`, {
       action: 'update',
       ...payload.negotiation,
+      ...(payload.pairWork ? { pairWork: payload.pairWork } : {}),
     });
     if (res.data?.success) {
       setBanner({
@@ -3161,7 +3190,7 @@ export default function StudentDashboard() {
         {/* ================================================================ */}
         {activeTab === 'jobs' && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-stone-900">Open Shifts, Internships & Jobs</h2>
                 <p className="text-xs text-stone-500">Apply directly or bookmark opportunities to review later.</p>
@@ -3169,6 +3198,34 @@ export default function StudentDashboard() {
               <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
                 {jobs.length} Opportunities Live
               </span>
+            </div>
+
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              <button
+                type="button"
+                onClick={() => setWfhOnly((prev) => !prev)}
+                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${
+                  wfhOnly
+                    ? 'border-indigo-600 bg-indigo-50 text-indigo-800'
+                    : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                }`}
+              >
+                <Laptop className="h-3.5 w-3.5 text-indigo-600" />
+                <span>{t('workMode.wfhFilter', 'Work From Home')}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setCareerRestartOnly((prev) => !prev)}
+                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${
+                  careerRestartOnly
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                    : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+                <span>{t('careerRestart.label', 'Career Restart Friendly')}</span>
+              </button>
             </div>
 
             {jobsLoading ? (
@@ -3239,6 +3296,7 @@ export default function StudentDashboard() {
                     app.employer?.name ||
                     t('overview.verifiedEmployer', 'Verified Employer');
                   const empId = app.employer?._id || app.employer;
+                  const isCancelledSafely = app.status === 'cancelled_safety';
                   const isConfirmed = app.status === 'accepted' || app.status === 'completed';
                   const familyShare = isConfirmed
                     ? buildFamilySafetyShare({
@@ -3264,16 +3322,20 @@ export default function StudentDashboard() {
                           </div>
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize shrink-0 ${
-                              app.status === 'completed'
-                                ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
-                                : app.status === 'accepted'
-                                  ? 'bg-sky-50 border border-sky-200 text-sky-700'
-                                  : app.status === 'rejected'
-                                    ? 'bg-rose-50 border border-rose-200 text-rose-700'
-                                    : 'bg-amber-50 border border-amber-200 text-amber-700'
+                              isCancelledSafely
+                                ? 'bg-emerald-50 border border-emerald-200 text-[#15803D]'
+                                : app.status === 'completed'
+                                  ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                                  : app.status === 'accepted'
+                                    ? 'bg-sky-50 border border-sky-200 text-sky-700'
+                                    : app.status === 'rejected'
+                                      ? 'bg-rose-50 border border-rose-200 text-rose-700'
+                                      : 'bg-amber-50 border border-amber-200 text-amber-700'
                             }`}
                           >
-                            {t(`common.${app.status}`, app.status)}
+                            {isCancelledSafely
+                              ? t('safety.cancel.cancelledSafelyBadge', 'Cancelled Safely · Score Protected')
+                              : t(`common.${app.status}`, app.status)}
                           </span>
                         </div>
                         {isConfirmed && app.job?.exactAddress ? (
@@ -3291,6 +3353,17 @@ export default function StudentDashboard() {
                           </div>
                         ) : null}
                         <OfferSummaryBlock application={app} viewerRole="applicant" />
+                        {app.pairWork?.isPairApplication && (
+                          <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[11px] font-bold text-teal-800">
+                            <Users className="h-3 w-3 text-teal-600" />
+                            <span>
+                              {t('pairWork.myAppPairBadge', {
+                                partnerName: app.pairWork.partnerName || 'Partner',
+                                defaultValue: `Pair Application · With ${app.pairWork.partnerName || 'Partner'}`,
+                              })}
+                            </span>
+                          </div>
+                        )}
                       </div>
 
                       <div className="pt-3 border-t border-slate-100 space-y-2.5">
@@ -3342,6 +3415,22 @@ export default function StudentDashboard() {
                             </div>
                           )
                         )}
+                        {isConfirmed && (
+                          <ShiftSafetyBar
+                            applicationId={app._id}
+                            jobTitle={app.job?.title || app.job?.requiredSkill || 'Shift'}
+                            employerName={empName}
+                            address={
+                              app.job?.exactAddress ||
+                              [app.job?.city, app.job?.pincode].filter(Boolean).join(', ')
+                            }
+                            emergencyContact={user?.emergencyContact}
+                            session={safetySessionsByApp[String(app._id)] || null}
+                            onSessionChange={upsertSafetySession}
+                            onOpenSos={(tgt) => setSosModalTarget(tgt)}
+                            onError={(msg) => setBanner({ type: 'error', message: msg })}
+                          />
+                        )}
                         {isConfirmed && familyShare && (
                           <div className="flex flex-wrap items-center gap-2">
                             <a
@@ -3389,26 +3478,43 @@ export default function StudentDashboard() {
                             )}
                           </div>
                         )}
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="text-[11px] text-slate-400">
                             {t('common.applied', 'Applied')}: {new Date(app.createdAt).toLocaleDateString('en-IN')}
                           </div>
-                          {empId && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSafetyReportTarget({
-                                  reportedUserId: empId,
-                                  reportedUserName: empName,
-                                  jobId: app.job?._id || app.job,
-                                })
-                              }
-                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition"
-                            >
-                              <ShieldAlert className="h-3 w-3 text-rose-600" />
-                              <span>{t('safety.reportBtn', 'Report')}</span>
-                            </button>
-                          )}
+                          <div className="flex flex-wrap items-center gap-2">
+                            {app.status === 'accepted' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSafetyCancelTarget({
+                                    applicationId: app._id,
+                                    jobTitle: app.job?.title || app.job?.requiredSkill || 'Shift',
+                                    employerName: empName,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-900 transition"
+                              >
+                                <span>{t('safety.cancel.triggerBtn', 'Cancel — Unsafe / Uncomfortable')}</span>
+                              </button>
+                            )}
+                            {empId && !isCancelledSafely && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSafetyReportTarget({
+                                    reportedUserId: empId,
+                                    reportedUserName: empName,
+                                    jobId: app.job?._id || app.job,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition"
+                              >
+                                <ShieldAlert className="h-3 w-3 text-rose-600" />
+                                <span>{t('safety.reportBtn', 'Report')}</span>
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -3500,6 +3606,43 @@ export default function StudentDashboard() {
           reportedUserName={safetyReportTarget?.reportedUserName}
           jobId={safetyReportTarget?.jobId}
           onClose={() => setSafetyReportTarget(null)}
+        />
+        <SosEmergencyModal
+          isOpen={Boolean(sosModalTarget)}
+          target={sosModalTarget}
+          emergencyContact={user?.emergencyContact}
+          onClose={() => setSosModalTarget(null)}
+          onSosTriggered={(session) => {
+            upsertSafetySession(session);
+            setBanner({
+              type: 'error',
+              message: t('safety.sos.sosSentTitle', 'SOS Sent — Admins Alerted'),
+            });
+          }}
+        />
+        <SafetyCancelModal
+          isOpen={Boolean(safetyCancelTarget)}
+          target={safetyCancelTarget}
+          onClose={() => setSafetyCancelTarget(null)}
+          onCancelled={() => {
+            const targetAppId = safetyCancelTarget?.applicationId;
+            if (targetAppId) {
+              setMyApplications((prev) =>
+                prev.map((a) =>
+                  String(a._id) === String(targetAppId)
+                    ? { ...a, status: 'cancelled_safety', safetyCancelled: true }
+                    : a
+                )
+              );
+            }
+            setBanner({
+              type: 'success',
+              message: t(
+                'safety.cancel.successToast',
+                'Shift cancelled safely. Your Reliability Score was not affected.'
+              ),
+            });
+          }}
         />
 
         {/* ==================================================================== */}

@@ -15,6 +15,7 @@ import {
   Loader2,
   Handshake,
   Sparkles,
+  Users,
 } from 'lucide-react';
 import VoiceRecorder from './VoiceRecorder';
 
@@ -77,6 +78,14 @@ function OfferNegotiationModalInner({
   const [voicePitch, setVoicePitch] = useState(null);
   const [attachProfileResume, setAttachProfileResume] = useState(Boolean(savedResumeUrl));
   const [customPdfFile, setCustomPdfFile] = useState(null);
+  const [isPairApplication, setIsPairApplication] = useState(() =>
+    Boolean(application?.pairWork?.isPairApplication)
+  );
+  const [partnerName, setPartnerName] = useState(() => application?.pairWork?.partnerName || '');
+  const [partnerRelation, setPartnerRelation] = useState(
+    () => application?.pairWork?.partnerRelation || ''
+  );
+  const [partnerPhone, setPartnerPhone] = useState(() => application?.pairWork?.partnerPhone || '');
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -179,6 +188,22 @@ function OfferNegotiationModalInner({
       };
     }
 
+    if (isPairApplication && !partnerName.trim()) {
+      setErrorMsg(
+        t('pairWork.partnerNameRequiredErr', 'Please enter your partner name when applying as a pair.')
+      );
+      return;
+    }
+
+    const pairWorkPayload = isPairApplication
+      ? {
+          isPairApplication: true,
+          partnerName: partnerName.trim(),
+          partnerRelation: partnerRelation.trim(),
+          partnerPhone: partnerPhone.trim(),
+        }
+      : { isPairApplication: false };
+
     setSubmitting(true);
     try {
       await onSubmit?.({
@@ -190,6 +215,7 @@ function OfferNegotiationModalInner({
         customPdfFile,
         attachProfileResume: Boolean(savedResumeUrl && attachProfileResume && !customPdfFile),
         negotiation: negotiationPayload,
+        pairWork: pairWorkPayload,
       });
       onClose?.();
     } catch (err) {
@@ -592,6 +618,95 @@ function OfferNegotiationModalInner({
               )}
             </div>
           )}
+
+          {/* Optional Pair-Work / Bring a Partner */}
+          {(mode === 'apply' || isPairApplication) &&
+            (job?.pairFriendly || (job?.workersNeeded || 1) >= 2 || isPairApplication) && (
+              <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-3.5 space-y-3">
+                <label className="flex items-start justify-between gap-3 cursor-pointer select-none">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <Users className="h-4 w-4 text-teal-700 shrink-0 mt-0.5" />
+                    <div>
+                      <div className="text-xs font-extrabold text-teal-950">
+                        {t('pairWork.applyToggleLabel', 'Bring a Partner / Apply as a Pair')}
+                      </div>
+                      <p className="text-[11px] text-teal-800/80 mt-0.5">
+                        {t(
+                          'pairWork.applyToggleSub',
+                          'Great for in-home or two-worker shifts — apply with a friend or family member.'
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={isPairApplication}
+                    onChange={(e) => setIsPairApplication(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-teal-300 text-teal-600 focus:ring-teal-500 shrink-0"
+                  />
+                </label>
+
+                {isPairApplication && (
+                  <div className="space-y-2.5 pt-2 border-t border-teal-200/70">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        {t('pairWork.partnerNameLabel', 'Partner Full Name *')}
+                      </label>
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={partnerName}
+                        onChange={(e) => setPartnerName(e.target.value)}
+                        placeholder={t('pairWork.partnerNamePlaceholder', 'e.g. Sunita Devi')}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-teal-600"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        {t('pairWork.partnerRelationLabel', 'Relation')}
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { key: 'friend', label: t('pairWork.relations.friend', 'Friend') },
+                          { key: 'sisterFamily', label: t('pairWork.relations.sisterFamily', 'Sister / Family') },
+                          { key: 'coworker', label: t('pairWork.relations.coworker', 'Co-worker') },
+                        ].map((rel) => (
+                          <button
+                            key={rel.key}
+                            type="button"
+                            onClick={() =>
+                              setPartnerRelation(partnerRelation === rel.label ? '' : rel.label)
+                            }
+                            className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                              partnerRelation === rel.label
+                                ? 'border-teal-600 bg-teal-600 text-white'
+                                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                            }`}
+                          >
+                            {rel.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        {t('pairWork.partnerPhoneLabel', 'Partner Phone (Optional)')}
+                      </label>
+                      <input
+                        type="tel"
+                        maxLength={20}
+                        value={partnerPhone}
+                        onChange={(e) => setPartnerPhone(e.target.value)}
+                        placeholder={t('pairWork.partnerPhonePlaceholder', 'Optional 10-digit contact number')}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-teal-600"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
 
           {/* Optional Intro / Written Note during Apply */}
           {mode === 'apply' && (

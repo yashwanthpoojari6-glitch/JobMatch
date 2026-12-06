@@ -1,5 +1,5 @@
 const User = require('../models/User');
-const { USER_GENDERS } = require('./tradeCategories');
+const { USER_GENDERS, WORK_MODES } = require('./tradeCategories');
 
 // =============================================================================
 // Shared helpers for minimal registration + "My Profile" updates
@@ -47,7 +47,45 @@ const cleanStringList = (value) => {
  * from a request body onto a user document. Returns an error string or null.
  */
 const applyBasicFields = async (user, body = {}) => {
-  const { name, phone, email, location, locationLabel, city, pincode, bio, gender } = body;
+  const {
+    name,
+    phone,
+    email,
+    location,
+    locationLabel,
+    city,
+    pincode,
+    bio,
+    gender,
+    emergencyContact,
+    preferredWorkModes,
+    isCareerRestart,
+    hasEShramCard,
+  } = body;
+
+  if (emergencyContact !== undefined && emergencyContact && typeof emergencyContact === 'object' && user.role !== 'admin') {
+    const rawName = emergencyContact.name !== undefined ? String(emergencyContact.name).trim().slice(0, 80) : (user.emergencyContact?.name || '');
+    const rawRelation = emergencyContact.relation !== undefined ? String(emergencyContact.relation).trim().slice(0, 40) : (user.emergencyContact?.relation || '');
+    let cleanEmPhone = user.emergencyContact?.phone || '';
+    if (emergencyContact.phone !== undefined) {
+      const strPhone = String(emergencyContact.phone).trim();
+      if (!strPhone) {
+        cleanEmPhone = '';
+      } else {
+        const digits = strPhone.replace(/\D/g, '');
+        if (digits.length >= 10 && digits.length <= 12) {
+          cleanEmPhone = normalizePhone(strPhone);
+        } else {
+          cleanEmPhone = strPhone.replace(/[^\d+]/g, '').slice(0, 20);
+        }
+      }
+    }
+    user.emergencyContact = {
+      name: rawName,
+      phone: cleanEmPhone,
+      relation: rawRelation,
+    };
+  }
 
   if (gender !== undefined) {
     const cleanGender = String(gender).trim();
@@ -57,6 +95,25 @@ const applyBasicFields = async (user, body = {}) => {
     if (user.role !== 'admin') {
       user.gender = cleanGender;
     }
+  }
+
+  if (preferredWorkModes !== undefined && user.role !== 'admin') {
+    const rawModes = Array.isArray(preferredWorkModes)
+      ? preferredWorkModes
+      : typeof preferredWorkModes === 'string'
+        ? preferredWorkModes.split(',')
+        : [];
+    user.preferredWorkModes = Array.from(
+      new Set(rawModes.map((m) => String(m).trim()).filter((m) => WORK_MODES.includes(m)))
+    );
+  }
+
+  if (isCareerRestart !== undefined && user.role !== 'admin') {
+    user.isCareerRestart = Boolean(isCareerRestart);
+  }
+
+  if (hasEShramCard !== undefined && user.role !== 'admin') {
+    user.hasEShramCard = Boolean(hasEShramCard);
   }
 
   if (bio !== undefined) {
@@ -183,9 +240,25 @@ const serializeUser = (user) => {
       allowDirectEmail: user.preferences?.allowDirectEmail !== false,
       emailNotifications: user.preferences?.emailNotifications !== false,
     },
+    ...(isAdmin
+      ? {}
+      : {
+          emergencyContact: {
+            name: user.emergencyContact?.name || '',
+            phone: user.emergencyContact?.phone || '',
+            relation: user.emergencyContact?.relation || '',
+          },
+        }),
     role: user.role,
     status: user.status,
     gender: isAdmin ? null : user.gender || 'prefer_not_to_say',
+    preferredWorkModes: isAdmin
+      ? []
+      : Array.isArray(user.preferredWorkModes)
+        ? user.preferredWorkModes
+        : [],
+    isCareerRestart: isAdmin ? false : Boolean(user.isCareerRestart),
+    hasEShramCard: isAdmin ? false : Boolean(user.hasEShramCard),
     isEmailVerified: isAdmin ? true : Boolean(user.isEmailVerified),
     isVerified: isAdmin ? true : Boolean(user.isVerified || user.isEmailVerified),
     location: user.location || null,

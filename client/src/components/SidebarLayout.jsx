@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import FeedbackModal from './FeedbackModal';
 import SettingsModal from './SettingsModal';
+import WorkerWelfareModal from './WorkerWelfareModal';
 import { applyAppTheme } from '../utils/theme';
 import LanguageSwitcher from './LanguageSwitcher';
 import UserAvatar from './UserAvatar';
@@ -21,6 +22,7 @@ import {
   HelpCircle,
   Check,
   Bell,
+  ShieldCheck,
 } from 'lucide-react';
 
 const BOTTOM_TAB_PRIORITY = [
@@ -96,6 +98,7 @@ export default function SidebarLayout({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [welfareOpen, setWelfareOpen] = useState(false);
 
   // Sync persisted Light/Dark theme on mount or when user preferences load
   useEffect(() => {
@@ -321,6 +324,25 @@ export default function SidebarLayout({
             </button>
           )}
 
+          {(user?.role === 'worker' || user?.role === 'student') && (
+            <button
+              type="button"
+              onClick={() => {
+                setWelfareOpen(true);
+                setMobileOpen(false);
+              }}
+              className="group flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-emerald-700 hover:bg-emerald-50 transition"
+            >
+              <ShieldCheck
+                strokeWidth={1.75}
+                className="h-4 w-4 shrink-0 text-emerald-600"
+              />
+              <span className="flex-1 truncate text-left">
+                {t('welfare.sidebarBtn', 'Benefits & Rights')}
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => {
@@ -540,6 +562,13 @@ export default function SidebarLayout({
         isOpen={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         onGoToProfile={hasProfileTab ? () => handleSelectTab('profile') : undefined}
+      />
+
+      {/* Worker Welfare & Rights Modal */}
+      <WorkerWelfareModal
+        open={welfareOpen}
+        onClose={() => setWelfareOpen(false)}
+        initialTab={user?.role === 'student' ? 'posh' : 'eshram'}
       />
     </div>
   );
