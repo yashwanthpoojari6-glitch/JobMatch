@@ -1,4 +1,9 @@
 const mongoose = require('mongoose');
+const {
+  CATEGORY_GROUP_IDS,
+  WORK_FORMATS,
+  COMFORT_PREFERENCES,
+} = require('../utils/tradeCategories');
 
 const urgentShiftSchema = new mongoose.Schema({
   employerId: {
@@ -18,6 +23,31 @@ const urgentShiftSchema = new mongoose.Schema({
     required: [true, 'Trade category is required.'],
     trim: true,
   },
+  categoryGroup: {
+    type: String,
+    enum: CATEGORY_GROUP_IDS,
+    default: 'other',
+  },
+  workFormat: {
+    type: String,
+    enum: WORK_FORMATS,
+    default: 'one_time',
+  },
+  isInHomeJob: {
+    type: Boolean,
+    default: false,
+  },
+  comfortPreference: {
+    type: String,
+    enum: COMFORT_PREFERENCES,
+    default: 'open_to_all',
+  },
+  timeSlot: {
+    type: String,
+    trim: true,
+    maxlength: 100,
+    default: '',
+  },
   payAmount: {
     type: Number,
     required: [true, 'Pay amount is required.'],
@@ -25,7 +55,7 @@ const urgentShiftSchema = new mongoose.Schema({
   },
   payType: {
     type: String,
-    enum: ['hourly', 'daily', 'fixed'],
+    enum: ['hourly', 'daily', 'monthly', 'shift', 'fixed'],
     default: 'daily',
   },
   city: {
@@ -37,6 +67,12 @@ const urgentShiftSchema = new mongoose.Schema({
   pincode: {
     type: String,
     trim: true,
+    default: '',
+  },
+  exactAddress: {
+    type: String,
+    trim: true,
+    maxlength: [300, 'Exact address cannot exceed 300 characters.'],
     default: '',
   },
   location: {

@@ -185,7 +185,7 @@ export default function AdminIdVerificationPanel({ onNotify, onPendingCountChang
                     onChange={(e) =>
                       setRejectReasons((prev) => ({ ...prev, [w._id]: e.target.value }))
                     }
-                    placeholder="Rejection reason (optional, e.g. Photo blurry)"
+                    placeholder={t('admin.rejectReasonPlaceholder', 'Rejection reason (optional, e.g. Photo blurry)')}
                     className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 outline-none focus:bg-white focus:border-[#16A34A]"
                   />
 
@@ -201,7 +201,7 @@ export default function AdminIdVerificationPanel({ onNotify, onPendingCountChang
                       ) : (
                         <CheckCircle2 className="h-3.5 w-3.5" />
                       )}
-                      <span>Approve (Verified Worker)</span>
+                      <span>{t('admin.approveVerifiedWorker', 'Approve (Verified Worker)')}</span>
                     </button>
 
                     <button
@@ -211,7 +211,7 @@ export default function AdminIdVerificationPanel({ onNotify, onPendingCountChang
                       className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 py-2 text-xs font-bold transition disabled:opacity-60"
                     >
                       <XCircle className="h-3.5 w-3.5" />
-                      <span>Reject</span>
+                      <span>{t('common.reject', 'Reject')}</span>
                     </button>
                   </div>
                 </div>

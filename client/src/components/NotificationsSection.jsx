@@ -15,6 +15,8 @@ import {
   Loader2,
   Lock,
   ShieldCheck,
+  ShieldAlert,
+  Handshake,
 } from 'lucide-react';
 import API from '../api/axios';
 import { useAuth } from '../context/AuthContext';
@@ -62,6 +64,17 @@ function getNotifTypeMeta(type) {
       return { Icon: Award, cls: 'bg-emerald-50 text-[#16A34A] border-emerald-200' };
     case 'urgent_shift':
       return { Icon: Zap, cls: 'bg-amber-50 text-amber-600 border-amber-200' };
+    case 'offer_proposed':
+    case 'offer_updated':
+      return { Icon: Handshake, cls: 'bg-amber-50 text-amber-600 border-amber-200' };
+    case 'offer_countered':
+      return { Icon: Handshake, cls: 'bg-sky-50 text-sky-600 border-sky-200' };
+    case 'offer_accepted':
+      return { Icon: Handshake, cls: 'bg-emerald-50 text-[#16A34A] border-emerald-200' };
+    case 'offer_declined':
+      return { Icon: Handshake, cls: 'bg-rose-50 text-rose-500 border-rose-200' };
+    case 'safety_report':
+      return { Icon: ShieldAlert, cls: 'bg-rose-50 text-rose-600 border-rose-200' };
     default:
       return { Icon: Bell, cls: 'bg-slate-100 text-slate-600 border-slate-200' };
   }

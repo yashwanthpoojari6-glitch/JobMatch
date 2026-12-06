@@ -11,7 +11,12 @@ import SidebarLayout from '../components/SidebarLayout';
 import StudentProfileSection from '../components/profiles/StudentProfileSection';
 import StudentOverview from '../components/dashboard/StudentOverview';
 import StudentResumeCard from '../components/StudentResumeCard';
-import StudentApplyModal from '../components/StudentApplyModal';
+import OfferNegotiationModal from '../components/OfferNegotiationModal';
+import OfferSummaryBlock from '../components/OfferSummaryBlock';
+import EmployerSafetyModal from '../components/EmployerSafetyModal';
+import SafetyReportModal from '../components/SafetyReportModal';
+import { buildFamilySafetyShare } from '../utils/safetyShare';
+import EmptyState from '../components/EmptyState';
 import PerformanceScorecardModal from '../components/PerformanceScorecardModal';
 import UserAvatar from '../components/UserAvatar';
 import GlobalFeedSection from '../components/GlobalFeedSection';
@@ -50,6 +55,10 @@ import {
   Edit3,
   RefreshCw,
   ShieldCheck,
+  ShieldAlert,
+  Lock,
+  Share2,
+  MapPin,
   Link as LinkIcon,
   Copy,
   Check,
@@ -59,6 +68,8 @@ import {
   Globe,
   MessageSquare,
   Bell,
+  Handshake,
+  XCircle,
 } from 'lucide-react';
 
 const GithubIcon = ({ className = 'h-4 w-4' }) => (
@@ -100,7 +111,7 @@ export default function StudentDashboard() {
   const [activeTab, setActiveTab] = useState(() => {
     if (searchParams.get('chatWith')) return 'messages';
     const tabParam = searchParams.get('tab');
-    const validTabs = new Set(['overview', 'portfolio', 'arena', 'jobs', 'feed', 'notifications', 'messages', 'profile']);
+    const validTabs = new Set(['overview', 'portfolio', 'arena', 'jobs', 'applications', 'feed', 'notifications', 'messages', 'profile']);
     return tabParam && validTabs.has(tabParam) ? tabParam : 'overview';
   });
   const [chatRecipientId, setChatRecipientId] = useState(() => searchParams.get('chatWith'));
@@ -114,7 +125,7 @@ export default function StudentDashboard() {
     const tabParam = searchParams.get('tab');
     const chatParam = searchParams.get('chatWith');
     if (!tabParam && !chatParam) return;
-    const validTabs = new Set(['overview', 'portfolio', 'arena', 'jobs', 'feed', 'notifications', 'messages', 'profile']);
+    const validTabs = new Set(['overview', 'portfolio', 'arena', 'jobs', 'applications', 'feed', 'notifications', 'messages', 'profile']);
     queueMicrotask(() => {
       if (chatParam) {
         setChatRecipientId(chatParam);
@@ -254,6 +265,12 @@ export default function StudentDashboard() {
   const [jobs, setJobs] = useState([]);
   const [jobsLoading, setJobsLoading] = useState(false);
   const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
+  const [myApplications, setMyApplications] = useState([]);
+  const [loadingMyApps, setLoadingMyApps] = useState(false);
+  const [editingOfferApp, setEditingOfferApp] = useState(null);
+  const [actingOfferId, setActingOfferId] = useState(null);
+  const [employerSafetyTarget, setEmployerSafetyTarget] = useState(null);
+  const [safetyReportTarget, setSafetyReportTarget] = useState(null);
   const [appliedJobIds, setAppliedJobIds] = useState(() => {
     try {
       const stored = localStorage.getItem(`applied_jobs_${user?._id}`);
@@ -391,6 +408,36 @@ export default function StudentDashboard() {
       cancelled = true;
     };
   }, [activeTab]);
+
+  const fetchMyApplications = useCallback(async () => {
+    setLoadingMyApps(true);
+    try {
+      const res = await API.get('/applications/my');
+      if (res.data?.success) {
+        setMyApplications(res.data.data || []);
+      }
+    } catch (err) {
+      console.error('Student fetchMyApplications Error:', err);
+    } finally {
+      setLoadingMyApps(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    API.get('/applications/my')
+      .then((res) => {
+        if (!cancelled && res.data?.success) {
+          setMyApplications(res.data.data || []);
+        }
+      })
+      .catch((err) => {
+        console.error('Student fetchMyApplications Error:', err);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Current student rank in leaderboard
   const myRank = leaderboard.find((s) => s._id === user?._id)?.rank || '-';
@@ -637,7 +684,73 @@ export default function StudentDashboard() {
       localStorage.setItem(`applied_jobs_${user?._id}`, JSON.stringify(updated));
       return updated;
     });
+    fetchMyApplications();
     setBanner({ type: 'success', message: 'Application submitted to employer!' });
+  };
+
+  const handleModalApplySubmit = async (payload) => {
+    let res;
+    if (payload.customPdfFile) {
+      const formData = new FormData();
+      formData.append('jobId', String(payload.jobId));
+      if (payload.coverNote) formData.append('coverNote', payload.coverNote);
+      if (payload.negotiation?.hasCustomOffer) {
+        formData.append('negotiation', JSON.stringify(payload.negotiation));
+      }
+      formData.append('resume', payload.customPdfFile);
+      res = await API.post('/applications', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+    } else {
+      res = await API.post('/applications', {
+        jobId: payload.jobId,
+        coverNote: payload.coverNote || '',
+        attachProfileResume: Boolean(payload.attachProfileResume),
+        ...(payload.negotiation?.hasCustomOffer ? { negotiation: payload.negotiation } : {}),
+      });
+    }
+
+    if (res.data?.success) {
+      handleApplySubmitted(payload.jobId);
+    }
+  };
+
+  const handleUpdateApplicantOffer = async (payload) => {
+    const res = await API.patch(`/applications/${payload.applicationId}/offer`, {
+      action: 'update',
+      ...payload.negotiation,
+    });
+    if (res.data?.success) {
+      setBanner({
+        type: 'success',
+        message: t('offer.offerUpdatedMsg', 'Your custom offer has been updated!'),
+      });
+      fetchMyApplications();
+    }
+  };
+
+  const handleRespondToCounter = async (appId, action) => {
+    setActingOfferId(appId);
+    try {
+      const res = await API.patch(`/applications/${appId}/offer`, { action });
+      if (res.data?.success) {
+        setBanner({
+          type: 'success',
+          message:
+            action === 'accept_counter'
+              ? t('offer.counterAcceptedMsg', 'Counter-offer accepted! Shift confirmed.')
+              : t('offer.counterDeclinedMsg', 'Counter-offer declined.'),
+        });
+        fetchMyApplications();
+      }
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        message: err.response?.data?.message || t('offer.actionFailedErr', 'Could not process offer update.'),
+      });
+    } finally {
+      setActingOfferId(null);
+    }
   };
 
   const handleApply = async (jobId) => {
@@ -1153,7 +1266,8 @@ export default function StudentDashboard() {
   const studentTabs = [
     {
       id: 'overview',
-      label: 'Overview',
+      label: t('common.overview', 'Overview'),
+      labelKey: 'common.overview',
       icon: LayoutGrid,
     },
     {
@@ -1176,6 +1290,13 @@ export default function StudentDashboard() {
       labelKey: 'student.opportunitiesTab',
       icon: Briefcase,
       badge: jobs.length,
+    },
+    {
+      id: 'applications',
+      label: t('nav.myApplications', 'My Applications'),
+      labelKey: 'nav.myApplications',
+      icon: Handshake,
+      badge: myApplications.length > 0 ? myApplications.length : undefined,
     },
     {
       id: 'feed',
@@ -1214,7 +1335,7 @@ export default function StudentDashboard() {
       className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold px-3.5 py-2 shadow-xs transition"
     >
       <Code2 className="h-3.5 w-3.5" />
-      <span>Sync LeetCode / GitHub</span>
+      <span>{t('student.syncLeetcodeGithub', 'Sync LeetCode / GitHub')}</span>
     </button>
   );
 
@@ -1251,17 +1372,22 @@ export default function StudentDashboard() {
               <UserAvatar src={user?.avatarUrl} name={user?.name} size="lg" className="mt-0.5 shrink-0" />
               <div className="min-w-0">
                 <h1 className="text-xl sm:text-[22px] font-extrabold text-slate-900 tracking-tight leading-tight">
-                  Welcome back, {getPublicDisplayName(user, 'Student Developer')}
+                  {t('overview.welcomeBack', {
+                    name: getPublicDisplayName(user, t('overview.studentDevFallback', 'Student Developer')),
+                    defaultValue: `Welcome back, ${getPublicDisplayName(user, 'Student Developer')}`,
+                  })}
                 </h1>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  {profile.college ? `${toTitleCase(profile.college)}${profile.degree ? ` • ${toTitleCase(profile.degree)}` : ''}` : 'Showcase verified LeetCode stats, GitHub builds, and compete in the Student Talent Arena.'}
+                  {profile.college
+                    ? `${toTitleCase(profile.college)}${profile.degree ? ` • ${toTitleCase(profile.degree)}` : ''}`
+                    : t('overview.heroSubFallback', 'Showcase verified LeetCode stats, GitHub builds, and compete in the Student Talent Arena.')}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
                   <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                    {profile.arenaScore || 0} Arena XP
+                    {t('overview.arenaXpBadge', { xp: profile.arenaScore || 0, defaultValue: `${profile.arenaScore || 0} Arena XP` })}
                   </span>
                   <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                    Rank #{myRank}
+                    {t('overview.rankBadge', { rank: myRank, defaultValue: `Rank #${myRank}` })}
                   </span>
                   <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
                     {(profile.projects || []).length} Shipped Projects
@@ -1412,24 +1538,24 @@ export default function StudentDashboard() {
                       <span className="text-2xl font-black text-stone-900">
                         {isLcVerifiedOwner ? totalSolved : '—'}
                       </span>
-                      <span className="block text-[11px] font-semibold text-stone-400">Total Solved</span>
+                      <span className="block text-[11px] font-semibold text-stone-400">{t('student.totalSolvedLabel', 'Total Solved')}</span>
                       {isLcVerifiedOwner && lcUsername && (
                         <div className="flex items-center gap-1.5 flex-wrap justify-end">
                           <button
                             type="button"
                             disabled={lcSyncing || isUnlinking}
                             onClick={() => handleLcSync(lcUsername)}
-                            title="Refresh stats from LeetCode"
+                            title={t('student.refreshLeetcodeTooltip', 'Refresh stats from LeetCode')}
                             className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-xl transition disabled:opacity-50"
                           >
                             <RefreshCw className={`h-3 w-3 ${lcSyncing ? 'animate-spin' : ''}`} />
-                            {lcSyncing ? 'Syncing…' : 'Refresh Stats'}
+                            {lcSyncing ? t('student.syncingStats', 'Syncing…') : t('student.refreshStats', 'Refresh Stats')}
                           </button>
                           <button
                             type="button"
                             disabled={lcSyncing || isUnlinking}
                             onClick={handleUnlinkLeetCode}
-                            title="Unlink this LeetCode handle"
+                            title={t('student.unlinkLeetcodeTooltip', 'Unlink this LeetCode handle')}
                             className="inline-flex items-center gap-1 text-[11px] font-medium text-stone-500 hover:text-rose-600 bg-stone-50 hover:bg-rose-50 border border-stone-200 hover:border-rose-200 px-2 py-1 rounded-xl transition disabled:opacity-50"
                           >
                             {isUnlinking ? (
@@ -1437,7 +1563,7 @@ export default function StudentDashboard() {
                             ) : (
                               <Link2Off className="h-3 w-3" />
                             )}
-                            <span>Unlink</span>
+                            <span>{t('student.unlink', 'Unlink')}</span>
                           </button>
                         </div>
                       )}
@@ -1519,7 +1645,7 @@ export default function StudentDashboard() {
                                   ) : (
                                     <>
                                       <Copy className="h-3.5 w-3.5 text-stone-500" />
-                                      <span>Copy Link</span>
+                                      <span>{t('workerEco.copyLink', 'Copy Link')}</span>
                                     </>
                                   )}
                                 </button>
@@ -1532,7 +1658,7 @@ export default function StudentDashboard() {
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-900 bg-amber-200/80 hover:bg-amber-300 px-3.5 py-2 rounded-xl transition border border-amber-300/80 shrink-0"
                             >
-                              <span>Open LeetCode Websites Setting</span>
+                              <span>{t('student.openLeetcodeSettings', 'Open LeetCode Websites Setting')}</span>
                               <ExternalLink className="h-3.5 w-3.5" />
                             </a>
                           </div>
@@ -3060,6 +3186,16 @@ export default function StudentDashboard() {
                     isApplied={appliedJobIds.includes(job._id)}
                     onBookmark={handleBookmark}
                     isBookmarked={bookmarkedIds.has(job._id)}
+                    onReport={(j) =>
+                      setSafetyReportTarget({
+                        reportedUserId: j.employer?._id || j.employer,
+                        reportedUserName:
+                          j.employer?.employerProfile?.companyName ||
+                          j.employer?.name ||
+                          t('overview.verifiedEmployer', 'Verified Employer'),
+                        jobId: j._id,
+                      })
+                    }
                   />
                 ))}
               </div>
@@ -3068,6 +3204,216 @@ export default function StudentDashboard() {
                 <Briefcase className="h-8 w-8 text-stone-300 mx-auto" />
                 <p className="mt-2 text-sm font-bold text-stone-700">No open jobs found in your area right now</p>
                 <p className="text-xs text-stone-400 mt-1">Check back soon as new shifts and listings are posted daily.</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ==================================================================== */}
+        {/* TAB: MY APPLICATIONS & OFFER NEGOTIATIONS                            */}
+        {/* ==================================================================== */}
+        {activeTab === 'applications' && (
+          <div className="space-y-4">
+            {loadingMyApps ? (
+              <div className="text-center py-16 rounded-3xl border border-dashed border-stone-200 bg-white">
+                <Loader2 className="h-8 w-8 animate-spin text-emerald-800 mx-auto" />
+                <p className="mt-2 text-xs text-stone-400">{t('common.loading', 'Loading...')}</p>
+              </div>
+            ) : myApplications.length === 0 ? (
+              <EmptyState
+                icon={Briefcase}
+                title={t('worker.noApplicationsTitle', 'No shift applications yet')}
+                description={t(
+                  'worker.noApplicationsDesc',
+                  'Browse available shifts and apply directly with one tap.'
+                )}
+                actionLabel={t('student.opportunitiesTab', 'Opportunities')}
+                onAction={() => setActiveTab('jobs')}
+                className="rounded-xl border border-dashed border-slate-200/80 bg-white"
+              />
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {myApplications.map((app) => {
+                  const empName =
+                    app.employer?.employerProfile?.companyName ||
+                    app.employer?.name ||
+                    t('overview.verifiedEmployer', 'Verified Employer');
+                  const empId = app.employer?._id || app.employer;
+                  const isConfirmed = app.status === 'accepted' || app.status === 'completed';
+                  const familyShare = isConfirmed
+                    ? buildFamilySafetyShare({
+                        workerName: user?.name || '',
+                        job: app.job || {},
+                        employer: app.employer || {},
+                        agreedTerms: app.negotiation?.agreedTerms || null,
+                        t,
+                      })
+                    : null;
+                  return (
+                    <div key={app._id} className="glass-card p-5 flex flex-col justify-between gap-4">
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h3 className="text-sm font-bold text-slate-900 truncate">
+                              {app.job?.title || app.job?.requiredSkill || t('common.openStatus', 'Open')}
+                            </h3>
+                            <p className="text-xs text-slate-500 mt-0.5 truncate">
+                              {empName} • ₹{app.job?.dailyWage?.toLocaleString('en-IN') || '—'}
+                              {t('common.perDayShort', '/day')}
+                            </p>
+                          </div>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize shrink-0 ${
+                              app.status === 'completed'
+                                ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                                : app.status === 'accepted'
+                                  ? 'bg-sky-50 border border-sky-200 text-sky-700'
+                                  : app.status === 'rejected'
+                                    ? 'bg-rose-50 border border-rose-200 text-rose-700'
+                                    : 'bg-amber-50 border border-amber-200 text-amber-700'
+                            }`}
+                          >
+                            {t(`common.${app.status}`, app.status)}
+                          </span>
+                        </div>
+                        {isConfirmed && app.job?.exactAddress ? (
+                          <div className="mt-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs text-emerald-900 flex items-start gap-2">
+                            <MapPin className="h-3.5 w-3.5 text-[#16A34A] shrink-0 mt-0.5" />
+                            <div className="min-w-0">
+                              <span className="font-bold">{t('safety.addressUnlockedLabel', 'Confirmed Address:')} </span>
+                              <span className="break-words">{app.job.exactAddress}</span>
+                            </div>
+                          </div>
+                        ) : app.job?.hasExactAddress && !app.job?.isAddressUnlocked ? (
+                          <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                            <Lock className="h-3 w-3 text-slate-500" />
+                            <span>{t('safety.addressLockedBadge', 'Exact address unlocks after confirmation')}</span>
+                          </div>
+                        ) : null}
+                        <OfferSummaryBlock application={app} viewerRole="applicant" />
+                      </div>
+
+                      <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                        {app.status === 'pending' && (
+                          app.negotiation?.negotiationStatus === 'pending_applicant' ? (
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                disabled={actingOfferId === app._id}
+                                onClick={() => handleRespondToCounter(app._id, 'accept_counter')}
+                                className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition disabled:opacity-60"
+                              >
+                                {actingOfferId === app._id ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                )}
+                                <span>{t('offer.acceptCounterAction', 'Accept Counter-Offer')}</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={actingOfferId === app._id}
+                                onClick={() => setEditingOfferApp(app)}
+                                className="min-h-[38px] inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition"
+                              >
+                                <Edit3 className="h-3.5 w-3.5" />
+                                <span>{t('offer.editReOfferAction', 'Edit & Re-Offer')}</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={actingOfferId === app._id}
+                                onClick={() => handleRespondToCounter(app._id, 'decline_counter')}
+                                className="min-h-[38px] inline-flex items-center justify-center gap-1 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 text-xs font-semibold text-rose-700 transition disabled:opacity-60"
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                <span>{t('offer.declineAction', 'Decline')}</span>
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex justify-end">
+                              <button
+                                type="button"
+                                onClick={() => setEditingOfferApp(app)}
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition"
+                              >
+                                <Handshake className="h-3.5 w-3.5 text-emerald-600" />
+                                <span>{t('offer.updateOfferAction', 'Update Offer')}</span>
+                              </button>
+                            </div>
+                          )
+                        )}
+                        {isConfirmed && familyShare && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <a
+                              href={familyShare.whatsappUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800 transition"
+                            >
+                              <Share2 className="h-3.5 w-3.5 text-[#16A34A]" />
+                              <span>{t('safety.shareWithFamilyBtn', 'Share Shift With Family')}</span>
+                            </a>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await navigator.clipboard.writeText(familyShare.text);
+                                  setBanner({
+                                    type: 'success',
+                                    message: t('safety.safetyCopiedMsg', 'Shift safety details copied!'),
+                                  });
+                                } catch {
+                                  // Fallback ignored if clipboard blocked
+                                }
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition"
+                            >
+                              <Copy className="h-3.5 w-3.5 text-slate-500" />
+                              <span>{t('safety.copySafetyBtn', 'Copy Safety Details')}</span>
+                            </button>
+                            {empId && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEmployerSafetyTarget({
+                                    employerId: empId,
+                                    employerName: empName,
+                                    jobId: app.job?._id || app.job,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 px-3 py-1.5 text-xs font-bold text-[#15803D] transition"
+                              >
+                                <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
+                                <span>{t('safety.rateEmployerBtn', 'Rate Employer Safety')}</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="text-[11px] text-slate-400">
+                            {t('common.applied', 'Applied')}: {new Date(app.createdAt).toLocaleDateString('en-IN')}
+                          </div>
+                          {empId && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSafetyReportTarget({
+                                  reportedUserId: empId,
+                                  reportedUserName: empName,
+                                  jobId: app.job?._id || app.job,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition"
+                            >
+                              <ShieldAlert className="h-3 w-3 text-rose-600" />
+                              <span>{t('safety.reportBtn', 'Report')}</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -3117,11 +3463,43 @@ export default function StudentDashboard() {
           </div>
         )}
 
-        <StudentApplyModal
+        <OfferNegotiationModal
+          mode="apply"
           job={applyTargetJob}
           user={user}
+          enableResume={true}
+          isOpen={Boolean(applyTargetJob)}
           onClose={() => setApplyTargetJob(null)}
-          onSubmitted={handleApplySubmitted}
+          onSubmit={handleModalApplySubmit}
+        />
+        <OfferNegotiationModal
+          mode="update"
+          application={editingOfferApp}
+          user={user}
+          isOpen={Boolean(editingOfferApp)}
+          onClose={() => setEditingOfferApp(null)}
+          onSubmit={handleUpdateApplicantOffer}
+        />
+        <EmployerSafetyModal
+          isOpen={Boolean(employerSafetyTarget)}
+          employerId={employerSafetyTarget?.employerId}
+          employerName={employerSafetyTarget?.employerName}
+          jobId={employerSafetyTarget?.jobId}
+          onClose={() => setEmployerSafetyTarget(null)}
+          onSubmitted={() => {
+            setBanner({
+              type: 'success',
+              message: t('safety.safetyRatingSuccess', 'Employer safety rating submitted!'),
+            });
+            fetchMyApplications();
+          }}
+        />
+        <SafetyReportModal
+          isOpen={Boolean(safetyReportTarget)}
+          reportedUserId={safetyReportTarget?.reportedUserId}
+          reportedUserName={safetyReportTarget?.reportedUserName}
+          jobId={safetyReportTarget?.jobId}
+          onClose={() => setSafetyReportTarget(null)}
         />
 
         {/* ==================================================================== */}
@@ -3181,7 +3559,7 @@ export default function StudentDashboard() {
                         setEditSpecialization(getSpecializationsForDegree(firstDeg)[0]);
                       }}
                       options={ALL_CATEGORIES.map((cat) => ({ value: cat, label: cat }))}
-                      placeholder="Select Category"
+                      placeholder={t('student.selectCategoryPlaceholder', 'Select Category')}
                     />
                   </div>
                 </div>
@@ -3190,7 +3568,7 @@ export default function StudentDashboard() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div>
                     <CustomSelect
-                      label="Degree / Qualification"
+                      label={t('profile.degreeQualification', 'Degree / Qualification')}
                       value={editDegreeTitle}
                       onChange={(deg) => {
                         setEditDegreeTitle(deg);
@@ -3200,26 +3578,26 @@ export default function StudentDashboard() {
                         value: deg,
                         label: deg,
                       }))}
-                      placeholder="Select Degree"
+                      placeholder={t('student.selectDegreePlaceholder', 'Select Degree')}
                     />
                   </div>
                   <div>
                     <CustomSelect
-                      label="Specialization / Branch"
+                      label={t('profile.specializationBranch', 'Specialization / Branch')}
                       value={editSpecialization}
                       onChange={(sp) => setEditSpecialization(sp)}
                       options={getSpecializationsForDegree(editDegreeTitle).map((sp) => ({
                         value: sp,
                         label: sp,
                       }))}
-                      placeholder="Select Specialization"
+                      placeholder={t('student.selectSpecPlaceholder', 'Select Specialization')}
                     />
                   </div>
                 </div>
 
                 {/* Live degree preview */}
                 <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 py-2 px-3">
-                  <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wide shrink-0">Preview:</span>
+                  <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wide shrink-0">{t('student.previewLabel', 'Preview:')}</span>
                   <span className="text-xs font-medium text-emerald-900 leading-tight">
                     {formatDegreeDisplay(editDegreeTitle, editSpecialization)}
                   </span>
@@ -3228,29 +3606,29 @@ export default function StudentDashboard() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   <div>
                     <CustomSelect
-                      label="Graduation Year"
+                      label={t('profile.graduationYear', 'Graduation Year')}
                       value={profileForm.graduationYear}
                       onChange={(yr) => setProfileForm({ ...profileForm, graduationYear: yr })}
                       options={[
-                        { value: '', label: 'Select year' },
+                        { value: '', label: t('student.selectYearPlaceholder', 'Select year') },
                         ...GRADUATION_YEARS.map((yr) => ({ value: String(yr), label: String(yr) })),
                       ]}
-                      placeholder="Select year"
+                      placeholder={t('student.selectYearPlaceholder', 'Select year')}
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1">CGPA / Percentage</label>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.cgpaLabel', 'CGPA / Percentage')}</label>
                     <input
                       type="text"
                       value={profileForm.cgpa}
                       onChange={(e) => setProfileForm({ ...profileForm, cgpa: e.target.value })}
-                      placeholder="e.g. 8.9 / 10"
+                      placeholder={t('student.cgpaPlaceholder', 'e.g. 8.9 / 10')}
                       className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
                     />
                   </div>
                   <div>
                     <CustomSelect
-                      label="Availability"
+                      label={t('student.availability', 'Availability')}
                       value={profileForm.availability}
                       onChange={(val) => setProfileForm({ ...profileForm, availability: val })}
                       options={AVAILABILITY_SELECT_OPTIONS}
@@ -3260,31 +3638,31 @@ export default function StudentDashboard() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">Headline (max 140 chars)</label>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.headlineLabel', 'Headline (max 140 chars)')}</label>
                   <input
                     type="text"
                     maxLength={140}
                     value={profileForm.headline}
                     onChange={(e) => setProfileForm({ ...profileForm, headline: e.target.value })}
-                    placeholder="e.g. React & Node Developer • Open to Summer Internships"
+                    placeholder={t('student.headlinePlaceholder', 'e.g. React & Node Developer • Open to Summer Internships')}
                     className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">Tech Skills (comma separated)</label>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.techSkillsLabel', 'Tech Skills (comma separated)')}</label>
                   <input
                     type="text"
                     value={profileForm.skills}
                     onChange={(e) => setProfileForm({ ...profileForm, skills: e.target.value })}
-                    placeholder="React, Node.js, Python, TypeScript, MongoDB"
+                    placeholder={t('student.techSkillsPlaceholder', 'React, Node.js, Python, TypeScript, MongoDB')}
                     className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
                   />
                 </div>
 
                 {/* LeetCode Profile Status in Edit Modal */}
                 <div className="pt-2 border-t border-stone-100">
-                  <h4 className="font-bold text-xs text-stone-800 mb-1">LeetCode Profile</h4>
+                  <h4 className="font-bold text-xs text-stone-800 mb-1">{t('student.leetcodeProfileTitle', 'LeetCode Profile')}</h4>
                   {isLcVerifiedOwner && lcUsername ? (
                     <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-1.5">
                       <div className="flex items-center justify-between">
@@ -3304,7 +3682,7 @@ export default function StudentDashboard() {
                     <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-1">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800">
                         <LinkIcon className="h-3.5 w-3.5" />
-                        <span>Portfolio Website Link Verification</span>
+                        <span>{t('student.portfolioVerifyBadge', 'Portfolio Website Link Verification')}</span>
                       </div>
                       <p className="text-[11px] text-stone-600">
                         To prevent false claims and fake statistics, link and verify your LeetCode handle using your clean portfolio verification link on your student dashboard.
@@ -3315,7 +3693,7 @@ export default function StudentDashboard() {
 
                 {/* GitHub Profile Status in Edit Modal */}
                 <div className="pt-2 border-t border-stone-100">
-                  <h4 className="font-bold text-xs text-stone-800 mb-1">GitHub Profile</h4>
+                  <h4 className="font-bold text-xs text-stone-800 mb-1">{t('student.githubProfileTitle', 'GitHub Profile')}</h4>
                   {isGhVerifiedOwner && ghUsername ? (
                     <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-1.5">
                       <div className="flex items-center justify-between">
@@ -3335,7 +3713,7 @@ export default function StudentDashboard() {
                     <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-1">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800">
                         <LinkIcon className="h-3.5 w-3.5" />
-                        <span>Portfolio Website Link Verification</span>
+                        <span>{t('student.portfolioVerifyBadge', 'Portfolio Website Link Verification')}</span>
                       </div>
                       <p className="text-[11px] text-stone-600">
                         To prevent false claims and fake statistics, link and verify your GitHub handle using your clean portfolio verification link on your student dashboard.
@@ -3346,8 +3724,8 @@ export default function StudentDashboard() {
 
                 {/* External URLs */}
                 <div className="pt-2 border-t border-stone-100 space-y-2.5">
-                  <h4 className="font-bold text-xs text-stone-800">External Links (+10 XP for LinkedIn)</h4>
-                  <p className="text-[10px] text-stone-400">GitHub is now linked via the 2-step verified card on your dashboard (anti-cheat).</p>
+                  <h4 className="font-bold text-xs text-stone-800">{t('student.externalLinksTitle', 'External Links (+10 XP for LinkedIn)')}</h4>
+                  <p className="text-[10px] text-stone-400">{t('student.githubAntiCheatNote', 'GitHub is now linked via the 2-step verified card on your dashboard (anti-cheat).')}</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <input
                       type="url"
@@ -3369,7 +3747,7 @@ export default function StudentDashboard() {
                       type="url"
                       value={profileForm.resumeUrl}
                       onChange={(e) => setProfileForm({ ...profileForm, resumeUrl: e.target.value })}
-                      placeholder="Resume PDF URL (Google Drive / Cloudinary)"
+                      placeholder={t('student.resumePdfUrlPlaceholder', 'Resume PDF URL (Google Drive / Cloudinary)')}
                       className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2 text-xs"
                     />
                   </div>
@@ -3421,36 +3799,36 @@ export default function StudentDashboard() {
                     required
                     value={projectForm.title}
                     onChange={(e) => setProjectForm({ ...projectForm, title: e.target.value })}
-                    placeholder="e.g. Distributed Task Queue"
+                    placeholder={t('student.projectTitlePlaceholder', 'e.g. Distributed Task Queue')}
                     className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">Description</label>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.descriptionLabel', 'Description')}</label>
                   <textarea
                     rows={3}
                     value={projectForm.description}
                     onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })}
-                    placeholder="Key architecture decisions, results, or problem solved..."
+                    placeholder={t('student.descriptionPlaceholder', 'Key architecture decisions, results, or problem solved...')}
                     className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">Tech Stack (comma separated)</label>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.techStackLabel', 'Tech Stack (comma separated)')}</label>
                   <input
                     type="text"
                     value={projectForm.techStack}
                     onChange={(e) => setProjectForm({ ...projectForm, techStack: e.target.value })}
-                    placeholder="React, Node.js, Redis, Docker, Tailwind"
+                    placeholder={t('student.techStackPlaceholder', 'React, Node.js, Redis, Docker, Tailwind')}
                     className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1">GitHub Repo URL</label>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.githubRepoUrlLabel', 'GitHub Repo URL')}</label>
                     <input
                       type="url"
                       value={projectForm.repoUrl}
@@ -3460,7 +3838,7 @@ export default function StudentDashboard() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1">Live URL (optional)</label>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.liveUrlOptionalLabel', 'Live URL (optional)')}</label>
                     <input
                       type="url"
                       value={projectForm.liveUrl}
@@ -3517,25 +3895,25 @@ export default function StudentDashboard() {
                     required
                     value={achievementForm.title}
                     onChange={(e) => setAchievementForm({ ...achievementForm, title: e.target.value })}
-                    placeholder="e.g. Winner - Smart India Hackathon 2025"
+                    placeholder={t('student.awardTitlePlaceholder', 'e.g. Winner - Smart India Hackathon 2025')}
                     className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">Issuer / Organization</label>
+                  <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.issuerOrgLabel', 'Issuer / Organization')}</label>
                   <input
                     type="text"
                     value={achievementForm.issuer}
                     onChange={(e) => setAchievementForm({ ...achievementForm, issuer: e.target.value })}
-                    placeholder="e.g. AWS, HackerRank, College"
+                    placeholder={t('student.issuerOrgPlaceholder', 'e.g. AWS, HackerRank, College')}
                     className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1">Year</label>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.yearLabel', 'Year')}</label>
                     <input
                       type="text"
                       value={achievementForm.year}
@@ -3545,7 +3923,7 @@ export default function StudentDashboard() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1">Credential URL</label>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.credentialUrlLabel', 'Credential URL')}</label>
                     <input
                       type="url"
                       value={achievementForm.credentialUrl}
@@ -3609,19 +3987,19 @@ export default function StudentDashboard() {
                   <span className="block text-base font-extrabold text-amber-800">
                     #{peerPortfolioModal.rank}
                   </span>
-                  <span className="text-[10px] text-amber-700 uppercase">Arena Rank</span>
+                  <span className="text-[10px] text-amber-700 uppercase">{t('student.arenaRankLabel', 'Arena Rank')}</span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200/80">
                   <span className="block text-base font-extrabold text-emerald-800">
                     {peerPortfolioModal.studentProfile?.arenaScore || 0} XP
                   </span>
-                  <span className="text-[10px] text-emerald-700 uppercase">Score</span>
+                  <span className="text-[10px] text-emerald-700 uppercase">{t('student.scoreLabel', 'Score')}</span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-stone-50 border border-stone-200">
                   <span className="block text-base font-extrabold text-stone-800">
                     {(peerPortfolioModal.studentProfile?.endorsements || []).length}
                   </span>
-                  <span className="text-[10px] text-stone-500 uppercase">Endorsed</span>
+                  <span className="text-[10px] text-stone-500 uppercase">{t('student.endorsedLabel', 'Endorsed')}</span>
                 </div>
               </div>
 
@@ -3664,7 +4042,7 @@ export default function StudentDashboard() {
                         peerPortfolioModal.studentProfile?.leetcode?.ownershipVerified ||
                         peerPortfolioModal.studentProfile?.codingProfiles?.leetcodeVerified
                       ) && (
-                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" title="Verified Owner" />
+                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" title={t('student.verifiedOwnerTitle', 'Verified Owner')} />
                         )}
                     </a>
                   )}

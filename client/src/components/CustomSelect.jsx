@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 
@@ -24,13 +25,15 @@ export default function CustomSelect({
   onChange,
   options = [],
   label,
-  placeholder = 'Select…',
+  placeholder,
   icon: Icon,
   className = '',
   size = 'md',
   disabled = false,
   required = false,
 }) {
+  const { t } = useTranslation();
+  const resolvedPlaceholder = placeholder || t('studentEco.selectPlaceholder', 'Select…');
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [popoverStyle, setPopoverStyle] = useState({});
@@ -212,7 +215,7 @@ export default function CustomSelect({
 
         {/* Selected Label */}
         <span className="flex-1 truncate text-left font-medium">
-          {selected ? selected.label : placeholder}
+          {selected ? selected.label : resolvedPlaceholder}
         </span>
 
         {/* Optional badge */}
@@ -246,7 +249,7 @@ export default function CustomSelect({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search options…"
+                  placeholder={t('studentEco.searchOptionsPlaceholder', 'Search options…')}
                   className="w-full rounded-xl border border-stone-200/90 bg-white py-1.5 pl-8 pr-7 text-xs text-stone-800 placeholder-stone-400 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/10"
                 />
                 {searchQuery && (
@@ -314,7 +317,7 @@ export default function CustomSelect({
                 })
               ) : (
                 <li className="px-4 py-5 text-center text-xs text-stone-400 italic font-medium">
-                  No matching options
+                  {t('studentEco.noMatchingOptions', 'No matching options')}
                 </li>
               )}
             </ul>

@@ -7,6 +7,7 @@ const {
   serializeUser,
 } = require('../utils/profileHelpers');
 const { hasEmailProvider } = require('../utils/otpProvider');
+const { EMPLOYER_HOUSEHOLD_TYPES, USER_GENDERS } = require('../utils/tradeCategories');
 
 // =============================================================================
 // Helper — Generate signed JWT
@@ -49,6 +50,7 @@ const registerUser = async (req, res) => {
       email,
       password,
       role,
+      gender,
       verificationToken,
       location,
       workerProfile,
@@ -168,6 +170,12 @@ const registerUser = async (req, res) => {
       phone: cleanPhone,
       password,
       role: normalizedRole,
+      gender:
+        normalizedRole === 'admin'
+          ? 'prefer_not_to_say'
+          : USER_GENDERS.includes(gender)
+            ? gender
+            : 'prefer_not_to_say',
       isEmailVerified: emailVerified,
       isVerified: emailVerified,
       // Safe GeoJSON placeholder so the 2dsphere index never rejects the doc.
@@ -496,11 +504,17 @@ const updateEmployerProfile = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Only employers can update business profile.' });
     }
 
-    const { companyName, type, description } = req.body;
+    const { companyName, type, description, employerHouseholdType } = req.body;
     if (!user.employerProfile) user.employerProfile = {};
 
     if (companyName !== undefined) user.employerProfile.companyName = String(companyName).trim();
     if (type && ['individual', 'company'].includes(type)) user.employerProfile.type = type;
+    if (
+      employerHouseholdType !== undefined &&
+      EMPLOYER_HOUSEHOLD_TYPES.includes(employerHouseholdType)
+    ) {
+      user.employerProfile.employerHouseholdType = employerHouseholdType;
+    }
     if (description !== undefined) user.employerProfile.description = String(description).trim();
 
     await user.save();

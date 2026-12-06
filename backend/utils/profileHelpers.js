@@ -1,4 +1,5 @@
 const User = require('../models/User');
+const { USER_GENDERS } = require('./tradeCategories');
 
 // =============================================================================
 // Shared helpers for minimal registration + "My Profile" updates
@@ -46,7 +47,17 @@ const cleanStringList = (value) => {
  * from a request body onto a user document. Returns an error string or null.
  */
 const applyBasicFields = async (user, body = {}) => {
-  const { name, phone, email, location, locationLabel, city, pincode, bio } = body;
+  const { name, phone, email, location, locationLabel, city, pincode, bio, gender } = body;
+
+  if (gender !== undefined) {
+    const cleanGender = String(gender).trim();
+    if (!USER_GENDERS.includes(cleanGender)) {
+      return 'Invalid gender selection.';
+    }
+    if (user.role !== 'admin') {
+      user.gender = cleanGender;
+    }
+  }
 
   if (bio !== undefined) {
     const cleanBio = String(bio).trim();
@@ -174,13 +185,25 @@ const serializeUser = (user) => {
     },
     role: user.role,
     status: user.status,
+    gender: isAdmin ? null : user.gender || 'prefer_not_to_say',
     isEmailVerified: isAdmin ? true : Boolean(user.isEmailVerified),
     isVerified: isAdmin ? true : Boolean(user.isVerified || user.isEmailVerified),
     location: user.location || null,
     locationLabel: isAdmin ? '' : user.locationLabel || '',
     workerProfile: user.workerProfile || null,
     employerProfile: user.employerProfile || null,
+    employerHouseholdType:
+      user.role === 'employer'
+        ? user.employerProfile?.employerHouseholdType || 'business'
+        : '',
     studentProfile: user.studentProfile || null,
+    employerSafetyStats: user.employerSafetyStats || {
+      avgRating: 0,
+      reviewCount: 0,
+      safeEnvironmentPct: 0,
+      respectfulPct: 0,
+      onTimePaymentPct: 0,
+    },
     savedJobs: user.savedJobs || [],
     createdAt: user.createdAt,
   };

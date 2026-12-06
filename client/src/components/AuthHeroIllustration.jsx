@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { Check, Zap } from 'lucide-react';
 
 /**
@@ -5,6 +6,7 @@ import { Check, Zap } from 'lucide-react';
  * Palette: #16A34A, #22C55E, #DCFCE7, #1E293B, #64748B, #E2E8F0, #FFFFFF
  */
 export default function AuthHeroIllustration() {
+  const { t } = useTranslation();
   return (
     <div className="relative w-full max-w-[440px] xl:max-w-[490px] mx-auto select-none">
       {/* Main Editorial Isometric Vector Scene */}
@@ -247,7 +249,7 @@ export default function AuthHeroIllustration() {
       {/* ── Floating Pill 1: Top-Left Active Dispatch ─────────────────────── */}
       <div className="pointer-events-none absolute top-[9%] left-[2%] animate-float-slow bg-white/95 backdrop-blur-md border border-slate-200/80 shadow-[0_8px_24px_rgba(15,23,42,0.08)] rounded-xl px-3 py-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
         <Zap className="h-3.5 w-3.5 text-[#16A34A] fill-[#16A34A]" />
-        <span>Active Dispatch • Bengaluru Metro</span>
+        <span>{t('auth.activeDispatch', 'Active Dispatch • Bengaluru Metro')}</span>
       </div>
 
       {/* ── Floating Pill 2: Mid-Left Instant Verification ────────────────── */}
@@ -256,8 +258,8 @@ export default function AuthHeroIllustration() {
           <Check className="h-3 w-3 stroke-[3]" />
         </span>
         <div className="leading-tight">
-          <div className="text-[11px] font-bold text-slate-800">Instant 10-Digit</div>
-          <div className="text-[11px] font-bold text-slate-800">Verification</div>
+          <div className="text-[11px] font-bold text-slate-800">{t('auth.heroInstant10Digit', 'Instant 10-Digit')}</div>
+          <div className="text-[11px] font-bold text-slate-800">{t('auth.heroVerification', 'Verification')}</div>
         </div>
       </div>
 
@@ -268,8 +270,8 @@ export default function AuthHeroIllustration() {
           <span className="relative inline-flex rounded-full h-2 w-2 bg-[#22C55E]" />
         </span>
         <div className="leading-tight">
-          <div className="text-[10.5px] font-semibold text-slate-600">Live Status:</div>
-          <div className="text-[11px] font-bold text-[#16A34A]">Online</div>
+          <div className="text-[10.5px] font-semibold text-slate-600">{t('auth.heroStatusLabel', 'Live Status:')}</div>
+          <div className="text-[11px] font-bold text-[#16A34A]">{t('auth.heroOnlineWord', 'Online')}</div>
         </div>
       </div>
     </div>

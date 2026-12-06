@@ -55,7 +55,7 @@ export default function Navbar() {
           className="flex items-center gap-2 text-lg font-bold text-stone-900"
         >
           <Briefcase className="h-5 w-5 text-emerald-700" />
-          <span className="hidden sm:inline">JobMatch</span>
+          <span className="hidden sm:inline">{t('common.appName', 'JobMatch')}</span>
         </Link>
 
         {/* ---------- Desktop Nav ---------- */}
@@ -78,7 +78,7 @@ export default function Navbar() {
                   type="button"
                   onClick={() => setFeedbackOpen(true)}
                   className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-emerald-800 transition hover:bg-emerald-50"
-                  title="Share suggestions or report bugs"
+                  title={t('common.feedbackTooltip', 'Share suggestions or report bugs')}
                 >
                   <MessageSquarePlus className="h-4 w-4 text-emerald-700" />
                   {t('common.feedback')}
@@ -95,7 +95,7 @@ export default function Navbar() {
                     roleBadgeColors[user.role]
                   }`}
                 >
-                  {user.role}
+                  {t(`admin.role${user.role.charAt(0).toUpperCase()}${user.role.slice(1)}`, user.role)}
                 </span>
               </div>
 
@@ -129,7 +129,7 @@ export default function Navbar() {
         <button
           onClick={() => setMenuOpen(!menuOpen)}
           className="rounded-lg p-2 text-gray-600 transition hover:bg-gray-100 md:hidden"
-          aria-label="Toggle menu"
+          aria-label={t('common.toggleMenu', 'Toggle menu')}
         >
           {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
@@ -139,7 +139,7 @@ export default function Navbar() {
       {menuOpen && (
         <div className="border-t border-stone-100 bg-[#F7F6F2]/95 backdrop-blur-xl px-4 pb-4 pt-2 md:hidden">
           <div className="mb-3 flex items-center justify-between pb-2 border-b border-stone-200/60">
-            <span className="text-xs font-semibold text-stone-500">Language / ಭಾಷೆ:</span>
+            <span className="text-xs font-semibold text-stone-500">{t('common.languageLabel', 'Language')}:</span>
             <LanguageSwitcher variant="light" />
           </div>
 
@@ -155,7 +155,7 @@ export default function Navbar() {
                     roleBadgeColors[user.role]
                   }`}
                 >
-                  {user.role}
+                  {t(`admin.role${user.role.charAt(0).toUpperCase()}${user.role.slice(1)}`, user.role)}
                 </span>
               </div>
 

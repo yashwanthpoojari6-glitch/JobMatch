@@ -11,6 +11,7 @@ function sanitizeAdminIdentity(user) {
     plain.email = '';
     plain.avatarUrl = '';
     plain.avatar = '';
+    plain.gender = null;
   }
   return plain;
 }
@@ -97,6 +98,7 @@ function stripPrivateFields(viewer, target) {
     role: safeTarget.role,
     avatarUrl: safeTarget.avatarUrl || '',
     avatar: safeTarget.avatarUrl || '',
+    gender: null,
     isPrivate: true,
     isPrivateAccount: true,
     isLocked: true,

@@ -1,6 +1,62 @@
 const mongoose = require('mongoose');
 
 // =============================================================================
+// Offer History & Negotiation Sub-Schemas
+// =============================================================================
+const PAY_UNITS = ['per_day', 'per_hour', 'per_shift', 'per_month', 'fixed'];
+
+const offerHistoryItemSchema = new mongoose.Schema(
+  {
+    actorRole: {
+      type: String,
+      enum: ['applicant', 'employer'],
+      required: true,
+    },
+    actorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    proposedPay: {
+      type: Number,
+      default: null,
+    },
+    payUnit: {
+      type: String,
+      enum: PAY_UNITS,
+      default: 'per_day',
+    },
+    proposedTimeWindow: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: '',
+    },
+    proposedStartDate: {
+      type: String,
+      trim: true,
+      maxlength: 60,
+      default: '',
+    },
+    customTerms: {
+      type: String,
+      trim: true,
+      maxlength: 400,
+      default: '',
+    },
+    action: {
+      type: String,
+      enum: ['proposed', 'updated', 'countered', 'accepted', 'declined'],
+      required: true,
+    },
+    createdAt: {
+      type: Date,
+      default: Date.now,
+    },
+  },
+  { _id: false }
+);
+
+// =============================================================================
 // Application Schema
 // Tracks a worker's application to a specific job post, along with the
 // employer reference for efficient querying from the employer's dashboard.
@@ -60,6 +116,68 @@ const applicationSchema = new mongoose.Schema(
       trim: true,
       maxlength: 180,
       default: '',
+    },
+    negotiation: {
+      hasCustomOffer: {
+        type: Boolean,
+        default: false,
+      },
+      proposedPay: {
+        type: Number,
+        default: null,
+        min: [1, 'Proposed pay must be positive.'],
+      },
+      payUnit: {
+        type: String,
+        enum: PAY_UNITS,
+        default: 'per_day',
+      },
+      proposedTimeWindow: {
+        type: String,
+        trim: true,
+        maxlength: [100, 'Time window cannot exceed 100 characters.'],
+        default: '',
+      },
+      proposedStartDate: {
+        type: String,
+        trim: true,
+        maxlength: [60, 'Start date cannot exceed 60 characters.'],
+        default: '',
+      },
+      customTerms: {
+        type: String,
+        trim: true,
+        maxlength: [400, 'Custom terms cannot exceed 400 characters.'],
+        default: '',
+      },
+      negotiationStatus: {
+        type: String,
+        enum: ['none', 'pending_employer', 'pending_applicant', 'accepted', 'declined'],
+        default: 'none',
+      },
+      lastUpdatedBy: {
+        type: String,
+        enum: ['applicant', 'employer', ''],
+        default: '',
+      },
+      declineReason: {
+        type: String,
+        trim: true,
+        maxlength: [300, 'Decline reason cannot exceed 300 characters.'],
+        default: '',
+      },
+      agreedTerms: {
+        pay: { type: Number, default: null },
+        payUnit: { type: String, enum: PAY_UNITS, default: 'per_day' },
+        timeWindow: { type: String, trim: true, maxlength: 100, default: '' },
+        startDate: { type: String, trim: true, maxlength: 60, default: '' },
+        terms: { type: String, trim: true, maxlength: 400, default: '' },
+        agreedAt: { type: Date, default: null },
+      },
+      offerHistory: {
+        type: [offerHistoryItemSchema],
+        default: [],
+      },
     },
     completedAt: {
       type: Date,

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { ShieldCheck, MessageSquareQuote, Users, Briefcase, Flag } from 'lucide-react';
 import {
   KpiCard,
@@ -13,6 +14,7 @@ export default function AdminOverview({
   unreadFeedbackCount = 0,
   onSwitchTab,
 }) {
+  const { t } = useTranslation();
   const flaggedJobs = jobsList.filter((j) => j.flagged);
   const openJobsCount = jobsList.filter((j) => j.status === 'open').length;
   const totalUsers = usersList.length || (stats?.totalWorkers || 0) + (stats?.totalEmployers || 0) + (stats?.totalStudents || 0);
@@ -21,12 +23,12 @@ export default function AdminOverview({
 
   const activityItems = [
     ...feedbackList.slice(0, 2).map((f) => ({
-      time: f.status || 'New',
-      text: `${f.category || 'Feedback'}: ${f.subject || 'User report submitted'}`,
+      time: f.status || t('common.new', 'New'),
+      text: `${f.category || t('common.feedback', 'Feedback')}: ${f.subject || t('overview.userReportFallback', 'User report submitted')}`,
     })),
     ...jobsList.slice(0, 2).map((j) => ({
-      time: j.flagged ? 'Flagged' : 'Live',
-      text: `Job: ${j.title || j.requiredSkill} (${j.status})`,
+      time: j.flagged ? t('overview.flagged', 'Flagged') : t('sidebar.live', 'Live'),
+      text: t('overview.activityJobLine', { title: j.title || j.requiredSkill, status: j.status, defaultValue: `Job: ${j.title || j.requiredSkill} (${j.status})` }),
     })),
   ];
 
@@ -35,46 +37,51 @@ export default function AdminOverview({
       {/* Row 1: 4-Column Interactive Executive Flashcards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <KpiCard
-          title="Total Registered Users"
+          title={t('overview.totalUsersTitle', 'Total Registered Users')}
           value={totalUsers}
-          badge="Platform"
+          badge={t('overview.platformBadge', 'Platform')}
           badgeTone="emerald"
           sparkline="up"
           icon={Users}
           onClick={() => onSwitchTab('users')}
-          actionLabel="Manage"
-          subtext={`${workersCount} workers • ${stats?.totalEmployers ?? 0} employers • ${stats?.totalStudents ?? 0} students`}
+          actionLabel={t('overview.manage', 'Manage')}
+          subtext={t('overview.usersBreakdownSub', {
+            workers: workersCount,
+            employers: stats?.totalEmployers ?? 0,
+            students: stats?.totalStudents ?? 0,
+            defaultValue: `${workersCount} workers • ${stats?.totalEmployers ?? 0} employers • ${stats?.totalStudents ?? 0} students`,
+          })}
         />
         <KpiCard
-          title="Active Job Postings"
+          title={t('overview.activeJobsTitle', 'Active Job Postings')}
           value={openJobsCount}
-          badge={`${jobsList.length} total`}
+          badge={t('common.totalLabel', { count: jobsList.length, defaultValue: `${jobsList.length} total` })}
           badgeTone="emerald"
           sparkline="wave"
           icon={Briefcase}
           onClick={() => onSwitchTab('jobs')}
-          actionLabel="Moderate"
-          subtext="Live open shifts across network"
+          actionLabel={t('overview.moderate', 'Moderate')}
+          subtext={t('overview.liveOpenShiftsSub', 'Live open shifts across network')}
         />
         <KpiCard
-          title="Flagged / Pending Moderation"
+          title={t('overview.flaggedModerationTitle', 'Flagged / Pending Moderation')}
           value={flaggedJobs.length}
-          badge={flaggedJobs.length > 0 ? 'Needs Review' : 'All Clean'}
+          badge={flaggedJobs.length > 0 ? t('overview.needsReview', 'Needs Review') : t('overview.allClean', 'All Clean')}
           badgeTone={flaggedJobs.length > 0 ? 'amber' : 'emerald'}
           icon={Flag}
           onClick={() => onSwitchTab('jobs')}
-          actionLabel="Inspect"
-          subtext="Compliance & trust moderation queue"
+          actionLabel={t('overview.inspect', 'Inspect')}
+          subtext={t('overview.complianceQueueSub', 'Compliance & trust moderation queue')}
         />
         <KpiCard
-          title="Unread User Feedback"
+          title={t('overview.unreadFeedbackTitle', 'Unread User Feedback')}
           value={unreadFeedbackCount}
-          badge={`${feedbackList.length} total`}
+          badge={t('common.totalLabel', { count: feedbackList.length, defaultValue: `${feedbackList.length} total` })}
           badgeTone={unreadFeedbackCount > 0 ? 'amber' : 'slate'}
           icon={MessageSquareQuote}
           onClick={() => onSwitchTab('feedback')}
-          actionLabel="Inbox"
-          subtext="Private reports & suggestions"
+          actionLabel={t('overview.inbox', 'Inbox')}
+          subtext={t('overview.privateReportsSub', 'Private reports & suggestions')}
         />
       </div>
 
@@ -88,7 +95,7 @@ export default function AdminOverview({
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-[#16A34A]" />
                 <h3 className="text-sm font-bold text-slate-900">
-                  Governance &amp; Account Moderation Overview
+                  {t('overview.governanceOverviewTitle', 'Governance & Account Moderation Overview')}
                 </h3>
               </div>
               <button
@@ -96,7 +103,7 @@ export default function AdminOverview({
                 onClick={() => onSwitchTab('users')}
                 className="text-xs font-semibold text-[#16A34A] hover:underline"
               >
-                Manage Users →
+                {t('overview.manageUsers', 'Manage Users →')}
               </button>
             </div>
 
@@ -104,11 +111,11 @@ export default function AdminOverview({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 bg-slate-50/80 border-y border-slate-200/70">
-                    <th className="py-2.5 px-4">Job / Shift</th>
-                    <th className="py-2.5 px-4">Employer</th>
-                    <th className="py-2.5 px-4">Wage</th>
-                    <th className="py-2.5 px-4">Status</th>
-                    <th className="py-2.5 px-4 text-right">Action</th>
+                    <th className="py-2.5 px-4">{t('overview.colJobShift', 'Job / Shift')}</th>
+                    <th className="py-2.5 px-4">{t('overview.colEmployer', 'Employer')}</th>
+                    <th className="py-2.5 px-4">{t('overview.colWage', 'Wage')}</th>
+                    <th className="py-2.5 px-4">{t('overview.colStatus', 'Status')}</th>
+                    <th className="py-2.5 px-4 text-right">{t('overview.colAction', 'Action')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs">
@@ -118,16 +125,16 @@ export default function AdminOverview({
                         {job.title || job.requiredSkill}
                       </td>
                       <td className="py-3 px-4 text-slate-600">
-                        {job.employer?.employerProfile?.companyName || job.employer?.name || 'Employer'}
+                        {job.employer?.employerProfile?.companyName || job.employer?.name || t('overview.colEmployer', 'Employer')}
                       </td>
                       <td className="py-3 px-4 font-medium text-slate-700">
-                        ₹{job.dailyWage}/day
+                        ₹{job.dailyWage}{t('common.perDayShort', '/day')}
                       </td>
                       <td className="py-3 px-4">
                         {job.flagged ? (
                           <span className="inline-flex items-center gap-1.5 font-semibold text-rose-600">
                             <span className="h-2 w-2 rounded-full bg-rose-500" />
-                            Flagged
+                            {t('overview.flagged', 'Flagged')}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 capitalize">
@@ -142,7 +149,7 @@ export default function AdminOverview({
                           onClick={() => onSwitchTab('jobs')}
                           className="rounded-md border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700"
                         >
-                          Moderate
+                          {t('overview.moderate', 'Moderate')}
                         </button>
                       </td>
                     </tr>
@@ -150,7 +157,7 @@ export default function AdminOverview({
                   {jobsList.length === 0 && (
                     <tr>
                       <td colSpan={5} className="py-8 text-center text-xs text-slate-400">
-                        No job postings found.
+                        {t('overview.noJobsFound', 'No job postings found.')}
                       </td>
                     </tr>
                   )}
@@ -167,18 +174,18 @@ export default function AdminOverview({
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
                 <MessageSquareQuote className="h-3.5 w-3.5 text-[#16A34A]" />
-                Recent User Feedback
+                {t('overview.recentFeedbackTitle', 'Recent User Feedback')}
               </h3>
               <button
                 type="button"
                 onClick={() => onSwitchTab('feedback')}
                 className="text-[11px] font-semibold text-[#16A34A] hover:underline"
               >
-                Open Inbox
+                {t('overview.openInbox', 'Open Inbox')}
               </button>
             </div>
             {feedbackList.length === 0 ? (
-              <p className="text-xs text-slate-400 py-3">No feedback reports yet.</p>
+              <p className="text-xs text-slate-400 py-3">{t('overview.noFeedbackYet', 'No feedback reports yet.')}</p>
             ) : (
               <div className="space-y-3">
                 {feedbackList.slice(0, 4).map((fb) => (
@@ -199,16 +206,16 @@ export default function AdminOverview({
             )}
           </div>
 
-          <ActivityTimelineCard title="Recent Governance Activity" items={activityItems} />
+          <ActivityTimelineCard title={t('overview.governanceActivityTitle', 'Recent Governance Activity')} items={activityItems} />
 
           <AvailabilityProgressCard
-            title="Platform User Mix"
-            headlineCount={`${totalUsers} Registered Accounts`}
-            headlineSub="(All Roles)"
+            title={t('overview.platformUserMixTitle', 'Platform User Mix')}
+            headlineCount={t('overview.registeredAccountsCount', { count: totalUsers, defaultValue: `${totalUsers} Registered Accounts` })}
+            headlineSub={t('overview.allRolesTag', '(All Roles)')}
             primaryCount={workersCount}
             secondaryCount={nonWorkersCount}
-            primaryLabel="Workers"
-            secondaryLabel="Employers & Students"
+            primaryLabel={t('overview.workersLabel', 'Workers')}
+            secondaryLabel={t('overview.employersStudentsLabel', 'Employers & Students')}
           />
         </div>
       </div>

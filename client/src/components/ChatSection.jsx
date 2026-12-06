@@ -8,6 +8,7 @@ import FollowButton from './FollowButton';
 import WorkPhotoLightbox from './WorkPhotoLightbox';
 import VoiceRecorder from './VoiceRecorder';
 import CompactAudioPlayer from './CompactAudioPlayer';
+import SafetyReportModal from './SafetyReportModal';
 import EmptyState from './EmptyState';
 import { ChatListSkeleton } from './Skeletons';
 import { resolveUploadUrl } from '../utils/mediaUrl';
@@ -23,6 +24,7 @@ import {
   CheckCheck,
   Loader2,
   ShieldCheck,
+  ShieldAlert,
   Image as ImageIcon,
   Video,
   Lock,
@@ -95,6 +97,7 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
   const [openDeleteMenuId, setOpenDeleteMenuId] = useState(null);
   const [deletingMsgId, setDeletingMsgId] = useState(null);
   const [voiceRecorderOpen, setVoiceRecorderOpen] = useState(false);
+  const [safetyReportOpen, setSafetyReportOpen] = useState(false);
 
   const imageInputRef = useRef(null);
   const videoInputRef = useRef(null);
@@ -734,8 +737,8 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
               ) : directoryUsers.length === 0 ? (
                 <EmptyState
                   icon={Search}
-                  title="No matching people found"
-                  description="Try searching another name, trade, college, or company."
+                  title={t('chat.noMatchingPeople', 'No matching people found')}
+                  description={t('chat.noMatchingPeopleDesc', 'Try searching another name, trade, college, or company.')}
                   compact
                 />
               ) : (
@@ -921,10 +924,10 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                   type="button"
                   onClick={() => setActiveConv(null)}
                   className="md:hidden inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 shrink-0 min-h-[38px]"
-                  aria-label="Back to conversations"
+                  aria-label={t('chat.backToConversations', 'Back to conversations')}
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
-                  <span>Back</span>
+                  <span>{t('common.back', 'Back')}</span>
                 </button>
 
                 <div className="relative shrink-0">
@@ -949,7 +952,7 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                       {activeRolePill.label}
                     </span>
                     {activeOther?.workerProfile?.isVerifiedWorker && (
-                      <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" title="Verified Worker" />
+                      <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" title={t('trustProof.verifiedWorker', 'Verified Worker')} />
                     )}
                   </div>
                   <div className="text-[11px] font-medium mt-0.5">
@@ -966,29 +969,42 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                 </div>
               </div>
 
-              {activeOther?._id && (
-                <FollowButton
-                  targetUserId={activeOther._id}
-                  initialFollowing={Boolean(activeConv?.isFollowing)}
-                  size="xs"
-                  onToggle={({ isFollowing }) => {
-                    const nextCanMsg =
-                      user?.role === 'admin' ||
-                      (activeConv?.dmPrivacy || 'public') === 'public' ||
-                      isFollowing;
-                    setActiveConv((prev) =>
-                      prev ? { ...prev, isFollowing, canMessage: nextCanMsg } : prev
-                    );
-                    setConversations((prev) =>
-                      prev.map((c) =>
-                        String(c._id) === String(activeConv._id)
-                          ? { ...c, isFollowing, canMessage: nextCanMsg }
-                          : c
-                      )
-                    );
-                  }}
-                />
-              )}
+              <div className="flex items-center gap-1.5 shrink-0">
+                {activeOther?._id && (
+                  <FollowButton
+                    targetUserId={activeOther._id}
+                    initialFollowing={Boolean(activeConv?.isFollowing)}
+                    size="xs"
+                    onToggle={({ isFollowing }) => {
+                      const nextCanMsg =
+                        user?.role === 'admin' ||
+                        (activeConv?.dmPrivacy || 'public') === 'public' ||
+                        isFollowing;
+                      setActiveConv((prev) =>
+                        prev ? { ...prev, isFollowing, canMessage: nextCanMsg } : prev
+                      );
+                      setConversations((prev) =>
+                        prev.map((c) =>
+                          String(c._id) === String(activeConv._id)
+                            ? { ...c, isFollowing, canMessage: nextCanMsg }
+                            : c
+                        )
+                      );
+                    }}
+                  />
+                )}
+                {activeOther?._id && activeOther.role !== 'admin' && (
+                  <button
+                    type="button"
+                    onClick={() => setSafetyReportOpen(true)}
+                    title={t('safety.reportModalTitle', 'Report Safety / Harassment')}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/80 hover:bg-rose-100 px-2 py-1 text-[11px] font-semibold text-rose-700 transition"
+                  >
+                    <ShieldAlert className="h-3.5 w-3.5 text-rose-600" />
+                    <span className="hidden sm:inline">{t('safety.reportBtn', 'Report')}</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Message Thread */}
@@ -1025,7 +1041,7 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                               )
                             }
                             disabled={deletingMsgId === msg._id}
-                            aria-label="Message actions"
+                            aria-label={t('chat.messageActions', 'Message actions')}
                             className="rounded-lg p-1 text-slate-400 hover:bg-white hover:text-slate-700 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition"
                           >
                             <ChevronDown className="h-3.5 w-3.5" />
@@ -1153,7 +1169,7 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                               )
                             }
                             disabled={deletingMsgId === msg._id}
-                            aria-label="Message actions"
+                            aria-label={t('chat.messageActions', 'Message actions')}
                             className="rounded-lg p-1 text-slate-400 hover:bg-white hover:text-slate-700 opacity-75 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 transition"
                           >
                             <ChevronDown className="h-3.5 w-3.5" />
@@ -1263,7 +1279,7 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                         type="button"
                         onClick={clearChatMedia}
                         className="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-slate-900/75 text-white hover:bg-slate-900 transition"
-                        aria-label="Remove attachment"
+                        aria-label={t('chat.removeAttachment', 'Remove attachment')}
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -1364,6 +1380,30 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
 
       {lightboxPhoto && (
         <WorkPhotoLightbox photo={lightboxPhoto} onClose={() => setLightboxPhoto(null)} />
+      )}
+      {activeOther?._id && activeOther.role !== 'admin' && (
+        <SafetyReportModal
+          isOpen={safetyReportOpen}
+          reportedUserId={activeOther._id}
+          reportedUserName={getPublicDisplayName(activeOther, 'User')}
+          onClose={() => setSafetyReportOpen(false)}
+          onSubmitted={(res) => {
+            if (res?.blocked) {
+              setActiveConv((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      canMessage: false,
+                      privacyReason: t(
+                        'safety.blockedBannerDesc',
+                        'Messaging and calls are disabled with this user.'
+                      ),
+                    }
+                  : prev
+              );
+            }
+          }}
+        />
       )}
     </div>
   );

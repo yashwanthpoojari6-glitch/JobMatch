@@ -144,7 +144,7 @@ export default function WorkerTrustProofCards({ user, updateUser, onNotify }) {
                 >
                   <img
                     src={resolveUploadUrl(photo.url)}
-                    alt={photo.caption || 'Completed work'}
+                    alt={photo.caption || t('profile.completedWorkAlt', 'Completed work')}
                     className="h-36 w-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                 </button>
@@ -152,7 +152,7 @@ export default function WorkerTrustProofCards({ user, updateUser, onNotify }) {
                   type="button"
                   onClick={() => handleDeletePhoto(photo._id)}
                   disabled={deletingId === photo._id}
-                  aria-label="Delete photo"
+                  aria-label={t('profile.deletePhotoAria', 'Delete photo')}
                   className="absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-lg bg-slate-900/75 text-white hover:bg-rose-600 transition"
                 >
                   {deletingId === photo._id ? (
@@ -171,7 +171,7 @@ export default function WorkerTrustProofCards({ user, updateUser, onNotify }) {
           </div>
         ) : (
           <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-6 text-center text-xs text-slate-500">
-            Upload 2–4 photos of your completed jobs (wiring, plumbing, tiling, carpentry, catering) to win employer trust faster.
+            {t('profile.trustPhotosDesc', 'Upload 2–4 photos of your completed jobs (wiring, plumbing, tiling, carpentry, catering) to win employer trust faster.')}
           </div>
         )}
 
@@ -197,7 +197,7 @@ export default function WorkerTrustProofCards({ user, updateUser, onNotify }) {
             />
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-[11px] text-slate-400">JPG, PNG, WEBP • Max 3 MB</span>
+            <span className="text-[11px] text-slate-400">{t('profile.workPhotoLimitHint', 'JPG, PNG, WEBP • Max 3 MB')}</span>
             <button
               type="button"
               onClick={handleUploadPhoto}
@@ -234,14 +234,14 @@ export default function WorkerTrustProofCards({ user, updateUser, onNotify }) {
           ) : idProof.status === 'rejected' ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-[11px] font-bold text-rose-700">
               <AlertCircle className="h-3.5 w-3.5" />
-              Rejected
+              {t('profile.rejectedBadge', 'Rejected')}
             </span>
           ) : null}
         </div>
 
         {idProof.status === 'rejected' && idProof.rejectionReason && (
           <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-700">
-            <strong>Reason:</strong> {idProof.rejectionReason} — Please upload a clearer document below.
+            <strong>{t('profile.rejectionReasonPrefix', 'Reason:')}</strong> {idProof.rejectionReason} — {t('profile.rejectionReuploadPrompt', 'Please upload a clearer document below.')}
           </div>
         )}
 
@@ -249,7 +249,7 @@ export default function WorkerTrustProofCards({ user, updateUser, onNotify }) {
           <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
             <button
               type="button"
-              onClick={() => setLightboxPhoto({ url: idProof.docUrl, caption: idProof.docType || 'Submitted ID Document' })}
+              onClick={() => setLightboxPhoto({ url: idProof.docUrl, caption: idProof.docType || t('profile.submittedIdDoc', 'Submitted ID Document') })}
               className="h-12 w-16 shrink-0 rounded-lg overflow-hidden border border-slate-200 bg-white"
             >
               <img
@@ -259,8 +259,8 @@ export default function WorkerTrustProofCards({ user, updateUser, onNotify }) {
               />
             </button>
             <div className="min-w-0 text-xs">
-              <div className="font-bold text-slate-900 truncate">{idProof.docType || 'ID Proof'}</div>
-              <div className="text-[11px] text-slate-500">Click thumbnail to inspect</div>
+              <div className="font-bold text-slate-900 truncate">{idProof.docType || t('profile.idProofFallback', 'ID Proof')}</div>
+              <div className="text-[11px] text-slate-500">{t('profile.clickThumbnailInspect', 'Click thumbnail to inspect')}</div>
             </div>
           </div>
         )}
@@ -268,7 +268,7 @@ export default function WorkerTrustProofCards({ user, updateUser, onNotify }) {
         {!isVerifiedWorker && (
           <div className="space-y-3">
             <CustomSelect
-              label="Document Type"
+              label={t('profile.documentTypeLabel', 'Document Type')}
               value={docType}
               onChange={setDocType}
               options={ID_DOC_OPTIONS}
@@ -276,7 +276,7 @@ export default function WorkerTrustProofCards({ user, updateUser, onNotify }) {
 
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                Upload Document Image
+                {t('profile.uploadDocumentImage', 'Upload Document Image')}
               </label>
               <input
                 ref={docInputRef}

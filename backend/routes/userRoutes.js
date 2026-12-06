@@ -9,6 +9,7 @@ const Application = require('../models/Application');
 const FeedPost = require('../models/FeedPost');
 const Notification = require('../models/Notification');
 const { serializeUser } = require('../utils/profileHelpers');
+const { getPublicGender } = require('../utils/tradeCategories');
 const { computePerformanceScorecard } = require('../utils/scorecardEngine');
 const {
   computeWorkerReliabilityScore,
@@ -739,6 +740,7 @@ router.get('/:userId/profile', protect, async (req, res) => {
           role: target.role,
           avatarUrl: target.avatarUrl || '',
           avatar: target.avatarUrl || '',
+          gender: null,
           isPrivate: true,
           isPrivateAccount: true,
           followersCount,
@@ -804,6 +806,7 @@ router.get('/:userId/profile', protect, async (req, res) => {
         role: target.role,
         avatarUrl: target.avatarUrl || '',
         avatar: target.avatarUrl || '',
+        gender: getPublicGender(target),
         bio: target.role === 'admin' ? 'Official JobMatch Platform Administrator' : target.bio || wp.bio || '',
         isPrivate: isPriv,
         isPrivateAccount: isPriv,
@@ -841,6 +844,11 @@ router.get('/:userId/profile', protect, async (req, res) => {
               }
             : null,
         employerProfile: target.role === 'employer' ? target.employerProfile || null : null,
+        employerHouseholdType:
+          target.role === 'employer'
+            ? target.employerProfile?.employerHouseholdType || 'business'
+            : '',
+        employerSafetyStats: target.role === 'employer' ? target.employerSafetyStats || null : null,
         studentProfile: target.role === 'student' ? target.studentProfile || null : null,
         resumeUrl:
           target.role === 'student'

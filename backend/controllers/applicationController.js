@@ -3,6 +3,133 @@ const JobPost = require('../models/JobPost');
 const User = require('../models/User');
 const { computePerformanceScorecard } = require('../utils/scorecardEngine');
 const { uploadBufferToCloudinary } = require('../utils/cloudinary');
+const { createAndEmitNotification } = require('../utils/notificationHelpers');
+const {
+  maskJobAddressForViewer,
+  hasActiveSafetyReport,
+} = require('../utils/safetyHelpers');
+const { getPublicGender } = require('../utils/tradeCategories');
+
+const VALID_PAY_UNITS = new Set(['per_day', 'per_hour', 'per_shift', 'per_month', 'fixed']);
+const PAY_UNIT_SHORT = {
+  per_day: '/day',
+  per_hour: '/hr',
+  per_shift: '/shift',
+  per_month: '/mo',
+  fixed: ' fixed',
+};
+
+const parseOfferPayload = (rawBody = {}, fallbackPayUnit = 'per_day') => {
+  let source = rawBody;
+  if (rawBody?.negotiation !== undefined) {
+    if (typeof rawBody.negotiation === 'string') {
+      try {
+        source = JSON.parse(rawBody.negotiation);
+      } catch {
+        return { error: 'Invalid negotiation payload format.' };
+      }
+    } else if (rawBody.negotiation && typeof rawBody.negotiation === 'object') {
+      source = rawBody.negotiation;
+    }
+  }
+
+  const hasCustomOffer =
+    source?.hasCustomOffer === true ||
+    source?.hasCustomOffer === 'true' ||
+    rawBody?.hasCustomOffer === true ||
+    rawBody?.hasCustomOffer === 'true';
+
+  const rawPay = source?.proposedPay;
+  let proposedPay = null;
+  if (rawPay !== undefined && rawPay !== null && String(rawPay).trim() !== '') {
+    const num = Number(rawPay);
+    if (!Number.isFinite(num) || num <= 0 || num > 10000000) {
+      return { error: 'Proposed pay must be a valid positive number.' };
+    }
+    proposedPay = Math.round(num);
+  }
+
+  const rawUnit = typeof source?.payUnit === 'string' ? source.payUnit.trim() : '';
+  const payUnit = VALID_PAY_UNITS.has(rawUnit)
+    ? rawUnit
+    : VALID_PAY_UNITS.has(fallbackPayUnit)
+      ? fallbackPayUnit
+      : 'per_day';
+
+  const proposedTimeWindow =
+    typeof source?.proposedTimeWindow === 'string'
+      ? source.proposedTimeWindow.trim().slice(0, 100)
+      : '';
+  const proposedStartDate =
+    typeof source?.proposedStartDate === 'string'
+      ? source.proposedStartDate.trim().slice(0, 60)
+      : '';
+  const customTerms =
+    typeof source?.customTerms === 'string'
+      ? source.customTerms.trim().slice(0, 400)
+      : '';
+
+  const hasAnyTerm = Boolean(
+    proposedPay !== null || proposedTimeWindow || proposedStartDate || customTerms
+  );
+
+  return {
+    hasCustomOffer,
+    proposedPay,
+    payUnit,
+    proposedTimeWindow,
+    proposedStartDate,
+    customTerms,
+    hasAnyTerm,
+  };
+};
+
+const formatOfferSnippet = (offer = {}) => {
+  const parts = [];
+  if (offer.proposedPay !== null && offer.proposedPay !== undefined) {
+    parts.push(`₹${Number(offer.proposedPay).toLocaleString('en-IN')}${PAY_UNIT_SHORT[offer.payUnit] || '/day'}`);
+  }
+  if (offer.proposedTimeWindow) parts.push(offer.proposedTimeWindow);
+  if (offer.proposedStartDate) parts.push(offer.proposedStartDate);
+  return parts.join(', ');
+};
+
+const appendOfferHistory = (negotiation, entry) => {
+  const next = Array.isArray(negotiation.offerHistory) ? [...negotiation.offerHistory] : [];
+  next.push({
+    ...entry,
+    createdAt: new Date(),
+  });
+  negotiation.offerHistory = next.slice(-20);
+};
+
+const claimShiftSlotAtomically = async (jobId) => {
+  const updatedJob = await JobPost.findOneAndUpdate(
+    {
+      _id: jobId,
+      status: 'open',
+      $expr: {
+        $lt: [{ $ifNull: ['$hiredCount', 0] }, { $ifNull: ['$workersNeeded', 1] }],
+      },
+    },
+    { $inc: { hiredCount: 1 } },
+    { new: true }
+  );
+
+  if (!updatedJob) {
+    return { ok: false, job: null, autoClosed: false };
+  }
+
+  let autoClosed = false;
+  const targetNeeded = updatedJob.workersNeeded || 1;
+  if (updatedJob.hiredCount >= targetNeeded && updatedJob.status === 'open') {
+    updatedJob.status = 'closed';
+    await updatedJob.save();
+    autoClosed = true;
+  }
+
+  return { ok: true, job: updatedJob, autoClosed };
+};
 
 // =============================================================================
 // @desc    Apply for a job
@@ -104,6 +231,49 @@ const applyForJob = async (req, res) => {
       resumeFileName = applicant?.resumeFileName || (resumeUrl ? 'Resume.pdf' : '');
     }
 
+    // ------ Parse Optional Custom Offer / Negotiation Terms -----------------
+    const parsedOffer = parseOfferPayload(req.body, 'per_day');
+    if (parsedOffer.error) {
+      return res.status(400).json({ success: false, message: parsedOffer.error });
+    }
+    if (parsedOffer.hasCustomOffer && !parsedOffer.hasAnyTerm) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide at least one custom term (pay, time window, start date, or note).',
+      });
+    }
+
+    const useCustomOffer = Boolean(parsedOffer.hasCustomOffer && parsedOffer.hasAnyTerm);
+    const negotiationData = useCustomOffer
+      ? {
+          hasCustomOffer: true,
+          proposedPay: parsedOffer.proposedPay,
+          payUnit: parsedOffer.payUnit,
+          proposedTimeWindow: parsedOffer.proposedTimeWindow,
+          proposedStartDate: parsedOffer.proposedStartDate,
+          customTerms: parsedOffer.customTerms,
+          negotiationStatus: 'pending_employer',
+          lastUpdatedBy: 'applicant',
+          offerHistory: [
+            {
+              actorRole: 'applicant',
+              actorId: req.user._id,
+              proposedPay: parsedOffer.proposedPay,
+              payUnit: parsedOffer.payUnit,
+              proposedTimeWindow: parsedOffer.proposedTimeWindow,
+              proposedStartDate: parsedOffer.proposedStartDate,
+              customTerms: parsedOffer.customTerms,
+              action: 'proposed',
+              createdAt: new Date(),
+            },
+          ],
+        }
+      : {
+          hasCustomOffer: false,
+          negotiationStatus: 'none',
+          lastUpdatedBy: '',
+        };
+
     // ------ Create the application ------------------------------------------
     const application = await Application.create({
       worker: req.user._id,
@@ -114,11 +284,31 @@ const applyForJob = async (req, res) => {
       voiceNoteDuration,
       resumeUrl,
       resumeFileName,
+      negotiation: negotiationData,
     });
+
+    if (useCustomOffer) {
+      const jobTitle = job.title || job.requiredSkill || 'Shift';
+      const snippet = formatOfferSnippet(parsedOffer);
+      const actorName = req.user.name || 'An applicant';
+      const notifMsg = snippet
+        ? `${actorName} sent a custom offer (${snippet}) for ${jobTitle}`
+        : `${actorName} proposed custom terms for ${jobTitle}`;
+      await createAndEmitNotification({
+        io: req.app.get('io'),
+        recipientId: job.employer,
+        senderUser: req.user,
+        type: 'offer_proposed',
+        message: notifMsg.slice(0, 300),
+        referenceId: application._id,
+      }).catch((notifErr) => console.error('Offer notification error:', notifErr));
+    }
 
     res.status(201).json({
       success: true,
-      message: 'Application submitted successfully.',
+      message: useCustomOffer
+        ? 'Application & custom offer sent to employer.'
+        : 'Application submitted successfully.',
       data: application,
     });
   } catch (error) {
@@ -158,9 +348,9 @@ const getEmployerApplications = async (req, res) => {
     const applications = await Application.find(filter)
       .populate(
         'worker',
-        'name phone avatarUrl role resumeUrl resumeFileName resumeUpdatedAt workerProfile studentProfile'
+        'name phone avatarUrl role gender resumeUrl resumeFileName resumeUpdatedAt workerProfile studentProfile'
       )
-      .populate('job', 'requiredSkill dailyWage title status workersNeeded hiredCount')
+      .populate('job', 'requiredSkill dailyWage payUnit workFormat timeSlot categoryGroup title status workersNeeded hiredCount shiftTiming payoutFrequency')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limitNum)
@@ -194,6 +384,7 @@ const getEmployerApplications = async (req, res) => {
         performanceTier: sc ? sc.tier : 'Rising',
         worker: {
           ...app.worker,
+          gender: getPublicGender(app.worker),
           performanceScore: sc ? sc.overallScore : 0,
           performanceTier: sc ? sc.tier : 'Rising',
         },
@@ -310,15 +501,40 @@ const updateApplicationStatus = async (req, res) => {
 const getWorkerApplications = async (req, res) => {
   try {
     const applications = await Application.find({ worker: req.user._id })
-      .populate('job', 'title requiredSkill dailyWage status location workersNeeded hiredCount isUrgent')
-      .populate('employer', 'name phone email employerProfile')
+      .populate(
+        'job',
+        'title requiredSkill dailyWage payUnit workFormat timeSlot categoryGroup status location city pincode exactAddress employer workersNeeded hiredCount isUrgent shiftTiming payoutFrequency'
+      )
+      .populate('employer', 'name phone email role gender employerProfile employerSafetyStats')
       .sort({ updatedAt: -1 })
-      .limit(50);
+      .limit(50)
+      .lean();
+
+    const sanitizedApps = applications.map((app) => {
+      const isConfirmed = app.status === 'accepted' || app.status === 'completed';
+      const maskedJob = app.job
+        ? maskJobAddressForViewer(app.job, req.user, isConfirmed)
+        : app.job;
+      const sanitizedEmployer = app.employer
+        ? {
+            ...app.employer,
+            name: app.employer.role === 'admin' ? 'Admin' : app.employer.name,
+            phone: app.employer.role === 'admin' ? '' : app.employer.phone,
+            email: app.employer.role === 'admin' ? '' : app.employer.email,
+            gender: getPublicGender(app.employer),
+          }
+        : app.employer;
+      return {
+        ...app,
+        employer: sanitizedEmployer,
+        job: maskedJob,
+      };
+    });
 
     res.status(200).json({
       success: true,
-      count: applications.length,
-      data: applications,
+      count: sanitizedApps.length,
+      data: sanitizedApps,
     });
   } catch (error) {
     console.error('getWorkerApplications Error:', error);
@@ -409,6 +625,19 @@ const rateWorkerForShift = async (req, res) => {
     }
 
     const overall = Number(((punctuality + skill) / 2).toFixed(1));
+
+    // Anti-Retaliation Guard: prevent employers with active SafetyReport from lowering worker score
+    if (overall < 4) {
+      const hasReport = await hasActiveSafetyReport(application.worker, req.user._id);
+      if (hasReport) {
+        return res.status(403).json({
+          success: false,
+          message:
+            'Action blocked by Two-Way Safety Anti-Retaliation Lock while a safety report is under review.',
+        });
+      }
+    }
+
     application.employerRating = {
       punctuality,
       skill,
@@ -531,11 +760,427 @@ const rateEmployerForShift = async (req, res) => {
   }
 };
 
+// =============================================================================
+// @desc    Applicant updates custom offer OR accepts/declines employer counter
+// @route   PATCH /api/applications/:id/offer
+// @access  Private — Worker or Student (must own the application)
+// =============================================================================
+const updateApplicantOffer = async (req, res) => {
+  try {
+    const application = await Application.findById(req.params.id);
+    if (!application) {
+      return res.status(404).json({ success: false, message: 'Application not found.' });
+    }
+
+    if (String(application.worker) !== String(req.user._id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'You are not authorized to update this offer.',
+      });
+    }
+
+    if (application.status !== 'pending') {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot update offer — application is already '${application.status}'.`,
+      });
+    }
+
+    const job = await JobPost.findById(application.job);
+    if (!job) {
+      return res.status(404).json({ success: false, message: 'Associated job not found.' });
+    }
+
+    if (!application.negotiation) {
+      application.negotiation = {};
+    }
+
+    const action = typeof req.body?.action === 'string' ? req.body.action.trim() : 'update';
+    const jobTitle = job.title || job.requiredSkill || 'Shift';
+    const actorName = req.user.name || 'Applicant';
+
+    if (action === 'accept_counter') {
+      if (application.negotiation.negotiationStatus !== 'pending_applicant') {
+        return res.status(400).json({
+          success: false,
+          message: 'No pending employer counter-offer to accept.',
+        });
+      }
+
+      const claimed = await claimShiftSlotAtomically(job._id);
+      if (!claimed.ok) {
+        return res.status(409).json({
+          success: false,
+          message: 'This shift/job is no longer open or all worker spots are filled.',
+        });
+      }
+
+      const neg = application.negotiation;
+      neg.agreedTerms = {
+        pay: neg.proposedPay ?? job.dailyWage ?? null,
+        payUnit: neg.payUnit || 'per_day',
+        timeWindow: neg.proposedTimeWindow || '',
+        startDate: neg.proposedStartDate || '',
+        terms: neg.customTerms || '',
+        agreedAt: new Date(),
+      };
+      neg.negotiationStatus = 'accepted';
+      neg.lastUpdatedBy = 'applicant';
+      application.status = 'accepted';
+
+      appendOfferHistory(neg, {
+        actorRole: 'applicant',
+        actorId: req.user._id,
+        proposedPay: neg.agreedTerms.pay,
+        payUnit: neg.agreedTerms.payUnit,
+        proposedTimeWindow: neg.agreedTerms.timeWindow,
+        proposedStartDate: neg.agreedTerms.startDate,
+        customTerms: neg.agreedTerms.terms,
+        action: 'accepted',
+      });
+
+      await application.save();
+
+      const snippet = formatOfferSnippet(neg);
+      await createAndEmitNotification({
+        io: req.app.get('io'),
+        recipientId: application.employer,
+        senderUser: req.user,
+        type: 'offer_accepted',
+        message: `${actorName} accepted your counter-offer${snippet ? ` (${snippet})` : ''} for ${jobTitle}`.slice(0, 300),
+        referenceId: application._id,
+      }).catch((err) => console.error('Offer accepted notification error:', err));
+
+      return res.status(200).json({
+        success: true,
+        message: claimed.autoClosed
+          ? 'Counter-offer accepted! Shift filled and automatically closed.'
+          : 'Counter-offer accepted and terms locked!',
+        data: application,
+        autoClosed: claimed.autoClosed,
+      });
+    }
+
+    if (action === 'decline_counter') {
+      if (application.negotiation.negotiationStatus !== 'pending_applicant') {
+        return res.status(400).json({
+          success: false,
+          message: 'No pending employer counter-offer to decline.',
+        });
+      }
+
+      const neg = application.negotiation;
+      const reason =
+        typeof req.body?.declineReason === 'string'
+          ? req.body.declineReason.trim().slice(0, 300)
+          : '';
+      neg.negotiationStatus = 'declined';
+      neg.lastUpdatedBy = 'applicant';
+      neg.declineReason = reason;
+
+      appendOfferHistory(neg, {
+        actorRole: 'applicant',
+        actorId: req.user._id,
+        proposedPay: neg.proposedPay ?? null,
+        payUnit: neg.payUnit || 'per_day',
+        proposedTimeWindow: neg.proposedTimeWindow || '',
+        proposedStartDate: neg.proposedStartDate || '',
+        customTerms: reason || neg.customTerms || '',
+        action: 'declined',
+      });
+
+      await application.save();
+
+      await createAndEmitNotification({
+        io: req.app.get('io'),
+        recipientId: application.employer,
+        senderUser: req.user,
+        type: 'offer_declined',
+        message: `${actorName} declined the counter-offer for ${jobTitle}`.slice(0, 300),
+        referenceId: application._id,
+      }).catch((err) => console.error('Offer declined notification error:', err));
+
+      return res.status(200).json({
+        success: true,
+        message: 'Counter-offer declined.',
+        data: application,
+      });
+    }
+
+    // Default: Propose or update offer by applicant
+    const parsedOffer = parseOfferPayload(req.body, application.negotiation.payUnit || 'per_day');
+    if (parsedOffer.error) {
+      return res.status(400).json({ success: false, message: parsedOffer.error });
+    }
+    if (!parsedOffer.hasAnyTerm) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide at least one term (pay, time window, start date, or note).',
+      });
+    }
+
+    const neg = application.negotiation;
+    const hadOffer = Boolean(neg.hasCustomOffer);
+    neg.hasCustomOffer = true;
+    neg.proposedPay = parsedOffer.proposedPay;
+    neg.payUnit = parsedOffer.payUnit;
+    neg.proposedTimeWindow = parsedOffer.proposedTimeWindow;
+    neg.proposedStartDate = parsedOffer.proposedStartDate;
+    neg.customTerms = parsedOffer.customTerms;
+    neg.negotiationStatus = 'pending_employer';
+    neg.lastUpdatedBy = 'applicant';
+    neg.declineReason = '';
+
+    appendOfferHistory(neg, {
+      actorRole: 'applicant',
+      actorId: req.user._id,
+      proposedPay: parsedOffer.proposedPay,
+      payUnit: parsedOffer.payUnit,
+      proposedTimeWindow: parsedOffer.proposedTimeWindow,
+      proposedStartDate: parsedOffer.proposedStartDate,
+      customTerms: parsedOffer.customTerms,
+      action: hadOffer ? 'updated' : 'proposed',
+    });
+
+    await application.save();
+
+    const snippet = formatOfferSnippet(parsedOffer);
+    await createAndEmitNotification({
+      io: req.app.get('io'),
+      recipientId: application.employer,
+      senderUser: req.user,
+      type: hadOffer ? 'offer_updated' : 'offer_proposed',
+      message: `${actorName} ${hadOffer ? 'updated their offer' : 'sent a custom offer'}${snippet ? ` (${snippet})` : ''} for ${jobTitle}`.slice(0, 300),
+      referenceId: application._id,
+    }).catch((err) => console.error('Offer update notification error:', err));
+
+    return res.status(200).json({
+      success: true,
+      message: hadOffer ? 'Your offer has been updated.' : 'Custom offer sent to employer.',
+      data: application,
+    });
+  } catch (error) {
+    if (error.name === 'ValidationError') {
+      const messages = Object.values(error.errors).map((e) => e.message);
+      return res.status(400).json({ success: false, message: messages.join(' ') });
+    }
+    console.error('updateApplicantOffer Error:', error);
+    res.status(500).json({ success: false, message: 'Server error updating offer.' });
+  }
+};
+
+// =============================================================================
+// @desc    Employer accepts, counter-offers, or declines an applicant's offer
+// @route   PATCH /api/applications/:id/offer-decision
+// @access  Private — Employer only (must own the job/application)
+// =============================================================================
+const decideApplicationOffer = async (req, res) => {
+  try {
+    const action = typeof req.body?.action === 'string' ? req.body.action.trim() : '';
+    if (!['accept', 'counter', 'decline'].includes(action)) {
+      return res.status(400).json({
+        success: false,
+        message: "action is required and must be 'accept', 'counter', or 'decline'.",
+      });
+    }
+
+    const application = await Application.findById(req.params.id);
+    if (!application) {
+      return res.status(404).json({ success: false, message: 'Application not found.' });
+    }
+
+    if (String(application.employer) !== String(req.user._id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'You are not authorized to decide on this offer.',
+      });
+    }
+
+    if (application.status !== 'pending') {
+      return res.status(400).json({
+        success: false,
+        message: `This application has already been '${application.status}'.`,
+      });
+    }
+
+    const job = await JobPost.findById(application.job);
+    if (!job) {
+      return res.status(404).json({ success: false, message: 'Associated job not found.' });
+    }
+
+    if (!application.negotiation) {
+      application.negotiation = {};
+    }
+
+    const neg = application.negotiation;
+    const jobTitle = job.title || job.requiredSkill || 'Shift';
+    const empName = req.user.employerProfile?.companyName || req.user.name || 'Employer';
+
+    if (action === 'accept') {
+      const claimed = await claimShiftSlotAtomically(job._id);
+      if (!claimed.ok) {
+        return res.status(409).json({
+          success: false,
+          message: 'All worker spots for this shift are already filled or closed.',
+        });
+      }
+
+      neg.hasCustomOffer = true;
+      neg.agreedTerms = {
+        pay: neg.proposedPay ?? job.dailyWage ?? null,
+        payUnit: neg.payUnit || 'per_day',
+        timeWindow: neg.proposedTimeWindow || '',
+        startDate: neg.proposedStartDate || '',
+        terms: neg.customTerms || '',
+        agreedAt: new Date(),
+      };
+      neg.negotiationStatus = 'accepted';
+      neg.lastUpdatedBy = 'employer';
+      neg.declineReason = '';
+      application.status = 'accepted';
+
+      appendOfferHistory(neg, {
+        actorRole: 'employer',
+        actorId: req.user._id,
+        proposedPay: neg.agreedTerms.pay,
+        payUnit: neg.agreedTerms.payUnit,
+        proposedTimeWindow: neg.agreedTerms.timeWindow,
+        proposedStartDate: neg.agreedTerms.startDate,
+        customTerms: neg.agreedTerms.terms,
+        action: 'accepted',
+      });
+
+      await application.save();
+
+      const snippet = formatOfferSnippet(neg);
+      await createAndEmitNotification({
+        io: req.app.get('io'),
+        recipientId: application.worker,
+        senderUser: req.user,
+        type: 'offer_accepted',
+        message: `${empName} accepted your offer${snippet ? ` (${snippet})` : ''} for ${jobTitle}`.slice(0, 300),
+        referenceId: application._id,
+      }).catch((err) => console.error('Offer accept notification error:', err));
+
+      return res.status(200).json({
+        success: true,
+        message: claimed.autoClosed
+          ? `Offer accepted & terms locked! Headcount filled (${claimed.job.hiredCount}/${claimed.job.workersNeeded || 1}) — job closed.`
+          : `Offer accepted & terms locked (${claimed.job.hiredCount}/${claimed.job.workersNeeded || 1} hired).`,
+        data: application,
+        autoClosed: claimed.autoClosed,
+      });
+    }
+
+    if (action === 'counter') {
+      const parsedOffer = parseOfferPayload(req.body, neg.payUnit || 'per_day');
+      if (parsedOffer.error) {
+        return res.status(400).json({ success: false, message: parsedOffer.error });
+      }
+      if (!parsedOffer.hasAnyTerm) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please specify at least one counter term (pay, timing, start date, or note).',
+        });
+      }
+
+      neg.hasCustomOffer = true;
+      neg.proposedPay = parsedOffer.proposedPay;
+      neg.payUnit = parsedOffer.payUnit;
+      neg.proposedTimeWindow = parsedOffer.proposedTimeWindow;
+      neg.proposedStartDate = parsedOffer.proposedStartDate;
+      neg.customTerms = parsedOffer.customTerms;
+      neg.negotiationStatus = 'pending_applicant';
+      neg.lastUpdatedBy = 'employer';
+      neg.declineReason = '';
+
+      appendOfferHistory(neg, {
+        actorRole: 'employer',
+        actorId: req.user._id,
+        proposedPay: parsedOffer.proposedPay,
+        payUnit: parsedOffer.payUnit,
+        proposedTimeWindow: parsedOffer.proposedTimeWindow,
+        proposedStartDate: parsedOffer.proposedStartDate,
+        customTerms: parsedOffer.customTerms,
+        action: 'countered',
+      });
+
+      await application.save();
+
+      const snippet = formatOfferSnippet(parsedOffer);
+      await createAndEmitNotification({
+        io: req.app.get('io'),
+        recipientId: application.worker,
+        senderUser: req.user,
+        type: 'offer_countered',
+        message: `${empName} sent a counter-offer${snippet ? ` (${snippet})` : ''} for ${jobTitle}`.slice(0, 300),
+        referenceId: application._id,
+      }).catch((err) => console.error('Counter offer notification error:', err));
+
+      return res.status(200).json({
+        success: true,
+        message: 'Counter-offer sent to applicant.',
+        data: application,
+      });
+    }
+
+    // action === 'decline'
+    const reason =
+      typeof req.body?.declineReason === 'string'
+        ? req.body.declineReason.trim().slice(0, 300)
+        : '';
+    neg.hasCustomOffer = true;
+    neg.negotiationStatus = 'declined';
+    neg.lastUpdatedBy = 'employer';
+    neg.declineReason = reason;
+    if (req.body?.rejectApplication === true) {
+      application.status = 'rejected';
+    }
+
+    appendOfferHistory(neg, {
+      actorRole: 'employer',
+      actorId: req.user._id,
+      proposedPay: neg.proposedPay ?? null,
+      payUnit: neg.payUnit || 'per_day',
+      proposedTimeWindow: neg.proposedTimeWindow || '',
+      proposedStartDate: neg.proposedStartDate || '',
+      customTerms: reason || neg.customTerms || '',
+      action: 'declined',
+    });
+
+    await application.save();
+
+    await createAndEmitNotification({
+      io: req.app.get('io'),
+      recipientId: application.worker,
+      senderUser: req.user,
+      type: 'offer_declined',
+      message: `${empName} declined your custom offer for ${jobTitle}`.slice(0, 300),
+      referenceId: application._id,
+    }).catch((err) => console.error('Offer decline notification error:', err));
+
+    return res.status(200).json({
+      success: true,
+      message: 'Custom offer declined.',
+      data: application,
+    });
+  } catch (error) {
+    if (error.name === 'ValidationError') {
+      const messages = Object.values(error.errors).map((e) => e.message);
+      return res.status(400).json({ success: false, message: messages.join(' ') });
+    }
+    console.error('decideApplicationOffer Error:', error);
+    res.status(500).json({ success: false, message: 'Server error processing offer decision.' });
+  }
+};
+
 module.exports = {
   applyForJob,
   getEmployerApplications,
   getWorkerApplications,
   updateApplicationStatus,
+  updateApplicantOffer,
+  decideApplicationOffer,
   completeShiftApplication,
   rateWorkerForShift,
   rateEmployerForShift,

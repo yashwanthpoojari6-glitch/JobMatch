@@ -103,6 +103,7 @@ app.use('/api/chat', require('./routes/chatRoutes'));
 app.use('/api/social', require('./routes/socialRoutes'));
 app.use('/api/notifications', require('./routes/notificationRoutes'));
 app.use('/api/radar', require('./routes/shiftRadarRoutes'));
+app.use('/api/safety', require('./routes/safetyRoutes'));
 
 // ---------------------------------------------------------------------------
 // Global API 404 & Error Handlers (Clean JSON instead of HTML stack pages)

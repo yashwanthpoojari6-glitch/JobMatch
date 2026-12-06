@@ -1,9 +1,20 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import API from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../context/SocketContext';
 import { normalizeIndianPhone } from '../../utils/contactLinks';
 import { WORKER_TRADE_CATEGORIES } from '../../constants/workerTradeCategories';
+import {
+  CATEGORY_GROUPS,
+  WORK_FORMAT_OPTIONS,
+  TIME_SLOT_PRESETS,
+  COMFORT_PREFERENCE_OPTIONS,
+  GENDER_FILTER_OPTIONS,
+  inferCategoryGroup,
+  canUseComfortPreference,
+} from '../../constants/tradeCategories';
+import { useTranslatedTrade } from '../../i18n/tradeTranslator';
 import WorkerCard from './WorkerCard';
 import EmptyState from '../EmptyState';
 import { WorkerCardGridSkeleton } from '../Skeletons';
@@ -20,6 +31,8 @@ import {
 const RADIUS_OPTIONS = [5, 10, 15];
 
 export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
+  const { t } = useTranslation();
+  const translateTrade = useTranslatedTrade();
   const { user } = useAuth();
   const socketCtx = useSocket();
   const lastWorkerRadarUpdate = socketCtx?.lastWorkerRadarUpdate;
@@ -28,6 +41,10 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
 
   const [radiusKm, setRadiusKm] = useState(10);
   const [tradeCategory, setTradeCategory] = useState('All');
+  const [categoryGroupFilter, setCategoryGroupFilter] = useState('all');
+  const [workFormatFilter, setWorkFormatFilter] = useState('all');
+  const [daytimeOnlyFilter, setDaytimeOnlyFilter] = useState(false);
+  const [genderFilter, setGenderFilter] = useState('all');
   const [city, setCity] = useState(user?.city || user?.locationLabel || '');
   const [pincode, setPincode] = useState(user?.pincode || '');
   const [coords, setCoords] = useState(() => {
@@ -43,10 +60,15 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
   const [broadcastOpen, setBroadcastOpen] = useState(false);
   const [shiftTitle, setShiftTitle] = useState('');
   const [shiftTrade, setShiftTrade] = useState(WORKER_TRADE_CATEGORIES[0]);
+  const [shiftWorkFormat, setShiftWorkFormat] = useState('one_time');
+  const [shiftTimeSlot, setShiftTimeSlot] = useState('');
+  const [shiftIsInHome, setShiftIsInHome] = useState(false);
+  const [shiftComfortPreference, setShiftComfortPreference] = useState('open_to_all');
   const [payAmount, setPayAmount] = useState('');
   const [payType, setPayType] = useState('daily');
   const [shiftCity, setShiftCity] = useState(city || '');
   const [shiftPincode, setShiftPincode] = useState(pincode || '');
+  const [shiftExactAddress, setShiftExactAddress] = useState('');
   const [shiftRadius, setShiftRadius] = useState(10);
   const [broadcasting, setBroadcasting] = useState(false);
 
@@ -69,6 +91,10 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
     try {
       const params = { radiusKm };
       if (tradeCategory && tradeCategory !== 'All') params.tradeCategory = tradeCategory;
+      if (categoryGroupFilter !== 'all') params.categoryGroup = categoryGroupFilter;
+      if (workFormatFilter !== 'all') params.workFormat = workFormatFilter;
+      if (daytimeOnlyFilter) params.preferredShiftTime = 'daytime_only';
+      if (genderFilter !== 'all') params.gender = genderFilter;
       if (coords && coords.length === 2) {
         params.lng = coords[0];
         params.lat = coords[1];
@@ -87,7 +113,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
     } finally {
       setLoadingWorkers(false);
     }
-  }, [radiusKm, tradeCategory, coords, city, pincode]);
+  }, [radiusKm, tradeCategory, categoryGroupFilter, workFormatFilter, daytimeOnlyFilter, genderFilter, coords, city, pincode]);
 
   const radarUpdateStamp = lastWorkerRadarUpdate?.receivedAt || 0;
   const acceptedCountStamp = acceptedShiftAlerts.length;
@@ -99,6 +125,10 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
       try {
         const params = { radiusKm };
         if (tradeCategory && tradeCategory !== 'All') params.tradeCategory = tradeCategory;
+        if (categoryGroupFilter !== 'all') params.categoryGroup = categoryGroupFilter;
+        if (workFormatFilter !== 'all') params.workFormat = workFormatFilter;
+        if (daytimeOnlyFilter) params.preferredShiftTime = 'daytime_only';
+        if (genderFilter !== 'all') params.gender = genderFilter;
         if (coords && coords.length === 2) {
           params.lng = coords[0];
           params.lat = coords[1];
@@ -123,20 +153,20 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
     return () => {
       cancelled = true;
     };
-  }, [radiusKm, tradeCategory, coords, city, pincode, radarUpdateStamp, acceptedCountStamp]);
+  }, [radiusKm, tradeCategory, categoryGroupFilter, workFormatFilter, daytimeOnlyFilter, genderFilter, coords, city, pincode, radarUpdateStamp, acceptedCountStamp]);
 
   const handleUseMyGps = () => {
     if (!navigator.geolocation) {
-      onNotify?.('error', 'GPS is not supported in this browser.');
+      onNotify?.('error', t('workerEco.gpsNotSupported', 'GPS is not supported in this browser.'));
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setCoords([pos.coords.longitude, pos.coords.latitude]);
-        onNotify?.('success', 'Radar centered on your live GPS coordinates!');
+        onNotify?.('success', t('workerEco.gpsCentered', 'Radar centered on your live GPS coordinates!'));
       },
       () => {
-        onNotify?.('error', 'GPS denied. Filter by City or Pincode instead.');
+        onNotify?.('error', t('workerEco.gpsDeniedFilter', 'GPS denied. Filter by City or Pincode instead.'));
       },
       { enableHighAccuracy: true, timeout: 8000 }
     );
@@ -145,18 +175,26 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
   const handleBroadcastShift = async (e) => {
     e.preventDefault();
     if (!shiftTitle.trim() || !payAmount || !shiftCity.trim()) {
-      onNotify?.('error', 'Title, Pay Amount, and City are required.');
+      onNotify?.('error', t('workerEco.reqFieldsError', 'Title, Pay Amount, and City are required.'));
       return;
     }
     setBroadcasting(true);
     try {
+      const shiftGroup = inferCategoryGroup(shiftTrade);
+      const comfortAllowed = canUseComfortPreference(shiftGroup, shiftIsInHome, 'local');
       const payload = {
         title: shiftTitle.trim(),
         tradeCategory: shiftTrade,
+        categoryGroup: shiftGroup,
+        workFormat: shiftWorkFormat,
+        timeSlot: shiftTimeSlot.trim(),
+        isInHomeJob: Boolean(shiftIsInHome),
+        comfortPreference: comfortAllowed ? shiftComfortPreference : 'open_to_all',
         payAmount: Number(payAmount),
         payType,
         city: shiftCity.trim(),
         pincode: shiftPincode.trim(),
+        exactAddress: shiftExactAddress.trim(),
         radiusKm: Number(shiftRadius) || 10,
       };
       if (coords && coords.length === 2) {
@@ -170,10 +208,13 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
         setBroadcastOpen(false);
         setShiftTitle('');
         setPayAmount('');
+        setShiftExactAddress('');
+        setShiftIsInHome(false);
+        setShiftComfortPreference('open_to_all');
         fetchRadarData();
       }
     } catch (err) {
-      onNotify?.('error', err.response?.data?.message || 'Failed to broadcast urgent shift.');
+      onNotify?.('error', err.response?.data?.message || t('workerEco.broadcastFail', 'Failed to broadcast urgent shift.'));
     } finally {
       setBroadcasting(false);
     }
@@ -188,14 +229,14 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200/80 px-3 py-0.5 text-[11px] font-semibold text-slate-700">
                 <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                Live Shift Radar
+                {t('workerEco.radarPill', 'Live Shift Radar')}
               </span>
               <h2 className="text-lg font-extrabold text-slate-900">
-                Hire Today / Live Nearby Workers ({workers.length})
+                {t('workerEco.hireTodayTitle', { count: workers.length, defaultValue: `Hire Today / Live Nearby Workers (${workers.length})` })}
               </h2>
             </div>
             <p className="text-xs text-slate-600">
-              View workers actively toggled &ldquo;Available Now&rdquo; within {radiusKm} km, or broadcast an instant Urgent Shift alert to their phones.
+              {t('workerEco.radarSubtitle', { km: radiusKm, defaultValue: `View workers actively toggled "Available Now" within ${radiusKm} km, or broadcast an instant Urgent Shift alert to their phones.` })}
             </p>
           </div>
 
@@ -204,12 +245,15 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
             onClick={() => {
               setShiftCity(city || '');
               setShiftPincode(pincode || '');
+              setShiftExactAddress('');
+              setShiftIsInHome(false);
+              setShiftComfortPreference('open_to_all');
               setBroadcastOpen(true);
             }}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-3 text-xs sm:text-sm font-bold text-white shadow-sm transition shrink-0"
           >
             <Zap className="h-4 w-4 fill-white" />
-            Broadcast Urgent Shift
+            {t('workerEco.broadcastUrgentShift', 'Broadcast Urgent Shift')}
           </button>
         </div>
 
@@ -238,11 +282,15 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
               onChange={(e) => setTradeCategory(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-emerald-600"
             >
-              <option value="All">All Trade Categories</option>
-              {WORKER_TRADE_CATEGORIES.map((tag) => (
-                <option key={tag} value={tag}>
-                  {tag}
-                </option>
+              <option value="All">{t('workerEco.allTradeCategories', 'All Trade Categories')}</option>
+              {CATEGORY_GROUPS.map((grp) => (
+                <optgroup key={grp.id} label={t(grp.labelKey, grp.fallbackLabel)}>
+                  {grp.trades.map((tag) => (
+                    <option key={tag} value={tag}>
+                      {translateTrade(tag)}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
             </select>
           </div>
@@ -255,7 +303,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
                 setCity(e.target.value);
                 if (coords) setCoords(null);
               }}
-              placeholder="City (e.g. Bengaluru)"
+              placeholder={t('workerEco.cityPlaceholder', 'City (e.g. Bengaluru)')}
               className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-emerald-600"
             />
           </div>
@@ -268,7 +316,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
                 setPincode(e.target.value);
                 if (coords) setCoords(null);
               }}
-              placeholder="Pincode"
+              placeholder={t('workerEco.pincode', 'Pincode')}
               maxLength={10}
               className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-emerald-600"
             />
@@ -281,8 +329,81 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
               className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
             >
               <Navigation className="h-3.5 w-3.5 text-emerald-600" />
-              {coords ? 'GPS Active' : 'Use My GPS'}
+              {coords ? t('workerEco.gpsActive', 'GPS Active') : t('workerEco.useMyGps', 'Use My GPS')}
             </button>
+          </div>
+        </div>
+
+        {/* Inclusive Category Chips + Work Format & Daytime Only Filters */}
+        <div className="mt-3 pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none min-w-0">
+            <button
+              type="button"
+              onClick={() => setCategoryGroupFilter('all')}
+              className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${
+                categoryGroupFilter === 'all'
+                  ? 'border-slate-900 bg-slate-900 text-white'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              {t('inclusive.groups.allCategories', 'All')}
+            </button>
+            {CATEGORY_GROUPS.map((grp) => (
+              <button
+                key={grp.id}
+                type="button"
+                onClick={() => setCategoryGroupFilter(grp.id)}
+                className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${
+                  categoryGroupFilter === grp.id
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                {t(grp.labelKey, grp.fallbackLabel)}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <select
+              value={workFormatFilter}
+              onChange={(e) => setWorkFormatFilter(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 outline-none focus:border-emerald-600"
+            >
+              <option value="all">{t('inclusive.formats.allFormats', 'All Formats')}</option>
+              {WORK_FORMAT_OPTIONS.map((fmt) => (
+                <option key={fmt.key} value={fmt.key}>
+                  {t(fmt.labelKey, fmt.fallback)}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setDaytimeOnlyFilter((prev) => !prev)}
+              className={`rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition whitespace-nowrap ${
+                daytimeOnlyFilter
+                  ? 'border-amber-500 bg-amber-50 text-amber-800'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              {t('inclusive.labels.daytimeOnlyFilter', 'Daytime Only (8 AM–5 PM)')}
+            </button>
+            <div className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-0.5">
+              {GENDER_FILTER_OPTIONS.map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setGenderFilter(opt.key)}
+                  className={`rounded-lg px-2 py-1 text-[11px] font-bold transition whitespace-nowrap ${
+                    genderFilter === opt.key
+                      ? 'bg-emerald-600 text-white shadow-2xs'
+                      : 'text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {t(opt.labelKey, opt.fallback)}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -292,7 +413,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
         <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3 shadow-2xs">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
             <Radio className="h-3.5 w-3.5 text-amber-500" />
-            Your Urgent Broadcasts ({myShifts.length})
+            {t('workerEco.yourUrgentBroadcasts', { count: myShifts.length, defaultValue: `Your Urgent Broadcasts (${myShifts.length})` })}
           </h3>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {myShifts.slice(0, 6).map((s) => {
@@ -311,7 +432,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
                     <div>
                       <p className="text-xs font-extrabold text-slate-900">{s.title}</p>
                       <p className="text-[11px] text-slate-600 capitalize">
-                        {s.tradeCategory} • ₹{Number(s.payAmount || 0).toLocaleString('en-IN')}/{s.payType} • {s.city}
+                        {translateTrade(s.tradeCategory)} • ₹{Number(s.payAmount || 0).toLocaleString('en-IN')}/{s.payType} • {s.city}
                       </p>
                     </div>
                     <span
@@ -350,7 +471,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
                           onClick={() => onStartChat?.(acceptedWorker._id)}
                           className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700"
                         >
-                          Chat
+                          {t('common.chat', 'Chat')}
                         </button>
                       </div>
                     </div>
@@ -368,11 +489,11 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
       ) : workers.length === 0 ? (
         <EmptyState
           icon={Radio}
-          title="No workers available in this radius right now"
-          description={`No live available workers found within ${radiusKm} km. Try expanding your radius or broadcasting an Urgent Shift alert.`}
-          actionLabel={radiusKm < 15 ? 'Expand Radius' : undefined}
+          title={t('workerEco.noWorkersRadarTitle', 'No workers available in this radius right now')}
+          description={t('workerEco.noWorkersRadarDesc', { km: radiusKm, defaultValue: `No live available workers found within ${radiusKm} km. Try expanding your radius or broadcasting an Urgent Shift alert.` })}
+          actionLabel={radiusKm < 15 ? t('workerEco.expandRadius', 'Expand Radius') : undefined}
           onAction={radiusKm < 15 ? () => setRadiusKm(15) : undefined}
-          secondaryActionLabel="Broadcast Urgent Shift"
+          secondaryActionLabel={t('workerEco.broadcastUrgentShift', 'Broadcast Urgent Shift')}
           onSecondaryAction={() => setBroadcastOpen(true)}
           className="rounded-xl border border-dashed border-slate-200 bg-white"
         />
@@ -398,7 +519,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
                 <Zap className="h-4 w-4 text-amber-500 fill-amber-500" />
-                Broadcast Urgent Same-Day Shift
+                {t('workerEco.broadcastModalTitle', 'Broadcast Urgent Same-Day Shift')}
               </h3>
               <button
                 type="button"
@@ -411,13 +532,13 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Job Title *</label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">{t('workerEco.jobTitleReq', 'Job Title *')}</label>
                 <input
                   type="text"
                   required
                   value={shiftTitle}
                   onChange={(e) => setShiftTitle(e.target.value)}
-                  placeholder="e.g. Immediate 3-Phase MCB Fault Repair"
+                  placeholder={t('workerEco.jobTitlePlaceholder', 'e.g. Immediate 3-Phase MCB Fault Repair')}
                   className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm outline-none focus:border-emerald-600"
                 />
               </div>
@@ -425,23 +546,27 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Trade Category *
+                    {t('workerEco.tradeCategoryReq', 'Trade Category *')}
                   </label>
                   <select
                     value={shiftTrade}
                     onChange={(e) => setShiftTrade(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold outline-none focus:border-emerald-600"
                   >
-                    {WORKER_TRADE_CATEGORIES.map((tag) => (
-                      <option key={tag} value={tag}>
-                        {tag}
-                      </option>
+                    {CATEGORY_GROUPS.map((grp) => (
+                      <optgroup key={grp.id} label={t(grp.labelKey, grp.fallbackLabel)}>
+                        {grp.trades.map((tag) => (
+                          <option key={tag} value={tag}>
+                            {translateTrade(tag)}
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Radius (km)</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{t('workerEco.radiusKmLabel', 'Radius (km)')}</label>
                   <select
                     value={shiftRadius}
                     onChange={(e) => setShiftRadius(Number(e.target.value))}
@@ -449,7 +574,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
                   >
                     {RADIUS_OPTIONS.map((km) => (
                       <option key={km} value={km}>
-                        Within {km} km
+                        {t('workerEco.withinKm', { km, defaultValue: `Within ${km} km` })}
                       </option>
                     ))}
                   </select>
@@ -459,7 +584,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Pay Amount (₹) *
+                    {t('workerEco.payAmountReq', 'Pay Amount (₹) *')}
                   </label>
                   <div className="relative">
                     <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
@@ -476,33 +601,35 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Pay Type</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{t('workerEco.payTypeLabel', 'Pay Type')}</label>
                   <select
                     value={payType}
                     onChange={(e) => setPayType(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold outline-none focus:border-emerald-600"
                   >
-                    <option value="daily">Per Day</option>
-                    <option value="hourly">Per Hour</option>
-                    <option value="fixed">Fixed Gig</option>
+                    <option value="daily">{t('workerEco.perDay', 'Per Day')}</option>
+                    <option value="hourly">{t('workerEco.perHour', 'Per Hour')}</option>
+                    <option value="monthly">{t('offer.units.per_month', 'Per Month (/mo)')}</option>
+                    <option value="shift">{t('offer.units.per_shift', 'Per Shift (/shift)')}</option>
+                    <option value="fixed">{t('workerEco.fixedGig', 'Fixed Gig')}</option>
                   </select>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">City *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{t('workerEco.cityReq', 'City *')}</label>
                   <input
                     type="text"
                     required
                     value={shiftCity}
                     onChange={(e) => setShiftCity(e.target.value)}
-                    placeholder="e.g. Bengaluru"
+                    placeholder={t('workerEco.cityPlaceholder', 'e.g. Bengaluru')}
                     className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-emerald-600"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Pincode</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">{t('workerEco.pincode', 'Pincode')}</label>
                   <input
                     type="text"
                     value={shiftPincode}
@@ -513,6 +640,111 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
                   />
                 </div>
               </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {t('safety.exactAddressLabel', 'Exact Address (Hidden until hired)')}
+                </label>
+                <input
+                  type="text"
+                  maxLength={300}
+                  value={shiftExactAddress}
+                  onChange={(e) => setShiftExactAddress(e.target.value)}
+                  placeholder={t('safety.exactAddressPlaceholder', 'Flat no., building name, gate/landmark (optional)')}
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  {t('safety.exactAddressHint', 'Only visible to confirmed workers or candidates after you accept them.')}
+                </p>
+              </div>
+
+              {/* Work Format + Time Slot in Broadcast Modal */}
+              <div className="space-y-2 pt-1">
+                <span className="block text-xs font-bold text-slate-700">
+                  {t('inclusive.labels.workFormat', 'Work Format')}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {WORK_FORMAT_OPTIONS.map((fmt) => (
+                    <button
+                      key={fmt.key}
+                      type="button"
+                      onClick={() => setShiftWorkFormat(fmt.key)}
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                        shiftWorkFormat === fmt.key
+                          ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {t(fmt.labelKey, fmt.fallback)}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {TIME_SLOT_PRESETS.map((slot) => {
+                    const label = t(slot.labelKey, slot.fallback);
+                    return (
+                      <button
+                        key={slot.key}
+                        type="button"
+                        onClick={() => setShiftTimeSlot(shiftTimeSlot === label ? '' : label)}
+                        className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium transition ${
+                          shiftTimeSlot === label
+                            ? 'border-sky-500 bg-sky-50 text-sky-800'
+                            : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-white'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Optional In-Home Comfort Preference */}
+              <div className="space-y-2 pt-2 border-t border-slate-100">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-700">
+                    {t('inclusive.comfort.title', 'In-Home Comfort Preference (Optional)')}
+                  </span>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={shiftIsInHome}
+                      onChange={(e) => setShiftIsInHome(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <span>{t('inclusive.comfort.inHomeToggle', 'In-Home / Household Work')}</span>
+                  </label>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {COMFORT_PREFERENCE_OPTIONS.map((opt) => {
+                    const shiftGroup = inferCategoryGroup(shiftTrade);
+                    const comfortAllowed = canUseComfortPreference(shiftGroup, shiftIsInHome, 'local');
+                    const disabled = opt.key !== 'open_to_all' && !comfortAllowed;
+                    const activeVal = comfortAllowed ? shiftComfortPreference : 'open_to_all';
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => setShiftComfortPreference(opt.key)}
+                        className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition ${
+                          activeVal === opt.key
+                            ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                        } disabled:opacity-45 disabled:cursor-not-allowed`}
+                      >
+                        {t(opt.labelKey, opt.fallback)}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  {canUseComfortPreference(inferCategoryGroup(shiftTrade), shiftIsInHome, 'local')
+                    ? t('inclusive.comfort.helperNote', 'All jobs welcome everyone by default. Use comfort preference only for personal or in-home care roles.')
+                    : t('inclusive.comfort.restrictedNote', 'Available for Home & Kitchen, Care & Support, Personal Services, or when In-Home Work is enabled.')}
+                </p>
+              </div>
             </div>
 
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
@@ -521,7 +753,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
                 onClick={() => setBroadcastOpen(false)}
                 className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50"
               >
-                Cancel
+                {t('common.cancel', 'Cancel')}
               </button>
               <button
                 type="submit"
@@ -533,7 +765,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
                 ) : (
                   <Zap className="h-3.5 w-3.5 fill-white" />
                 )}
-                Send Live Alert
+                {t('workerEco.sendLiveAlert', 'Send Live Alert')}
               </button>
             </div>
           </form>

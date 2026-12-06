@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import API from '../../api/axios';
 import VoiceRecorder from '../VoiceRecorder';
 import CompactAudioPlayer from '../CompactAudioPlayer';
 import { Trash2, Loader2, Volume2 } from 'lucide-react';
 
 export default function VoiceIntroRecorder({ user, updateUser, onNotify }) {
+  const { t } = useTranslation();
   const savedVoiceUrl = user?.voiceIntroUrl || user?.workerProfile?.voiceIntroUrl || '';
   const savedVoiceDuration =
     Number(user?.voiceIntroDuration || user?.workerProfile?.voiceIntroDuration || 0);
@@ -31,10 +33,10 @@ export default function VoiceIntroRecorder({ user, updateUser, onNotify }) {
 
       if (res.data?.success) {
         if (res.data.user && updateUser) updateUser(res.data.user);
-        onNotify?.('success', '15-second Voice Intro saved to your Work Pass!');
+        onNotify?.('success', t('workerEco.voiceIntroSaved', '15-second Voice Intro saved to your Work Pass!'));
       }
     } catch (err) {
-      onNotify?.('error', err.response?.data?.message || 'Failed to upload voice intro.');
+      onNotify?.('error', err.response?.data?.message || t('workerEco.voiceIntroUploadFail', 'Failed to upload voice intro.'));
     } finally {
       setUploading(false);
     }
@@ -47,10 +49,10 @@ export default function VoiceIntroRecorder({ user, updateUser, onNotify }) {
       const res = await API.delete('/workers/voice-intro');
       if (res.data?.success) {
         if (res.data.user && updateUser) updateUser(res.data.user);
-        onNotify?.('success', 'Voice intro removed.');
+        onNotify?.('success', t('workerEco.voiceIntroRemoved', 'Voice intro removed.'));
       }
     } catch (err) {
-      onNotify?.('error', err.response?.data?.message || 'Failed to remove voice intro.');
+      onNotify?.('error', err.response?.data?.message || t('workerEco.voiceIntroRemoveFail', 'Failed to remove voice intro.'));
     } finally {
       setDeleting(false);
     }
@@ -62,22 +64,22 @@ export default function VoiceIntroRecorder({ user, updateUser, onNotify }) {
         <div>
           <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
             <Volume2 className="h-4 w-4 text-[#16A34A]" />
-            15-Second Voice Intro
+            {t('workerEco.voiceIntroTitle', '15-Second Voice Intro')}
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Speak your trade, experience &amp; languages — employers hear you directly without reading long forms.
+            {t('workerEco.voiceIntroDesc', 'Speak your trade, experience & languages — employers hear you directly without reading long forms.')}
           </p>
         </div>
         <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[10.5px] font-bold text-[#15803D] shrink-0">
-          Voice-First
+          {t('workerEco.voiceFirstBadge', 'Voice-First')}
         </span>
       </div>
 
       <VoiceRecorder
         maxDuration={15}
-        promptHint={'Example: "Hi, I\'m Ravi, 6 years experience in AC repair & wiring in Bengaluru."'}
-        recordLabel={savedVoiceUrl ? 'Replace Voice Intro (15s)' : 'Record 15s Voice Intro'}
-        submitLabel="Save to Work Pass"
+        promptHint={t('workerEco.voiceIntroHint', 'Example: "Hi, I\'m Ravi, 6 years experience in AC repair & wiring in Bengaluru."')}
+        recordLabel={savedVoiceUrl ? t('workerEco.replaceVoiceIntro', 'Replace Voice Intro (15s)') : t('workerEco.record15sIntro', 'Record 15s Voice Intro')}
+        submitLabel={t('workerEco.saveToWorkPass', 'Save to Work Pass')}
         submitting={uploading}
         onSubmit={handleSaveIntro}
       />
@@ -85,7 +87,7 @@ export default function VoiceIntroRecorder({ user, updateUser, onNotify }) {
       {savedVoiceUrl && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-emerald-800">Saved Public Voice Intro</span>
+            <span className="text-xs font-bold text-emerald-800">{t('workerEco.savedVoiceIntro', 'Saved Public Voice Intro')}</span>
             <button
               type="button"
               onClick={handleDeleteSaved}
@@ -97,13 +99,13 @@ export default function VoiceIntroRecorder({ user, updateUser, onNotify }) {
               ) : (
                 <Trash2 className="h-3 w-3" />
               )}
-              Delete
+              {t('common.delete', 'Delete')}
             </button>
           </div>
           <CompactAudioPlayer
             src={savedVoiceUrl}
             duration={savedVoiceDuration}
-            label="Voice Intro"
+            label={t('workerEco.voiceIntroLabel', 'Voice Intro')}
           />
         </div>
       )}

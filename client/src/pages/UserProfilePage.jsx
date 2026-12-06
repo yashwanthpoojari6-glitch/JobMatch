@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import API from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { resolveMediaUrl } from '../utils/mediaUrl';
@@ -10,11 +11,15 @@ import { formatLocationLabel } from '../utils/locationFormat';
 import UserAvatar from '../components/UserAvatar';
 import FollowButton from '../components/FollowButton';
 import CompactAudioPlayer from '../components/CompactAudioPlayer';
+import LanguageSwitcher from '../components/LanguageSwitcher';
+import SafetyReportModal from '../components/SafetyReportModal';
+import GenderBadge from '../components/GenderBadge';
 import { ProfilePageSkeleton } from '../components/Skeletons';
 import {
   ArrowLeft,
   Lock,
   ShieldCheck,
+  ShieldAlert,
   Award,
   Phone,
   Mail,
@@ -49,13 +54,21 @@ const DASHBOARD_BY_ROLE = {
 };
 
 export default function UserProfilePage() {
+  const { t } = useTranslation();
   const { userId } = useParams();
   const navigate = useNavigate();
   const { user: viewer } = useAuth();
+  const roleLabelMap = {
+    worker: t('sidebar.roleWorker', 'Worker'),
+    employer: t('sidebar.roleEmployer', 'Employer'),
+    student: t('sidebar.roleStudent', 'Student Dev'),
+    admin: t('sidebar.roleAdmin', 'Admin'),
+  };
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [safetyReportOpen, setSafetyReportOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -68,7 +81,7 @@ export default function UserProfilePage() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err.response?.data?.message || 'Unable to load profile.');
+          setError(err.response?.data?.message || t('publicProfile.loadProfileFail', 'Unable to load profile.'));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -78,7 +91,7 @@ export default function UserProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, t]);
 
   const handleFollowToggle = ({ followStatus, targetFollowersCount }) => {
     setData((prev) => {
@@ -115,15 +128,15 @@ export default function UserProfilePage() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8FAFC] p-6 text-center">
         <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm space-y-4">
-          <h1 className="text-lg font-extrabold text-slate-900">Profile Unavailable</h1>
-          <p className="text-sm text-slate-500">{error || 'This profile could not be loaded.'}</p>
+          <h1 className="text-lg font-extrabold text-slate-900">{t('publicProfile.profileUnavailable', 'Profile Unavailable')}</h1>
+          <p className="text-sm text-slate-500">{error || t('publicProfile.profileUnavailableDesc', 'This profile could not be loaded.')}</p>
           <button
             type="button"
             onClick={() => navigate(DASHBOARD_BY_ROLE[viewer?.role] || '/')}
             className="inline-flex items-center gap-2 rounded-xl bg-[#16A34A] px-4 py-2 text-xs font-bold text-white"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back to Dashboard
+            {t('publicProfile.backToDashboard', 'Back to Dashboard')}
           </button>
         </div>
       </div>
@@ -157,14 +170,17 @@ export default function UserProfilePage() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Back
+            {t('common.back', 'Back')}
           </button>
-          <Link
-            to={DASHBOARD_BY_ROLE[viewer?.role] || '/'}
-            className="text-xs font-extrabold text-[#16A34A] hover:underline"
-          >
-            Go to Dashboard
-          </Link>
+          <div className="flex items-center gap-2.5">
+            <LanguageSwitcher variant="light" />
+            <Link
+              to={DASHBOARD_BY_ROLE[viewer?.role] || '/'}
+              className="text-xs font-extrabold text-[#16A34A] hover:underline"
+            >
+              {t('publicProfile.goToDashboard', 'Go to Dashboard')}
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -184,18 +200,21 @@ export default function UserProfilePage() {
                       ROLE_BADGES[profile.role] || ROLE_BADGES.worker
                     }`}
                   >
-                    {profile.role}
+                    {roleLabelMap[profile.role] || profile.role}
                   </span>
                   {profile.role === 'admin' && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
                       <ShieldCheck className="h-3.5 w-3.5" />
-                      Official Admin
+                      {t('publicProfile.officialAdmin', 'Official Admin')}
                     </span>
+                  )}
+                  {!isLocked && (
+                    <GenderBadge gender={profile.gender} role={profile.role} />
                   )}
                   {(profile.isPrivate || profile.isPrivateAccount) && (
                     <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
                       <Lock className="h-3 w-3" />
-                      Private Account
+                      {t('privacy.privateAccountPill', 'Private Account')}
                     </span>
                   )}
                 </div>
@@ -203,12 +222,12 @@ export default function UserProfilePage() {
                 <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-600">
                   <span>
                     <strong className="text-slate-900">{profile.followersCount || 0}</strong>{' '}
-                    Followers
+                    {t('social.followers', 'Followers')}
                   </span>
                   <span>•</span>
                   <span>
                     <strong className="text-slate-900">{profile.followingCount || 0}</strong>{' '}
-                    Following
+                    {t('social.following', 'Following')}
                   </span>
                   {!isLocked && (formattedProfileLocation || profile.pincode) && (
                     <>
@@ -251,7 +270,7 @@ export default function UserProfilePage() {
                     className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition"
                   >
                     <MessageSquare className="h-3.5 w-3.5" />
-                    Message
+                    {t('common.message', 'Message')}
                   </button>
                 )}
               {!isLocked && contact.valid && (
@@ -260,7 +279,7 @@ export default function UserProfilePage() {
                   className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition"
                 >
                   <Phone className="h-3.5 w-3.5 text-slate-600" />
-                  Call
+                  {t('common.call', 'Call')}
                 </a>
               )}
               {!isLocked && whatsappUrl && (
@@ -271,7 +290,7 @@ export default function UserProfilePage() {
                   className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition"
                 >
                   <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
-                  WhatsApp
+                  {t('common.whatsapp', 'WhatsApp')}
                 </a>
               )}
               {!isLocked &&
@@ -286,7 +305,7 @@ export default function UserProfilePage() {
                     className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition"
                   >
                     <FileText className="h-3.5 w-3.5 text-rose-600" />
-                    <span>View Resume</span>
+                    <span>{t('publicProfile.viewResume', 'View Resume')}</span>
                   </a>
                 )}
               {!isLocked && profile.email && (
@@ -295,9 +314,21 @@ export default function UserProfilePage() {
                   className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
                 >
                   <Mail className="h-3.5 w-3.5 text-slate-500" />
-                  Email
+                  {t('common.email', 'Email')}
                 </a>
               )}
+              {viewer?._id &&
+                String(viewer._id) !== String(profile._id) &&
+                profile.role !== 'admin' && (
+                  <button
+                    type="button"
+                    onClick={() => setSafetyReportOpen(true)}
+                    className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-3 py-2 text-xs font-semibold text-rose-700 transition"
+                  >
+                    <ShieldAlert className="h-3.5 w-3.5 text-rose-600" />
+                    <span>{t('safety.reportBtn', 'Report')}</span>
+                  </button>
+                )}
             </div>
           </div>
         </div>
@@ -308,9 +339,9 @@ export default function UserProfilePage() {
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border-2 border-slate-300 bg-slate-50 text-slate-700">
               <Lock className="h-6 w-6" />
             </div>
-            <h2 className="text-base font-extrabold text-slate-900">This Account is Private</h2>
+            <h2 className="text-base font-extrabold text-slate-900">{t('privacy.accountPrivateTitle', 'This Account is Private')}</h2>
             <p className="mx-auto max-w-md text-xs sm:text-sm text-slate-500">
-              This Account is Private — Follow this account to see their scorecard, posts, and contact details.
+              {t('privacy.privateAccountCardDesc', 'Follow this account to see their scorecard, posts, and contact details.')}
             </p>
           </div>
         ) : (
@@ -322,7 +353,7 @@ export default function UserProfilePage() {
                   <div className="flex items-center gap-2">
                     <Award className="h-5 w-5 text-emerald-600" />
                     <h2 className="text-sm font-extrabold text-slate-900">
-                      Verified Performance Scorecard
+                      {t('publicProfile.verifiedScorecard', 'Verified Performance Scorecard')}
                     </h2>
                   </div>
                   <div className="flex items-center gap-2">
@@ -356,13 +387,13 @@ export default function UserProfilePage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                       <Hammer className="h-4 w-4 text-[#16A34A]" />
-                      Worker Rate Card &amp; Credentials
+                      {t('publicProfile.workerCredentials', 'Worker Rate Card & Credentials')}
                     </h2>
                     <Link
                       to={`/worker/${profile._id}`}
                       className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
                     >
-                      <span>Open Full Digital Work Pass</span>
+                      <span>{t('publicProfile.openFullWorkPass', 'Open Full Digital Work Pass')}</span>
                       <ExternalLink className="h-3.5 w-3.5" />
                     </Link>
                   </div>
@@ -370,16 +401,16 @@ export default function UserProfilePage() {
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                     <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
                       <span className="text-[10px] font-bold uppercase text-slate-500">
-                        Daily Rate
+                        {t('workerEco.dailyRate', 'Daily Rate')}
                       </span>
                       <p className="text-sm font-extrabold text-slate-900 mt-0.5 flex items-center gap-0.5">
                         <IndianRupee className="h-3.5 w-3.5" />
-                        {profile.workerProfile.rateCard?.dailyRate || 'Negotiable'}
+                        {profile.workerProfile.rateCard?.dailyRate || t('common.negotiable', 'Negotiable')}
                       </p>
                     </div>
                     <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
                       <span className="text-[10px] font-bold uppercase text-slate-500">
-                        Reliability
+                        {t('workerEco.reliabilityScoreLabel', 'Reliability Score')}
                       </span>
                       <p className="text-sm font-extrabold text-emerald-800 mt-0.5">
                         {profile.workerProfile.reliabilityScore}/100
@@ -387,7 +418,7 @@ export default function UserProfilePage() {
                     </div>
                     <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
                       <span className="text-[10px] font-bold uppercase text-slate-500">
-                        Completed Shifts
+                        {t('publicProfile.completedShifts', 'Completed Shifts')}
                       </span>
                       <p className="text-sm font-extrabold text-slate-900 mt-0.5">
                         {profile.workerProfile.completedShiftsCount || 0}
@@ -395,13 +426,13 @@ export default function UserProfilePage() {
                     </div>
                     <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
                       <span className="text-[10px] font-bold uppercase text-slate-500">
-                        Rating
+                        {t('publicProfile.rating', 'Rating')}
                       </span>
                       <p className="text-sm font-extrabold text-amber-600 mt-0.5 flex items-center gap-1">
                         <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
                         {profile.workerProfile.totalRatings > 0
                           ? Number(profile.workerProfile.averageRating).toFixed(1)
-                          : 'New'}
+                          : t('common.new', 'New')}
                       </p>
                     </div>
                   </div>
@@ -410,7 +441,7 @@ export default function UserProfilePage() {
                     <CompactAudioPlayer
                       src={profile.workerProfile.voiceIntroUrl}
                       duration={profile.workerProfile.voiceIntroDuration}
-                      label="15-Second Voice Intro"
+                      label={t('workerEco.voiceIntroTitle', '15-Second Voice Intro')}
                     />
                   )}
 
@@ -440,7 +471,7 @@ export default function UserProfilePage() {
                             )}
                             {sample.verifiedByEmployer && (
                               <span className="absolute top-2 right-2 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                                Verified Work
+                                {t('workerEco.verifiedWork', 'Verified Work')}
                               </span>
                             )}
                           </div>
@@ -462,18 +493,18 @@ export default function UserProfilePage() {
               <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-2xs">
                 <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                   <GraduationCap className="h-4 w-4 text-violet-600" />
-                  Academic &amp; Developer Profile
+                  {t('publicProfile.academicDevProfile', 'Academic & Developer Profile')}
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
-                    <span className="text-[10px] font-bold uppercase text-slate-500">College</span>
+                    <span className="text-[10px] font-bold uppercase text-slate-500">{t('publicProfile.college', 'College')}</span>
                     <p className="font-bold text-slate-900 mt-0.5">
-                      {profile.studentProfile.college || 'Not specified'}
+                      {profile.studentProfile.college || t('publicProfile.notSpecified', 'Not specified')}
                     </p>
                   </div>
                   <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
                     <span className="text-[10px] font-bold uppercase text-slate-500">
-                      Arena Score
+                      {t('publicProfile.arenaScore', 'Arena Score')}
                     </span>
                     <p className="font-extrabold text-violet-700 mt-0.5">
                       {profile.studentProfile.arenaScore || 0} XP
@@ -481,7 +512,7 @@ export default function UserProfilePage() {
                   </div>
                   <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
                     <span className="text-[10px] font-bold uppercase text-slate-500">
-                      LeetCode Solved
+                      {t('publicProfile.leetcodeSolved', 'LeetCode Solved')}
                     </span>
                     <p className="font-extrabold text-slate-900 mt-0.5 flex items-center gap-1">
                       <Code2 className="h-3.5 w-3.5 text-[#16A34A]" />
@@ -521,21 +552,49 @@ export default function UserProfilePage() {
                     {profile.employerProfile.description}
                   </p>
                 )}
-                <div className="pt-1 flex items-center gap-3 text-xs text-slate-500">
+                <div className="pt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
                   <span className="inline-flex items-center gap-1">
                     <CheckCircle2 className="h-3.5 w-3.5 text-[#16A34A]" />
-                    {profile.employerProfile.completedShiftsCount || 0} shifts completed
+                    {t('publicProfile.shiftsCompletedCount', { count: profile.employerProfile.completedShiftsCount || 0, defaultValue: '{{count}} shifts completed' })}
                   </span>
+                  {profile.employerSafetyStats?.reviewCount > 0 && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                      <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
+                      {t('safety.safetyBadgeLabel', {
+                        rating: Number(profile.employerSafetyStats.avgRating || 0).toFixed(1),
+                        onTimePct: Math.round(profile.employerSafetyStats.onTimePaymentPct || 0),
+                        defaultValue: `★ ${Number(profile.employerSafetyStats.avgRating || 0).toFixed(1)} Safety · ${Math.round(profile.employerSafetyStats.onTimePaymentPct || 0)}% On-Time Pay`,
+                      })}
+                    </span>
+                  )}
+                  {(profile.employerHouseholdType === 'verified_family' ||
+                    profile.employerHouseholdType === 'female_employer' ||
+                    profile.employerProfile?.employerHouseholdType === 'verified_family' ||
+                    profile.employerProfile?.employerHouseholdType === 'female_employer') && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[11px] font-bold text-teal-800">
+                      <ShieldCheck className="h-3.5 w-3.5 text-teal-600" />
+                      {(profile.employerHouseholdType || profile.employerProfile?.employerHouseholdType) === 'female_employer'
+                        ? t('inclusive.household.femaleEmployerBadge', 'Female Employer')
+                        : t('inclusive.household.verifiedFamilyBadge', 'Verified Family')}
+                    </span>
+                  )}
                 </div>
               </div>
             )}
+
+            <SafetyReportModal
+              isOpen={safetyReportOpen}
+              reportedUserId={profile._id}
+              reportedUserName={displayName}
+              onClose={() => setSafetyReportOpen(false)}
+            />
 
             {/* Recent Global Feed Posts */}
             {recentPosts.length > 0 && (
               <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 shadow-2xs">
                 <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                   <Briefcase className="h-4 w-4 text-[#16A34A]" />
-                  Recent Community Updates ({recentPosts.length})
+                  {t('publicProfile.recentCommunityUpdates', { count: recentPosts.length, defaultValue: 'Recent Community Updates ({{count}})' })}
                 </h2>
                 <div className="space-y-2.5">
                   {recentPosts.map((post) => (

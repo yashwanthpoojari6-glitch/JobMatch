@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import API from '../../api/axios';
 import { useSocket } from '../../context/SocketContext';
+import { useTranslatedTrade } from '../../i18n/tradeTranslator';
 import {
   Zap,
   IndianRupee,
@@ -15,8 +17,11 @@ import {
 export default function UrgentShiftAlertBanner({
   appliedJobIds = [],
   onAcceptShift,
+  onShiftAccepted,
   onNotify,
 }) {
+  const { t } = useTranslation();
+  const translateTrade = useTranslatedTrade();
   const socketCtx = useSocket();
   const alerts = socketCtx?.urgentShiftAlerts || [];
   const dismissAlert = socketCtx?.dismissUrgentShiftAlert;
@@ -35,13 +40,14 @@ export default function UrgentShiftAlertBanner({
         const res = await API.post(`/radar/urgent-shift/${alert.shiftId}/accept`);
         if (res.data?.success) {
           setAcceptedRadarIds((prev) => Array.from(new Set([...prev, alert.shiftId])));
-          onNotify?.('success', res.data.message || 'Shift accepted! Employer notified.');
+          onNotify?.('success', res.data.message || t('workerEco.shiftAcceptedMsg', 'Shift accepted! Employer notified.'));
+          onShiftAccepted?.(res.data.data || res.data.shift);
         }
       } else if (onAcceptShift) {
         await onAcceptShift(alert.jobId);
       }
     } catch (err) {
-      const msg = err.response?.data?.message || 'Unable to accept shift.';
+      const msg = err.response?.data?.message || t('workerEco.unableAcceptShift', 'Unable to accept shift.');
       if (err.response?.status === 409 && alert.shiftId) {
         dismissAlert?.(alert.shiftId);
       }
@@ -62,10 +68,10 @@ export default function UrgentShiftAlertBanner({
         const isLoading = acceptingId === alertId;
         const payLabel =
           alert.payType === 'hourly'
-            ? '/hr'
+            ? t('common.perHourShort', '/hr')
             : alert.payType === 'fixed'
-              ? ' fixed'
-              : '/day';
+              ? t('workerEco.fixedTag', ' fixed')
+              : t('common.perDayShort', '/day');
         const payValue = Number(alert.payAmount ?? alert.dailyWage ?? 0);
 
         return (
@@ -78,13 +84,13 @@ export default function UrgentShiftAlertBanner({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
                     <Zap className="h-3 w-3 fill-white" />
-                    Urgent Shift Radar
+                    {t('workerEco.urgentShiftRadar', 'Urgent Shift Radar')}
                   </span>
                   <span className="rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-900">
-                    {alert.tradeCategory || alert.requiredSkill}
+                    {translateTrade(alert.tradeCategory || alert.requiredSkill)}
                   </span>
                   <span className="text-sm font-extrabold text-slate-900">
-                    {alert.title || alert.requiredSkill}
+                    {alert.title || translateTrade(alert.requiredSkill)}
                   </span>
                   <span className="inline-flex items-center gap-0.5 rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-xs font-bold text-emerald-800">
                     <IndianRupee className="h-3 w-3" />
@@ -102,7 +108,7 @@ export default function UrgentShiftAlertBanner({
                     <span className="inline-flex items-center gap-1 capitalize">
                       <MapPin className="h-3.5 w-3.5 text-amber-600" />
                       {[alert.city, alert.pincode].filter(Boolean).join(' • ') ||
-                        `${alert.distanceKm} km away`}
+                        t('common.kmAwayVal', { distance: alert.distanceKm, defaultValue: `${alert.distanceKm} km away` })}
                       {typeof alert.distanceKm === 'number' && (alert.city || alert.pincode)
                         ? ` (${alert.distanceKm} km)`
                         : ''}
@@ -118,14 +124,14 @@ export default function UrgentShiftAlertBanner({
                     className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 transition"
                   >
                     <Phone className="h-3.5 w-3.5 text-emerald-600" />
-                    Call
+                    {t('common.call', 'Call')}
                   </a>
                 )}
 
                 {isAccepted ? (
                   <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-100 border border-emerald-200 px-3.5 py-2 text-xs font-bold text-emerald-800">
                     <CheckCircle2 className="h-4 w-4 text-[#16A34A]" />
-                    {isRadarShift ? 'Shift Accepted' : 'Interest Sent'}
+                    {isRadarShift ? t('workerEco.shiftAccepted', 'Shift Accepted') : t('workerEco.interestSent', 'Interest Sent')}
                   </span>
                 ) : (
                   <button
@@ -139,14 +145,14 @@ export default function UrgentShiftAlertBanner({
                     ) : (
                       <Zap className="h-3.5 w-3.5" />
                     )}
-                    {isRadarShift ? 'Accept Shift Now' : 'Accept / Express Interest'}
+                    {isRadarShift ? t('workerEco.acceptShiftNow', 'Accept Shift Now') : t('workerEco.expressInterest', 'Accept / Express Interest')}
                   </button>
                 )}
 
                 <button
                   type="button"
                   onClick={() => dismissAlert?.(alertId)}
-                  aria-label="Dismiss urgent shift alert"
+                  aria-label={t('workerEco.dismissAlert', 'Dismiss urgent shift alert')}
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-amber-100 hover:text-slate-700 transition"
                 >
                   <X className="h-4 w-4" />

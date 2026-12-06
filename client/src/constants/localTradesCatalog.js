@@ -24,6 +24,13 @@ export const LOCAL_TRADE_CATEGORIES = [
     category: 'Hospitality, Cleaning & Domestic',
     shortLabel: 'Hospitality & Cleaning',
     trades: [
+      'Home Cook',
+      'Housekeeping & Cleaning',
+      'Deep Cleaning',
+      'Laundry & Ironing',
+      'Child Care / Nanny',
+      'Elder Care',
+      'Patient Attendant',
       'Cleaner / Housekeeping',
       'Waiter / Catering Steward',
       'Cook / Kitchen Helper',
@@ -37,6 +44,7 @@ export const LOCAL_TRADE_CATEGORIES = [
     category: 'Logistics, Driving & Delivery',
     shortLabel: 'Driving & Logistics',
     trades: [
+      'Delivery & Driver',
       'Delivery Rider (Bike / Van)',
       'Commercial / Personal Driver',
       'Loader / Unloader',
@@ -49,6 +57,10 @@ export const LOCAL_TRADE_CATEGORIES = [
     category: 'Security, Retail & Outdoor',
     shortLabel: 'Security & Outdoor',
     trades: [
+      'Tailoring & Stitching',
+      'Salon & Mehendi Artist',
+      'Home Tutor',
+      'Office & Reception Assistant',
       'Security Guard',
       'Shop / Retail Helper',
       'Gardener / Landscaping',

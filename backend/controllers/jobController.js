@@ -2,6 +2,19 @@ const JobPost = require('../models/JobPost');
 const User = require('../models/User');
 const Application = require('../models/Application');
 const { haversineDistanceKm } = require('../utils/workerHelpers');
+const { maskJobAddressForViewer } = require('../utils/safetyHelpers');
+const {
+  CATEGORY_GROUP_IDS,
+  WORK_FORMATS,
+  PAY_UNITS,
+  PREFERRED_SHIFT_TIMES,
+  COMFORT_PREFERENCES,
+  EMPLOYER_HOUSEHOLD_TYPES,
+  inferCategoryGroup,
+  getGroupMatchRegex,
+  sanitizeComfortPreference,
+  getPublicGender,
+} = require('../utils/tradeCategories');
 
 const ALLOWED_PAYOUT_FREQUENCIES = ['same_day_upi_cash', 'weekly', 'monthly'];
 const ALLOWED_SHIFT_TIMINGS = ['morning', 'afternoon', 'night', 'full_day', 'flexible'];
@@ -27,6 +40,7 @@ const createJob = async (req, res) => {
       location,
       city,
       pincode,
+      exactAddress,
       locationName,
       title,
       workersNeeded,
@@ -37,6 +51,12 @@ const createJob = async (req, res) => {
       payoutFrequency,
       shiftTiming,
       perks,
+      categoryGroup,
+      workFormat,
+      timeSlot,
+      payUnit,
+      isInHomeJob,
+      comfortPreference,
     } = req.body;
 
     if (!requiredSkill || dailyWage === undefined) {
@@ -99,6 +119,22 @@ const createJob = async (req, res) => {
           ? locationName.split(',')[0].trim()
           : '';
     const cleanPincode = typeof pincode === 'string' ? pincode.trim().slice(0, 10) : '';
+    const cleanExactAddress =
+      typeof exactAddress === 'string' ? exactAddress.trim().slice(0, 300) : '';
+
+    const sanitizedCategoryGroup = CATEGORY_GROUP_IDS.includes(categoryGroup)
+      ? categoryGroup
+      : inferCategoryGroup(requiredSkill);
+    const sanitizedWorkFormat = WORK_FORMATS.includes(workFormat) ? workFormat : 'one_time';
+    const sanitizedPayUnit = PAY_UNITS.includes(payUnit) ? payUnit : 'per_day';
+    const sanitizedTimeSlot = typeof timeSlot === 'string' ? timeSlot.trim().slice(0, 100) : '';
+    const cleanIsInHome = Boolean(isInHomeJob);
+    const cleanComfort = sanitizeComfortPreference({
+      comfortPreference,
+      categoryGroup: sanitizedCategoryGroup,
+      isInHomeJob: cleanIsInHome,
+      jobType: sanitizedJobType,
+    });
 
     const job = await JobPost.create({
       employer: req.user._id,
@@ -109,9 +145,16 @@ const createJob = async (req, res) => {
       location: { type: 'Point', coordinates: [lng, lat] },
       city: cleanCity,
       pincode: cleanPincode,
+      exactAddress: cleanExactAddress,
       workersNeeded: sanitizedWorkersNeeded,
       hiredCount: 0,
       jobType: sanitizedJobType,
+      categoryGroup: sanitizedCategoryGroup,
+      workFormat: sanitizedWorkFormat,
+      timeSlot: sanitizedTimeSlot,
+      payUnit: sanitizedPayUnit,
+      isInHomeJob: cleanIsInHome,
+      comfortPreference: cleanComfort,
       isUrgent: Boolean(isUrgent),
       allowDirectCall: Boolean(allowDirectCall),
       contactPhone: sanitizedPhone,
@@ -259,7 +302,23 @@ const getNearbyJobs = async (req, res) => {
     const pageNum = parseInt(req.query.page, 10) || 1;
     const limitNum = parseInt(req.query.limit, 10) || 20;
     const skip = (pageNum - 1) * limitNum;
-    const { skill, minWage, sortBy, jobType, urgentOnly, payoutFrequency, shiftTiming, perk } = req.query;
+    const {
+      skill,
+      trade,
+      minWage,
+      sortBy,
+      jobType,
+      urgentOnly,
+      payoutFrequency,
+      shiftTiming,
+      perk,
+      categoryGroup,
+      workFormat,
+      preferredShiftTime,
+      comfortPreference,
+      employerHouseholdType,
+      minSafetyRating,
+    } = req.query;
 
     const geoQuery = { status: 'open', flagged: false };
     if (jobType && ['local', 'skilled'].includes(jobType)) {
@@ -281,15 +340,51 @@ const getNearbyJobs = async (req, res) => {
       },
     ];
 
-    if (skill && skill.trim()) {
+    const searchKeyword = (trade || skill || '').trim();
+    if (searchKeyword) {
       pipeline.push({
         $match: {
           $or: [
-            { requiredSkill: { $regex: skill.trim(), $options: 'i' } },
-            { title: { $regex: skill.trim(), $options: 'i' } },
+            { requiredSkill: { $regex: searchKeyword, $options: 'i' } },
+            { title: { $regex: searchKeyword, $options: 'i' } },
           ],
         },
       });
+    }
+
+    if (categoryGroup && CATEGORY_GROUP_IDS.includes(categoryGroup) && categoryGroup !== 'other') {
+      const groupRegex = getGroupMatchRegex(categoryGroup);
+      const groupOr = [{ categoryGroup }];
+      if (groupRegex) {
+        groupOr.push({ requiredSkill: { $regex: groupRegex } }, { title: { $regex: groupRegex } });
+      }
+      pipeline.push({ $match: { $or: groupOr } });
+    }
+
+    if (workFormat && WORK_FORMATS.includes(workFormat)) {
+      if (workFormat === 'one_time') {
+        pipeline.push({
+          $match: {
+            $or: [
+              { workFormat: 'one_time' },
+              { workFormat: { $exists: false } },
+              { workFormat: null },
+            ],
+          },
+        });
+      } else {
+        pipeline.push({ $match: { workFormat } });
+      }
+    }
+
+    if (preferredShiftTime && PREFERRED_SHIFT_TIMES.includes(preferredShiftTime) && preferredShiftTime !== 'any') {
+      if (preferredShiftTime === 'daytime_only') {
+        pipeline.push({ $match: { shiftTiming: { $ne: 'night' } } });
+      } else if (preferredShiftTime === 'morning') {
+        pipeline.push({ $match: { shiftTiming: 'morning' } });
+      } else if (preferredShiftTime === 'evening') {
+        pipeline.push({ $match: { shiftTiming: { $in: ['afternoon', 'flexible'] } } });
+      }
     }
 
     if (minWage && Number(minWage) > 0) {
@@ -332,11 +427,51 @@ const getNearbyJobs = async (req, res) => {
       pipeline.push({ $match: { perks: perk } });
     }
 
+    if (comfortPreference && COMFORT_PREFERENCES.includes(comfortPreference)) {
+      if (comfortPreference === 'open_to_all') {
+        pipeline.push({
+          $match: {
+            $or: [
+              { comfortPreference: 'open_to_all' },
+              { comfortPreference: { $exists: false } },
+              { comfortPreference: null },
+            ],
+          },
+        });
+      } else {
+        pipeline.push({ $match: { comfortPreference } });
+      }
+    }
+
     pipeline.push(
       { $lookup: { from: 'users', localField: 'employer', foreignField: '_id', as: 'employer' } },
       { $unwind: '$employer' },
       { $project: { 'employer.password': 0, 'employer.workerProfile': 0, 'employer.__v': 0 } }
     );
+
+    if (employerHouseholdType && typeof employerHouseholdType === 'string') {
+      const validTypes = employerHouseholdType
+        .split(',')
+        .map((v) => v.trim())
+        .filter((v) => EMPLOYER_HOUSEHOLD_TYPES.includes(v));
+      if (validTypes.length > 0) {
+        pipeline.push({
+          $match: {
+            'employer.role': 'employer',
+            'employer.employerProfile.employerHouseholdType': { $in: validTypes },
+          },
+        });
+      }
+    }
+
+    if (minSafetyRating && Number(minSafetyRating) > 0) {
+      pipeline.push({
+        $match: {
+          'employer.employerSafetyStats.avgRating': { $gte: Number(minSafetyRating) },
+          'employer.employerSafetyStats.reviewCount': { $gt: 0 },
+        },
+      });
+    }
 
     // Urgent jobs pinned at top of results
     if (sortBy === 'wage') {
@@ -377,6 +512,7 @@ const getNearbyJobs = async (req, res) => {
       const isDirectAllowed = Boolean(job.isUrgent && job.allowDirectCall);
       const appStatus = appStatusMap[job._id.toString()];
       const isEligible = appStatus === 'shortlisted' || appStatus === 'accepted';
+      const isAccepted = appStatus === 'accepted' || appStatus === 'completed';
 
       let directContactPhone = null;
       if (isDirectAllowed || isEligible) {
@@ -386,17 +522,28 @@ const getNearbyJobs = async (req, res) => {
       const employerCopy = job.employer ? { ...job.employer } : undefined;
       if (employerCopy) {
         delete employerCopy.phone;
+        employerCopy.gender = getPublicGender(employerCopy);
+        if (employerCopy.role === 'admin') {
+          employerCopy.name = 'Admin';
+          employerCopy.employerProfile = null;
+        }
       }
 
-      return {
-        ...job,
-        payoutFrequency: job.payoutFrequency || 'same_day_upi_cash',
-        shiftTiming: job.shiftTiming || 'full_day',
-        perks: Array.isArray(job.perks) ? job.perks : [],
-        employer: employerCopy,
-        directContactPhone,
-        applicationStatus: appStatus || null,
-      };
+      const masked = maskJobAddressForViewer(
+        {
+          ...job,
+          payoutFrequency: job.payoutFrequency || 'same_day_upi_cash',
+          shiftTiming: job.shiftTiming || 'full_day',
+          perks: Array.isArray(job.perks) ? job.perks : [],
+          employer: employerCopy,
+          directContactPhone,
+          applicationStatus: appStatus || null,
+        },
+        req.user,
+        isAccepted
+      );
+
+      return masked;
     });
 
     res.status(200).json({
@@ -433,14 +580,15 @@ const getEmployerJobs = async (req, res) => {
 
     const total = await JobPost.countDocuments(filter);
     const jobs = await JobPost.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limitNum);
+    const maskedJobs = jobs.map((j) => maskJobAddressForViewer(j, req.user, false));
 
     res.status(200).json({
       success: true,
-      count: jobs.length,
+      count: maskedJobs.length,
       total,
       page: pageNum,
       pages: Math.ceil(total / limitNum),
-      data: jobs,
+      data: maskedJobs,
     });
   } catch (error) {
     console.error('GetEmployerJobs Error:', error);
@@ -518,6 +666,12 @@ const repostJob = async (req, res) => {
       workersNeeded: original.workersNeeded || 1,
       hiredCount: 0,
       jobType: original.jobType || 'local',
+      categoryGroup: original.categoryGroup || 'other',
+      workFormat: original.workFormat || 'one_time',
+      timeSlot: original.timeSlot || '',
+      payUnit: original.payUnit || 'per_day',
+      isInHomeJob: Boolean(original.isInHomeJob),
+      comfortPreference: original.comfortPreference || 'open_to_all',
       isUrgent: Boolean(original.isUrgent),
       allowDirectCall: Boolean(original.allowDirectCall),
       contactPhone: original.contactPhone || '',
@@ -614,6 +768,7 @@ const getSavedJobs = async (req, res) => {
       const isDirectAllowed = Boolean(job.isUrgent && job.allowDirectCall);
       const appStatus = appStatusMap[job._id.toString()];
       const isEligible = appStatus === 'shortlisted' || appStatus === 'accepted';
+      const isAccepted = appStatus === 'accepted' || appStatus === 'completed';
 
       let directContactPhone = null;
       if (isDirectAllowed || isEligible) {
@@ -623,14 +778,23 @@ const getSavedJobs = async (req, res) => {
       const employerCopy = job.employer ? { ...job.employer } : undefined;
       if (employerCopy) {
         delete employerCopy.phone;
+        employerCopy.gender = getPublicGender(employerCopy);
+        if (employerCopy.role === 'admin') {
+          employerCopy.name = 'Admin';
+          employerCopy.employerProfile = null;
+        }
       }
 
-      return {
-        ...job,
-        employer: employerCopy,
-        directContactPhone,
-        applicationStatus: appStatus || null,
-      };
+      return maskJobAddressForViewer(
+        {
+          ...job,
+          employer: employerCopy,
+          directContactPhone,
+          applicationStatus: appStatus || null,
+        },
+        req.user,
+        isAccepted
+      );
     });
 
     res.status(200).json({

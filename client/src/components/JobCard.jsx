@@ -22,6 +22,10 @@ import {
   Star,
   Wallet,
   Calendar,
+  Clock,
+  ShieldCheck,
+  ShieldAlert,
+  Lock,
 } from 'lucide-react';
 import {
   ShiftTimingIcon,
@@ -32,6 +36,7 @@ import {
   stopSpeaking,
   isSpeechSynthesisSupported,
 } from '../utils/speechService';
+import GenderBadge from './GenderBadge';
 
 // ── Shared active-speaking ID bus ─────────────────────────────────────────────
 // A lightweight global so clicking "Listen" on card B resets card A's icon.
@@ -81,6 +86,7 @@ export default function JobCard({
   isApplied = false,
   onBookmark,
   isBookmarked = false,
+  onReport,
 }) {
   const { t, i18n } = useTranslation();
   const translateTrade = useTranslatedTrade();
@@ -130,6 +136,8 @@ export default function JobCard({
 
   const payoutKey = job.payoutFrequency || 'same_day_upi_cash';
   const timingKey = job.shiftTiming || 'full_day';
+  const payUnitKey = job.payUnit || 'per_day';
+  const workFormatKey = job.workFormat || 'one_time';
   const jobPerks = Array.isArray(job.perks) ? job.perks : [];
   const payoutLabel = t(`shiftPerks.${payoutKey}`, 'Same-Day UPI / Cash');
   const timingLabel = t(`shiftPerks.${timingKey}`, 'Full-Day Shift');
@@ -138,7 +146,7 @@ export default function JobCard({
   const buildReadout = () => {
     const title = job.title || translateTrade(job.requiredSkill) || t('common.open');
     const wage = job.dailyWage ? job.dailyWage.toLocaleString('en-IN') : '';
-    const payType = 'day';
+    const payType = t(`offer.shortUnits.${payUnitKey}`, 'day').replace('/', '').trim() || 'day';
     const location = job.employer?.employerProfile?.companyName || employerName;
     const distance = distanceText || '';
     const workers = Math.max(0, (job.workersNeeded || 1) - (job.hiredCount || 0));
@@ -270,6 +278,13 @@ export default function JobCard({
               <span className="inline-block rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
                 {translateTrade(job.requiredSkill)}
               </span>
+              {workFormatKey !== 'one_time' && (
+                <span className="inline-flex items-center rounded-lg bg-teal-50 border border-teal-200/80 px-2 py-0.5 text-xs font-semibold text-teal-800">
+                  {workFormatKey === 'monthly_recurring'
+                    ? t('inclusive.formats.monthlyShort', 'Monthly')
+                    : t('inclusive.formats.partTimeShort', 'Part-Time')}
+                </span>
+              )}
               {job.workersNeeded && job.workersNeeded > 1 && (
                 <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
                   <Users className="h-3 w-3" />
@@ -283,24 +298,33 @@ export default function JobCard({
               </h3>
             )}
           </div>
-          <div className="flex items-center rounded-xl bg-emerald-50 px-3 py-1.5 text-right font-bold text-emerald-700">
+          <div className="flex items-center rounded-xl bg-emerald-50 px-3 py-1.5 text-right font-bold text-emerald-700 shrink-0">
             <IndianRupee className="h-4 w-4 shrink-0" />
             <span className="text-base sm:text-lg">
               {job.dailyWage?.toLocaleString('en-IN')}
             </span>
-            <span className="ml-1 text-xs font-normal text-emerald-600">{t('common.perDay')}</span>
+            <span className="ml-1 text-xs font-normal text-emerald-600">
+              {t(`offer.shortUnits.${payUnitKey}`, '/day')}
+            </span>
           </div>
         </div>
 
         {/* Employer & Distance Meta */}
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-500 sm:text-sm">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {employerType === 'company' ? (
               <Building2 className="h-4 w-4 text-gray-400" />
             ) : (
               <User className="h-4 w-4 text-gray-400" />
             )}
             <span className="font-medium text-gray-700">{employerName}</span>
+            {job.employer?.role !== 'admin' &&
+              (employerType !== 'company' ||
+                ['verified_family', 'female_employer', 'individual'].includes(
+                  job.employer?.employerProfile?.employerHouseholdType
+                )) && (
+                <GenderBadge gender={job.employer?.gender} role={job.employer?.role} />
+              )}
             {job.employer?.employerProfile?.totalRatings > 0 && (
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700">
                 <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
@@ -349,6 +373,61 @@ export default function JobCard({
             <ShiftTimingIcon timingKey={timingKey} className="h-3 w-3 shrink-0 text-amber-600" />
             <span>{timingLabel}</span>
           </span>
+
+          {job.employer?.employerSafetyStats?.reviewCount > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+              <ShieldCheck className="h-3 w-3 shrink-0 text-[#16A34A]" />
+              <span>
+                {t('safety.safetyBadgeLabel', {
+                  rating: Number(job.employer.employerSafetyStats.avgRating || 0).toFixed(1),
+                  onTimePct: Math.round(job.employer.employerSafetyStats.onTimePaymentPct || 0),
+                  defaultValue: `★ ${Number(job.employer.employerSafetyStats.avgRating || 0).toFixed(1)} Safety · ${Math.round(job.employer.employerSafetyStats.onTimePaymentPct || 0)}% On-Time Pay`,
+                })}
+              </span>
+            </span>
+          )}
+
+          {job.employer?.role !== 'admin' &&
+            (job.employer?.employerProfile?.employerHouseholdType === 'verified_family' ||
+              job.employer?.employerProfile?.employerHouseholdType === 'female_employer') && (
+              <span className="inline-flex items-center gap-1 rounded-lg bg-teal-50 border border-teal-200/80 px-2 py-0.5 text-[11px] font-bold text-teal-800">
+                <ShieldCheck className="h-3 w-3 shrink-0 text-teal-600" />
+                <span>
+                  {job.employer.employerProfile.employerHouseholdType === 'female_employer'
+                    ? t('inclusive.household.femaleEmployerBadge', 'Female Employer')
+                    : t('inclusive.household.verifiedFamilyBadge', 'Verified Family')}
+                </span>
+              </span>
+            )}
+
+          {job.comfortPreference === 'female_preferred' || job.comfortPreference === 'male_preferred' ? (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-violet-50 border border-violet-200/80 px-2 py-0.5 text-[11px] font-semibold text-violet-800">
+              <span>{t(`inclusive.comfort.${job.comfortPreference}`, job.comfortPreference)}</span>
+            </span>
+          ) : job.isInHomeJob ? (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-slate-50 border border-slate-200/85 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+              <span>{t('inclusive.comfort.openToAllBadge', 'Open to All')}</span>
+            </span>
+          ) : null}
+
+          {job.isAddressUnlocked && job.exactAddress ? (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+              <MapPin className="h-3 w-3 shrink-0 text-[#16A34A]" />
+              <span className="truncate max-w-[220px]">{job.exactAddress}</span>
+            </span>
+          ) : job.hasExactAddress && !job.isAddressUnlocked ? (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 border border-slate-200/90 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+              <Lock className="h-3 w-3 shrink-0 text-slate-500" />
+              <span>{t('safety.addressLockedBadge', 'Exact address unlocks after confirmation')}</span>
+            </span>
+          ) : null}
+
+          {job.timeSlot && (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-sky-50 border border-sky-200/80 px-2 py-0.5 text-[11px] font-semibold text-sky-800">
+              <Clock className="h-3 w-3 shrink-0 text-sky-600" />
+              <span>{job.timeSlot}</span>
+            </span>
+          )}
 
           {jobPerks.map((perkKey) => (
             <span
@@ -417,6 +496,21 @@ export default function JobCard({
                 </a>
               )}
             </div>
+          )}
+
+          {onReport && job.employer && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onReport(job);
+              }}
+              title={t('safety.reportModalTitle', 'Report Safety / Harassment')}
+              className="flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition"
+            >
+              <ShieldAlert className="h-3.5 w-3.5 text-rose-600" />
+              <span>{t('safety.reportBtn', 'Report')}</span>
+            </button>
           )}
         </div>
 

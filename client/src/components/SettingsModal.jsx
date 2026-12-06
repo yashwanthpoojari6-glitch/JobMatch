@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import API from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import DmPrivacyCard from './profiles/DmPrivacyCard';
@@ -36,6 +37,7 @@ export default function SettingsModal({ isOpen, onClose, onGoToProfile }) {
 }
 
 function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
+  const { t } = useTranslation();
   const prefs = user?.preferences || {};
   const [theme, setTheme] = useState(
     () => prefs.theme || (typeof window !== 'undefined' ? localStorage.getItem('app_theme') : 'light') || 'light'
@@ -80,11 +82,11 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
         if (res.data.user && updateUser) {
           updateUser(res.data.user);
         }
-        setSavedNotice('Settings saved and applied!');
+        setSavedNotice(t('settings.savedSuccess', 'Settings saved and applied!'));
         setTimeout(() => setSavedNotice(''), 2500);
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to save settings.');
+      setError(err.response?.data?.message || t('settings.saveError', 'Failed to save settings.'));
     } finally {
       setSaving(false);
     }
@@ -116,10 +118,10 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
               </div>
               <div>
                 <h2 className="text-base font-extrabold text-slate-900">
-                  Workspace Settings &amp; Privacy
+                  {t('settings.title', 'Workspace Settings & Privacy')}
                 </h2>
                 <p className="text-[11px] text-slate-500">
-                  Theme appearance, WhatsApp &amp; Gmail contact permissions
+                  {t('settings.subtitle', 'Theme appearance, WhatsApp & Gmail contact permissions')}
                 </p>
               </div>
             </div>
@@ -151,7 +153,7 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
             {/* Section 1: Appearance (Light / Dark Mode) */}
             <div>
               <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">
-                Appearance
+                {t('settings.appearance', 'Appearance')}
               </h3>
               <div className="grid grid-cols-2 gap-3">
                 <button
@@ -163,12 +165,12 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
                       : 'border-slate-200 bg-slate-50/60 hover:border-slate-300'
                   }`}
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white border border-slate-200 text-amber-500 shadow-2xs">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white border border-slate-200 text-amber-500 shadow-2xs shrink-0">
                     <Sun className="h-4 w-4" />
                   </span>
-                  <div>
-                    <div className="text-xs font-bold text-slate-900">Light Mode</div>
-                    <div className="text-[10.5px] text-slate-500">Crisp white SaaS</div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900">{t('settings.lightMode', 'Light Mode')}</div>
+                    <div className="text-[10.5px] text-slate-500">{t('settings.lightModeDesc', 'Crisp white SaaS')}</div>
                   </div>
                 </button>
 
@@ -181,12 +183,12 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
                       : 'border-slate-200 bg-slate-50/60 hover:border-slate-300'
                   }`}
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-emerald-400 shadow-2xs">
+                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-emerald-400 shadow-2xs shrink-0">
                     <Moon className="h-4 w-4" />
                   </span>
-                  <div>
-                    <div className="text-xs font-bold text-slate-900">Dark Mode</div>
-                    <div className="text-[10.5px] text-slate-500">Deep slate night UI</div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900">{t('settings.darkMode', 'Dark Mode')}</div>
+                    <div className="text-[10.5px] text-slate-500">{t('settings.darkModeDesc', 'Deep slate night UI')}</div>
                   </div>
                 </button>
               </div>
@@ -195,7 +197,7 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
             {/* Section 2: Privacy Mode & Contact Permissions */}
             <div className="space-y-2.5">
               <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Privacy &amp; Direct Contact Permissions
+                {t('settings.privacyPermissions', 'Privacy & Direct Contact Permissions')}
               </h3>
 
               {/* Master Privacy Mode */}
@@ -204,10 +206,10 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
                   <Lock className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
                   <div>
                     <div className="text-xs font-bold text-slate-900">
-                      Strict Privacy Mode
+                      {t('settings.strictPrivacyTitle', 'Strict Privacy Mode')}
                     </div>
                     <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
-                      Blocks unsolicited direct WhatsApp, Phone, and Gmail contact from others until you grant permission.
+                      {t('settings.strictPrivacyDesc', 'Blocks unsolicited direct WhatsApp, Phone, and Gmail contact from others until you grant permission.')}
                     </p>
                   </div>
                 </div>
@@ -232,10 +234,10 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
                   <MessageCircle className="h-4 w-4 text-emerald-600 mt-0.5 shrink-0" />
                   <div>
                     <div className="text-xs font-bold text-slate-900">
-                      Allow Direct WhatsApp &amp; Call
+                      {t('settings.allowWhatsAppTitle', 'Allow Direct WhatsApp & Call')}
                     </div>
                     <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
-                      Let verified employers/users reach you on WhatsApp without prior request.
+                      {t('settings.allowWhatsAppDesc', 'Let verified employers/users reach you on WhatsApp without prior request.')}
                     </p>
                   </div>
                 </div>
@@ -260,10 +262,10 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
                   <Mail className="h-4 w-4 text-rose-500 mt-0.5 shrink-0" />
                   <div>
                     <div className="text-xs font-bold text-slate-900">
-                      Allow Direct Gmail Contact
+                      {t('settings.allowEmailTitle', 'Allow Direct Gmail Contact')}
                     </div>
                     <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
-                      Show a one-tap Gmail button on your profile so hiring teams can email you directly.
+                      {t('settings.allowEmailDesc', 'Show a one-tap Gmail button on your profile so hiring teams can email you directly.')}
                     </p>
                   </div>
                 </div>
@@ -288,10 +290,10 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
                   <Bell className="h-4 w-4 text-sky-600 mt-0.5 shrink-0" />
                   <div>
                     <div className="text-xs font-bold text-slate-900">
-                      Gmail Shift &amp; Application Alerts
+                      {t('settings.emailAlertsTitle', 'Gmail Shift & Application Alerts')}
                     </div>
                     <p className="text-[11px] text-slate-500 leading-snug mt-0.5">
-                      Receive instant updates on your connected Gmail when shifts or applications update.
+                      {t('settings.emailAlertsDesc', 'Receive instant updates on your connected Gmail when shifts or applications update.')}
                     </p>
                   </div>
                 </div>
@@ -321,9 +323,9 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
                   <Mail className="h-4 w-4" />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-slate-900">Connected Gmail / Email</div>
+                  <div className="text-xs font-bold text-slate-900">{t('settings.connectedGmail', 'Connected Gmail / Email')}</div>
                   <div className="text-[11px] text-slate-500 truncate">
-                    {userEmail || 'No Gmail linked yet'}
+                    {userEmail || t('settings.noGmailLinked', 'No Gmail linked yet')}
                   </div>
                 </div>
               </div>
@@ -335,7 +337,7 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:text-emerald-700 transition"
                 >
-                  <span>Open in Gmail</span>
+                  <span>{t('settings.openInGmail', 'Open in Gmail')}</span>
                   <ExternalLink className="h-3 w-3" />
                 </a>
               ) : (
@@ -348,7 +350,7 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
                     }}
                     className="rounded-lg bg-[#16A34A] text-white px-3 py-1.5 text-[11px] font-semibold"
                   >
-                    Add Gmail in Profile
+                    {t('settings.addGmailInProfile', 'Add Gmail in Profile')}
                   </button>
                 )
               )}
@@ -362,7 +364,7 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
               onClick={onClose}
               className="rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-600 transition"
             >
-              Close
+              {t('common.close', 'Close')}
             </button>
             <button
               type="button"
@@ -371,7 +373,7 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white px-5 py-2 text-xs font-semibold shadow-xs transition disabled:opacity-60"
             >
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
-              <span>{saving ? 'Saving…' : 'Save Settings'}</span>
+              <span>{saving ? t('settings.saving', 'Saving…') : t('settings.saveSettings', 'Save Settings')}</span>
             </button>
           </div>
         </div>

@@ -78,9 +78,9 @@ export default function AuthShowcasePanel() {
           <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between text-[11px] text-[#FAF9F5] bg-black/40 backdrop-blur-sm px-3 py-1.5 rounded-lg border border-white/10">
             <span className="flex items-center gap-1.5 font-medium">
               <Zap className="w-3 h-3 text-amber-300" />
-              Instant 10-Digit Verification
+              {t('auth.heroInstantVerify', 'Instant 10-Digit Verification')}
             </span>
-            <span className="font-semibold text-emerald-300">Live Status: Online</span>
+            <span className="font-semibold text-emerald-300">{t('auth.heroStatusOnline', 'Live Status: Online')}</span>
           </div>
         </div>
       </div>
@@ -96,16 +96,16 @@ export default function AuthShowcasePanel() {
             <MapPin className="w-4 h-4" />
           </div>
           <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h4 className="text-xs sm:text-sm font-bold text-[#FAF9F5]">
-                Hyperlocal Daily-Wage Shifts
+                {t('auth.featureHyperlocalTitleShort', 'Hyperlocal Daily-Wage Shifts')}
               </h4>
-              <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                &lt; 5 km
+              <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 shrink-0">
+                {t('auth.lessThan5Km', '< 5 km')}
               </span>
             </div>
             <p className="text-[11px] text-emerald-100/70 mt-0.5 leading-snug">
-              Instant matchmaking for electricians, plumbers, masons, and local service pros with live GPS proximity.
+              {t('auth.featureHyperlocalDesc', 'Instant matchmaking for electricians, plumbers, masons, and local service pros with live GPS proximity.')}
             </p>
           </div>
         </div>
@@ -116,16 +116,16 @@ export default function AuthShowcasePanel() {
             <GraduationCap className="w-4 h-4" />
           </div>
           <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h4 className="text-xs sm:text-sm font-bold text-[#FAF9F5]">
-                Student &amp; Fresher Arena
+                {t('auth.featureArenaTitleShort', 'Student & Fresher Arena')}
               </h4>
-              <span className="text-[10px] font-semibold text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
-                Live Leaderboard
+              <span className="text-[10px] font-semibold text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20 shrink-0">
+                {t('auth.liveLeaderboard', 'Live Leaderboard')}
               </span>
             </div>
             <p className="text-[11px] text-emerald-100/70 mt-0.5 leading-snug">
-              Showcase LeetCode stats, live GitHub projects, standardized degree credentials, and get discovered by employers.
+              {t('auth.featureArenaLongDesc', 'Showcase LeetCode stats, live GitHub projects, standardized degree credentials, and get discovered by employers.')}
             </p>
           </div>
         </div>
@@ -136,16 +136,16 @@ export default function AuthShowcasePanel() {
             <ShieldCheck className="w-4 h-4" />
           </div>
           <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h4 className="text-xs sm:text-sm font-bold text-[#FAF9F5]">
-                100% Direct &amp; Transparent
+                {t('auth.featureDirectTitle', '100% Direct & Transparent')}
               </h4>
-              <span className="text-[10px] font-semibold text-teal-300 bg-teal-500/10 px-2 py-0.5 rounded-full border border-teal-500/20">
-                Zero Fees
+              <span className="text-[10px] font-semibold text-teal-300 bg-teal-500/10 px-2 py-0.5 rounded-full border border-teal-500/20 shrink-0">
+                {t('auth.zeroFees', 'Zero Fees')}
               </span>
             </div>
             <p className="text-[11px] text-emerald-100/70 mt-0.5 leading-snug">
-              Direct employer-to-talent communication via WhatsApp or Call with zero agency cuts or hidden commissions.
+              {t('auth.featureDirectDesc', 'Direct employer-to-talent communication via WhatsApp or Call with zero agency cuts or hidden commissions.')}
             </p>
           </div>
         </div>
@@ -158,15 +158,15 @@ export default function AuthShowcasePanel() {
       <div className="relative z-10 pt-5 mt-4 border-t border-emerald-800/50 grid grid-cols-3 gap-2 text-center">
         <div className="px-1">
           <p className="text-base sm:text-lg font-extrabold text-[#FAF9F5]">5 km</p>
-          <p className="text-[10px] text-emerald-200/70 uppercase tracking-wider font-medium">Geo-Radius</p>
+          <p className="text-[10px] text-emerald-200/70 uppercase tracking-wider font-medium">{t('auth.statGeoRadius', 'Geo-Radius')}</p>
         </div>
         <div className="px-1 border-x border-emerald-800/40">
           <p className="text-base sm:text-lg font-extrabold text-[#FAF9F5]">86+</p>
-          <p className="text-[10px] text-emerald-200/70 uppercase tracking-wider font-medium">Skill Tracks</p>
+          <p className="text-[10px] text-emerald-200/70 uppercase tracking-wider font-medium">{t('auth.statSkillTracks', 'Skill Tracks')}</p>
         </div>
         <div className="px-1">
-          <p className="text-base sm:text-lg font-extrabold text-[#FAF9F5]">Direct</p>
-          <p className="text-[10px] text-emerald-200/70 uppercase tracking-wider font-medium">Zero Middlemen</p>
+          <p className="text-base sm:text-lg font-extrabold text-[#FAF9F5]">{t('auth.statDirectLabel', 'Direct')}</p>
+          <p className="text-[10px] text-emerald-200/70 uppercase tracking-wider font-medium">{t('auth.statZeroMiddlemen', 'Zero Middlemen')}</p>
         </div>
       </div>
 

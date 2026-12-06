@@ -1,8 +1,10 @@
 import { createPortal } from 'react-dom';
+import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { resolveUploadUrl } from '../utils/mediaUrl';
 
 export default function WorkPhotoLightbox({ photo, onClose }) {
+  const { t } = useTranslation();
   if (!photo) return null;
 
   return createPortal(
@@ -17,7 +19,7 @@ export default function WorkPhotoLightbox({ photo, onClose }) {
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close preview"
+          aria-label={t('common.closePreview', 'Close preview')}
           className="absolute top-3 right-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-slate-900/75 text-white hover:bg-slate-900 transition"
         >
           <X className="h-4 w-4" />
@@ -26,7 +28,7 @@ export default function WorkPhotoLightbox({ photo, onClose }) {
         <div className="bg-slate-900 flex items-center justify-center max-h-[75vh] overflow-hidden">
           <img
             src={resolveUploadUrl(photo.url)}
-            alt={photo.caption || 'Proof photo'}
+            alt={photo.caption || t('common.proofPhotoAlt', 'Proof photo')}
             className="max-h-[75vh] w-auto object-contain"
           />
         </div>

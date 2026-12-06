@@ -5,6 +5,8 @@ const {
   getEmployerApplications,
   getWorkerApplications,
   updateApplicationStatus,
+  updateApplicantOffer,
+  decideApplicationOffer,
 } = require('../controllers/applicationController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 const { handleApplicationUpload } = require('../middleware/uploadMiddleware');
@@ -21,6 +23,12 @@ router.get('/employer', protect, authorize('employer'), getEmployerApplications)
 
 // PATCH /api/applications/:id/status   — Employer accepts or rejects an application
 router.patch('/:id/status', protect, authorize('employer'), updateApplicationStatus);
+
+// PATCH /api/applications/:id/offer          — Applicant updates offer or accepts/declines employer counter
+router.patch('/:id/offer', protect, authorize('worker', 'student'), updateApplicantOffer);
+
+// PATCH /api/applications/:id/offer-decision — Employer accepts, counters, or declines an offer
+router.patch('/:id/offer-decision', protect, authorize('employer'), decideApplicationOffer);
 
 module.exports = router;
 

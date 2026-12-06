@@ -15,6 +15,19 @@ const {
   canViewPrivateUser,
   getFollowStatus,
 } = require('../utils/privacyHelpers');
+const {
+  CATEGORY_GROUP_IDS,
+  WORK_FORMATS,
+  PREFERRED_SHIFT_TIMES,
+  COMFORT_PREFERENCES,
+  EMPLOYER_HOUSEHOLD_TYPES,
+  PUBLIC_GENDERS,
+  inferCategoryGroup,
+  getGroupMatchRegex,
+  sanitizeComfortPreference,
+  getPublicGender,
+} = require('../utils/tradeCategories');
+const { maskJobAddressForViewer } = require('../utils/safetyHelpers');
 
 function hasValidCoordinates(lng, lat) {
   const numLng = Number(lng);
@@ -37,7 +50,17 @@ router.patch('/availability', protect, authorize('worker'), async (req, res) => 
     }
     if (!user.workerProfile) user.workerProfile = {};
 
-    const { isAvailableNow, lng, lat, city, pincode, tradeCategory, locationLabel } = req.body;
+    const {
+      isAvailableNow,
+      lng,
+      lat,
+      city,
+      pincode,
+      tradeCategory,
+      locationLabel,
+      preferredWorkFormats,
+      preferredShiftTime,
+    } = req.body;
     const nextAvailable =
       typeof isAvailableNow === 'boolean' ? isAvailableNow : !user.isAvailableNow;
 
@@ -71,6 +94,7 @@ router.patch('/availability', protect, authorize('worker'), async (req, res) => 
       user.tradeCategory = cleanTrade;
       if (!user.workerProfile.rateCard) user.workerProfile.rateCard = {};
       user.workerProfile.rateCard.primaryTrade = cleanTrade;
+      user.workerProfile.categoryGroup = inferCategoryGroup(cleanTrade);
       if (
         cleanTrade !== 'General' &&
         !user.workerProfile.localTrades?.some(
@@ -79,6 +103,17 @@ router.patch('/availability', protect, authorize('worker'), async (req, res) => 
       ) {
         user.workerProfile.localTrades = [cleanTrade, ...(user.workerProfile.localTrades || [])];
       }
+    }
+
+    if (preferredWorkFormats !== undefined) {
+      const list = Array.isArray(preferredWorkFormats) ? preferredWorkFormats : [];
+      user.workerProfile.preferredWorkFormats = Array.from(
+        new Set(list.filter((fmt) => WORK_FORMATS.includes(fmt)))
+      );
+    }
+
+    if (preferredShiftTime !== undefined && PREFERRED_SHIFT_TIMES.includes(preferredShiftTime)) {
+      user.workerProfile.preferredShiftTime = preferredShiftTime;
     }
 
     if (hasValidCoordinates(lng, lat)) {
@@ -118,6 +153,11 @@ router.patch('/availability', protect, authorize('worker'), async (req, res) => 
         location: user.location || null,
         reliabilityScore: computeWorkerReliabilityScore(user.workerProfile),
         rateCard: getEffectiveRateCard(user.workerProfile),
+        preferredWorkFormats: Array.isArray(user.workerProfile.preferredWorkFormats)
+          ? user.workerProfile.preferredWorkFormats
+          : [],
+        preferredShiftTime: user.workerProfile.preferredShiftTime || 'any',
+        categoryGroup: user.workerProfile.categoryGroup || 'other',
       };
 
       if (effectiveCity) {
@@ -148,7 +188,19 @@ router.patch('/availability', protect, authorize('worker'), async (req, res) => 
 // =============================================================================
 router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (req, res) => {
   try {
-    const { lng, lat, radiusKm, tradeCategory, city, pincode } = req.query;
+    const {
+      lng,
+      lat,
+      radiusKm,
+      tradeCategory,
+      trade,
+      city,
+      pincode,
+      categoryGroup,
+      workFormat,
+      preferredShiftTime,
+      gender,
+    } = req.query;
     const useGeo = hasValidCoordinates(lng, lat);
     const maxRadiusKm = Math.min(50, Math.max(1, parseFloat(radiusKm) || 10));
 
@@ -160,8 +212,13 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
 
     const andClauses = [];
 
-    if (tradeCategory && tradeCategory.trim() && tradeCategory.trim() !== 'All') {
-      const regex = new RegExp(tradeCategory.trim(), 'i');
+    const effectiveTrade = (
+      tradeCategory && tradeCategory.trim() && tradeCategory.trim() !== 'All'
+        ? tradeCategory
+        : trade || ''
+    ).trim();
+    if (effectiveTrade && effectiveTrade !== 'All') {
+      const regex = new RegExp(effectiveTrade, 'i');
       andClauses.push({
         $or: [
           { tradeCategory: { $regex: regex } },
@@ -170,6 +227,32 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
           { 'workerProfile.skills': { $regex: regex } },
         ],
       });
+    }
+
+    if (categoryGroup && CATEGORY_GROUP_IDS.includes(categoryGroup) && categoryGroup !== 'other') {
+      const groupRegex = getGroupMatchRegex(categoryGroup);
+      const groupOr = [{ 'workerProfile.categoryGroup': categoryGroup }];
+      if (groupRegex) {
+        groupOr.push(
+          { tradeCategory: { $regex: groupRegex } },
+          { 'workerProfile.rateCard.primaryTrade': { $regex: groupRegex } },
+          { 'workerProfile.localTrades': { $regex: groupRegex } },
+          { 'workerProfile.skills': { $regex: groupRegex } }
+        );
+      }
+      andClauses.push({ $or: groupOr });
+    }
+
+    if (workFormat && WORK_FORMATS.includes(workFormat)) {
+      andClauses.push({ 'workerProfile.preferredWorkFormats': workFormat });
+    }
+
+    if (preferredShiftTime && PREFERRED_SHIFT_TIMES.includes(preferredShiftTime) && preferredShiftTime !== 'any') {
+      andClauses.push({ 'workerProfile.preferredShiftTime': preferredShiftTime });
+    }
+
+    if (gender && PUBLIC_GENDERS.includes(gender)) {
+      andClauses.push({ gender });
     }
 
     if (useGeo) {
@@ -207,7 +290,7 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
     }
 
     let query = User.find(filter).select(
-      'name phone avatarUrl city pincode isAvailableNow lastAvailableAt tradeCategory isPrivate isPrivateAccount dmPrivacy followers followRequests followRequestsReceived location locationLabel preferences workerProfile createdAt'
+      'name role gender phone avatarUrl city pincode isAvailableNow lastAvailableAt tradeCategory isPrivate isPrivateAccount dmPrivacy followers followRequests followRequestsReceived location locationLabel preferences workerProfile createdAt'
     );
 
     if (!useGeo) {
@@ -228,6 +311,8 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
         return {
           _id: w._id,
           name: w.name,
+          role: w.role || 'worker',
+          gender: null,
           avatarUrl: w.avatarUrl || '',
           phone: null,
           canWhatsApp: false,
@@ -268,6 +353,8 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
       return {
         _id: w._id,
         name: w.name,
+        role: w.role || 'worker',
+        gender: getPublicGender(w),
         avatarUrl: w.avatarUrl || '',
         phone: canWhatsApp ? w.phone : null,
         canWhatsApp,
@@ -292,6 +379,9 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
         experienceYears: effectiveRc.experienceYears,
         primaryTrade: effectiveRc.primaryTrade,
         rateNegotiable: effectiveRc.rateNegotiable,
+        preferredWorkFormats: Array.isArray(wp.preferredWorkFormats) ? wp.preferredWorkFormats : [],
+        preferredShiftTime: wp.preferredShiftTime || 'any',
+        categoryGroup: wp.categoryGroup || inferCategoryGroup(effectiveRc.primaryTrade || wp.localTrades?.[0]),
         voiceIntroUrl: w.voiceIntroUrl || wp.voiceIntroUrl || '',
         voiceIntroDuration: Number(w.voiceIntroDuration || wp.voiceIntroDuration || 0),
         localTrades: Array.isArray(wp.localTrades) ? wp.localTrades : [],
@@ -316,8 +406,23 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
 // =============================================================================
 router.post('/urgent-shift', protect, authorize('employer', 'admin'), async (req, res) => {
   try {
-    const { title, tradeCategory, payAmount, payType, city, pincode, lng, lat, radiusKm } =
-      req.body;
+    const {
+      title,
+      tradeCategory,
+      payAmount,
+      payType,
+      city,
+      pincode,
+      exactAddress,
+      lng,
+      lat,
+      radiusKm,
+      categoryGroup,
+      workFormat,
+      timeSlot,
+      isInHomeJob,
+      comfortPreference,
+    } = req.body;
 
     if (!title || !String(title).trim()) {
       return res.status(400).json({ success: false, message: 'Shift title is required.' });
@@ -334,18 +439,38 @@ router.post('/urgent-shift', protect, authorize('employer', 'admin'), async (req
 
     const cleanCity = String(city).trim().toLowerCase();
     const cleanPincode = typeof pincode === 'string' ? pincode.trim().slice(0, 10) : '';
-    const cleanPayType = ['hourly', 'daily', 'fixed'].includes(payType) ? payType : 'daily';
+    const cleanExactAddress =
+      typeof exactAddress === 'string' ? exactAddress.trim().slice(0, 300) : '';
+    const cleanPayType = ['hourly', 'daily', 'monthly', 'shift', 'fixed'].includes(payType) ? payType : 'daily';
     const cleanRadius = Math.min(100, Math.max(1, Number(radiusKm) || 10));
     const coords = hasValidCoordinates(lng, lat) ? [Number(lng), Number(lat)] : [0, 0];
+    const cleanCategoryGroup = CATEGORY_GROUP_IDS.includes(categoryGroup)
+      ? categoryGroup
+      : inferCategoryGroup(tradeCategory);
+    const cleanWorkFormat = WORK_FORMATS.includes(workFormat) ? workFormat : 'one_time';
+    const cleanTimeSlot = typeof timeSlot === 'string' ? timeSlot.trim().slice(0, 100) : '';
+    const cleanIsInHome = Boolean(isInHomeJob);
+    const cleanComfort = sanitizeComfortPreference({
+      comfortPreference,
+      categoryGroup: cleanCategoryGroup,
+      isInHomeJob: cleanIsInHome,
+      jobType: 'local',
+    });
 
     const shift = await UrgentShift.create({
       employerId: req.user._id,
       title: String(title).trim(),
       tradeCategory: String(tradeCategory).trim(),
+      categoryGroup: cleanCategoryGroup,
+      workFormat: cleanWorkFormat,
+      timeSlot: cleanTimeSlot,
+      isInHomeJob: cleanIsInHome,
+      comfortPreference: cleanComfort,
       payAmount: Number(payAmount),
       payType: cleanPayType,
       city: cleanCity,
       pincode: cleanPincode,
+      exactAddress: cleanExactAddress,
       location: { type: 'Point', coordinates: coords },
       radiusKm: cleanRadius,
       status: 'open',
@@ -360,6 +485,11 @@ router.post('/urgent-shift', protect, authorize('employer', 'admin'), async (req
         title: shift.title,
         tradeCategory: shift.tradeCategory,
         requiredSkill: shift.tradeCategory,
+        categoryGroup: shift.categoryGroup,
+        workFormat: shift.workFormat,
+        timeSlot: shift.timeSlot,
+        isInHomeJob: shift.isInHomeJob,
+        comfortPreference: shift.comfortPreference,
         payAmount: shift.payAmount,
         payType: shift.payType,
         dailyWage: shift.payAmount,
@@ -368,8 +498,12 @@ router.post('/urgent-shift', protect, authorize('employer', 'admin'), async (req
         radiusKm: shift.radiusKm,
         location: shift.location,
         employerId: String(req.user._id),
-        employerName,
-        contactPhone: req.user.employerProfile?.defaultContactPhone || req.user.phone || '',
+        employerName: req.user.role === 'admin' ? 'Admin' : employerName,
+        employerHouseholdType:
+          req.user.role === 'employer'
+            ? req.user.employerProfile?.employerHouseholdType || 'business'
+            : '',
+        contactPhone: req.user.role === 'admin' ? '' : (req.user.employerProfile?.defaultContactPhone || req.user.phone || ''),
         createdAt: shift.createdAt,
       };
 
@@ -451,10 +585,12 @@ router.post('/urgent-shift/:shiftId/accept', protect, authorize('worker'), async
       });
     }
 
+    const unlockedShift = maskJobAddressForViewer(updatedShift, req.user, true);
+
     return res.status(200).json({
       success: true,
       message: 'Urgent shift accepted! The employer has received your details.',
-      shift: updatedShift,
+      shift: unlockedShift,
     });
   } catch (err) {
     console.error('radar accept urgent-shift error:', err);
@@ -482,43 +618,124 @@ router.get('/active-shifts', protect, authorize('worker'), async (req, res) => {
     if (workerCity) areaClauses.push({ city: workerCity });
     if (workerPincode) areaClauses.push({ pincode: workerPincode });
 
-    const shifts = await UrgentShift.find({
+    const { comfortPreference, employerHouseholdType, minSafetyRating } = req.query;
+    const shiftFilter = {
       status: 'open',
       $or: areaClauses,
-    })
+    };
+    if (comfortPreference && COMFORT_PREFERENCES.includes(comfortPreference)) {
+      if (comfortPreference === 'open_to_all') {
+        shiftFilter.$and = [
+          {
+            $or: [
+              { comfortPreference: 'open_to_all' },
+              { comfortPreference: { $exists: false } },
+              { comfortPreference: null },
+            ],
+          },
+        ];
+      } else {
+        shiftFilter.comfortPreference = comfortPreference;
+      }
+    }
+
+    const shifts = await UrgentShift.find(shiftFilter)
       .sort({ createdAt: -1 })
-      .limit(15)
-      .populate('employerId', 'name phone employerProfile.companyName employerProfile.defaultContactPhone')
+      .limit(20)
+      .populate(
+        'employerId',
+        'name role phone employerProfile.companyName employerProfile.defaultContactPhone employerProfile.employerHouseholdType employerSafetyStats'
+      )
       .lean();
+
+    const validHouseholdTypes =
+      typeof employerHouseholdType === 'string' && employerHouseholdType.trim()
+        ? employerHouseholdType
+            .split(',')
+            .map((v) => v.trim())
+            .filter((v) => EMPLOYER_HOUSEHOLD_TYPES.includes(v))
+        : [];
+    const minSafetyNum = minSafetyRating && Number(minSafetyRating) > 0 ? Number(minSafetyRating) : 0;
 
     const workerCoords = req.user.location?.coordinates;
 
-    const normalized = shifts.map((s) => {
-      const emp = s.employerId || {};
-      const distKm = haversineDistanceKm(workerCoords, s.location?.coordinates);
-      return {
-        shiftId: String(s._id),
-        title: s.title,
-        tradeCategory: s.tradeCategory,
-        requiredSkill: s.tradeCategory,
-        payAmount: s.payAmount,
-        payType: s.payType,
-        dailyWage: s.payAmount,
-        city: s.city,
-        pincode: s.pincode,
-        radiusKm: s.radiusKm,
-        distanceKm: distKm !== null ? Number(distKm.toFixed(1)) : null,
-        employerId: String(emp._id || s.employerId),
-        employerName: emp.employerProfile?.companyName || emp.name || 'Local Employer',
-        contactPhone: emp.employerProfile?.defaultContactPhone || emp.phone || '',
-        createdAt: s.createdAt,
-      };
-    });
+    const normalized = shifts
+      .filter((s) => {
+        const emp = s.employerId || {};
+        if (validHouseholdTypes.length > 0) {
+          const empType = emp.employerProfile?.employerHouseholdType || 'business';
+          if (emp.role !== 'employer' || !validHouseholdTypes.includes(empType)) {
+            return false;
+          }
+        }
+        if (minSafetyNum > 0) {
+          const avg = Number(emp.employerSafetyStats?.avgRating || 0);
+          const count = Number(emp.employerSafetyStats?.reviewCount || 0);
+          if (count <= 0 || avg < minSafetyNum) return false;
+        }
+        return true;
+      })
+      .map((s) => {
+        const emp = s.employerId || {};
+        const isAdminEmp = emp.role === 'admin';
+        const distKm = haversineDistanceKm(workerCoords, s.location?.coordinates);
+        const masked = maskJobAddressForViewer(s, req.user, false);
+        return {
+          shiftId: String(s._id),
+          title: s.title,
+          tradeCategory: s.tradeCategory,
+          requiredSkill: s.tradeCategory,
+          categoryGroup: s.categoryGroup || 'other',
+          workFormat: s.workFormat || 'one_time',
+          timeSlot: s.timeSlot || '',
+          isInHomeJob: Boolean(s.isInHomeJob),
+          comfortPreference: s.comfortPreference || 'open_to_all',
+          payAmount: s.payAmount,
+          payType: s.payType,
+          dailyWage: s.payAmount,
+          city: s.city,
+          pincode: s.pincode,
+          hasExactAddress: masked.hasExactAddress,
+          isAddressUnlocked: masked.isAddressUnlocked,
+          radiusKm: s.radiusKm,
+          distanceKm: distKm !== null ? Number(distKm.toFixed(1)) : null,
+          employerId: String(emp._id || s.employerId),
+          employerName: isAdminEmp ? 'Admin' : (emp.employerProfile?.companyName || emp.name || 'Local Employer'),
+          employerHouseholdType:
+            emp.role === 'employer'
+              ? emp.employerProfile?.employerHouseholdType || 'business'
+              : '',
+          employerSafetyStats: isAdminEmp ? null : emp.employerSafetyStats || null,
+          contactPhone: isAdminEmp ? '' : (emp.employerProfile?.defaultContactPhone || emp.phone || ''),
+          createdAt: s.createdAt,
+        };
+      });
 
     return res.status(200).json({ success: true, shifts: normalized });
   } catch (err) {
     console.error('radar active-shifts error:', err);
     return res.status(500).json({ success: false, message: 'Server error loading active shifts.' });
+  }
+});
+
+// =============================================================================
+// @desc    Worker fetches Urgent Shifts they have claimed (with unlocked exactAddress)
+// @route   GET /api/radar/my-claimed-shifts
+// @access  Private — Worker only
+// =============================================================================
+router.get('/my-claimed-shifts', protect, authorize('worker'), async (req, res) => {
+  try {
+    const shifts = await UrgentShift.find({ acceptedBy: req.user._id })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .populate('employerId', 'name role phone employerProfile employerSafetyStats')
+      .lean();
+
+    const data = shifts.map((s) => maskJobAddressForViewer(s, req.user, true));
+    return res.status(200).json({ success: true, count: data.length, shifts: data });
+  } catch (err) {
+    console.error('radar my-claimed-shifts error:', err);
+    return res.status(500).json({ success: false, message: 'Server error loading claimed shifts.' });
   }
 });
 
@@ -538,7 +755,8 @@ router.get('/my-shifts', protect, authorize('employer', 'admin'), async (req, re
       )
       .lean();
 
-    return res.status(200).json({ success: true, shifts });
+    const data = shifts.map((s) => maskJobAddressForViewer(s, req.user, false));
+    return res.status(200).json({ success: true, shifts: data });
   } catch (err) {
     console.error('radar my-shifts error:', err);
     return res.status(500).json({ success: false, message: 'Server error loading broadcasts.' });

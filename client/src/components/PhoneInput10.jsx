@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Phone, CheckCircle2 } from 'lucide-react';
 
 /**
@@ -21,6 +22,7 @@ export default function PhoneInput10({
   disabled = false,
   className = '',
 }) {
+  const { t } = useTranslation();
   const currentDigits = (value || '').replace(/\D/g, '');
 
   const handleChange = (e) => {
@@ -57,7 +59,7 @@ export default function PhoneInput10({
       } ${className}`}>
         {/* Fixed Non-Editable +91 Prefix Badge */}
         <div className="flex items-center gap-1.5 pl-3.5 pr-2.5 py-2.5 sm:py-3 border-r border-stone-200/80 bg-stone-100/60 rounded-l-2xl select-none shrink-0">
-          <span className="text-base leading-none" role="img" aria-label="India Flag">🇮🇳</span>
+          <span className="text-base leading-none" role="img" aria-label={t('common.indiaFlagAria', 'India Flag')}>🇮🇳</span>
           <span className="text-xs sm:text-sm font-bold text-stone-800 tracking-tight">+91</span>
         </div>
 
@@ -96,14 +98,14 @@ export default function PhoneInput10({
         {isIncomplete ? (
           <span className="font-medium text-amber-600 flex items-center gap-1">
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-            Enter 10-digit mobile number ({currentDigits.length}/10)
+            {t('auth.enter10DigitsProgress', { count: currentDigits.length, defaultValue: 'Enter 10-digit mobile number ({{count}}/10)' })}
           </span>
         ) : isComplete ? (
           <span className="font-semibold text-emerald-700 flex items-center gap-1">
-            <span>✓ Valid 10-digit mobile number</span>
+            <span>{t('auth.valid10Digits', '✓ Valid 10-digit mobile number')}</span>
           </span>
         ) : (
-          <span className="text-stone-400">Strictly 10 digits without country code</span>
+          <span className="text-stone-400">{t('auth.strictly10Digits', 'Strictly 10 digits without country code')}</span>
         )}
         <span className={`font-mono text-[10px] ${isComplete ? 'text-emerald-700 font-bold' : isIncomplete ? 'text-amber-600 font-bold' : 'text-stone-400'}`}>
           {currentDigits.length}/10

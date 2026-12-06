@@ -1,4 +1,10 @@
 const mongoose = require('mongoose');
+const {
+  CATEGORY_GROUP_IDS,
+  WORK_FORMATS,
+  PAY_UNITS,
+  COMFORT_PREFERENCES,
+} = require('../utils/tradeCategories');
 
 // =============================================================================
 // GeoJSON Point Sub-Schema
@@ -82,6 +88,12 @@ const jobPostSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    exactAddress: {
+      type: String,
+      trim: true,
+      maxlength: [300, 'Exact address cannot exceed 300 characters.'],
+      default: '',
+    },
     status: {
       type: String,
       enum: {
@@ -97,6 +109,51 @@ const jobPostSchema = new mongoose.Schema(
         message: '{VALUE} is not a valid job type.',
       },
       default: 'local',
+    },
+    categoryGroup: {
+      type: String,
+      enum: {
+        values: CATEGORY_GROUP_IDS,
+        message: '{VALUE} is not a valid category group.',
+      },
+      default: 'other',
+      index: true,
+    },
+    workFormat: {
+      type: String,
+      enum: {
+        values: WORK_FORMATS,
+        message: '{VALUE} is not a valid work format.',
+      },
+      default: 'one_time',
+      index: true,
+    },
+    timeSlot: {
+      type: String,
+      trim: true,
+      maxlength: [100, 'Time slot cannot exceed 100 characters.'],
+      default: '',
+    },
+    payUnit: {
+      type: String,
+      enum: {
+        values: PAY_UNITS,
+        message: '{VALUE} is not a valid pay unit.',
+      },
+      default: 'per_day',
+    },
+    isInHomeJob: {
+      type: Boolean,
+      default: false,
+    },
+    comfortPreference: {
+      type: String,
+      enum: {
+        values: COMFORT_PREFERENCES,
+        message: '{VALUE} is not a valid comfort preference.',
+      },
+      default: 'open_to_all',
+      index: true,
     },
     flagged: {
       type: Boolean,

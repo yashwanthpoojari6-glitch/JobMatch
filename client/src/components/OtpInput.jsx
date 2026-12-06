@@ -1,4 +1,5 @@
 import { useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 
 const OTP_LENGTH = 6;
 
@@ -8,6 +9,7 @@ export default function OtpInput({
   disabled = false,
   autoFocus = true,
 }) {
+  const { t } = useTranslation();
   const inputsRef = useRef([]);
   const digits = Array.from({ length: OTP_LENGTH }, (_, idx) => value[idx] || '');
 
@@ -100,7 +102,7 @@ export default function OtpInput({
           maxLength={OTP_LENGTH}
           value={digit}
           disabled={disabled}
-          aria-label={`Verification digit ${idx + 1}`}
+          aria-label={t('auth.otpDigitAria', { num: idx + 1, defaultValue: `Verification digit ${idx + 1}` })}
           onChange={(e) => handleChange(idx, e.target.value)}
           onKeyDown={(e) => handleKeyDown(idx, e)}
           className="w-full min-h-[46px] text-center text-base font-bold text-slate-900 rounded-xl border border-slate-200 bg-white transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"

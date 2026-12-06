@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Mic, Square, Trash2, Upload, Send, Loader2, AlertCircle } from 'lucide-react';
 import CompactAudioPlayer from './CompactAudioPlayer';
 
@@ -22,6 +23,7 @@ export default function VoiceRecorder({
   disabled = false,
   className = '',
 }) {
+  const { t } = useTranslation();
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [previewBlob, setPreviewBlob] = useState(null);
@@ -88,7 +90,7 @@ export default function VoiceRecorder({
   const startRecording = async () => {
     if (disabled || submitting) return;
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      setMicError('Audio recording is not supported in this browser.');
+      setMicError(t('workerEco.audioNotSupported', 'Audio recording is not supported in this browser.'));
       return;
     }
 
@@ -157,8 +159,8 @@ export default function VoiceRecorder({
       const denied = err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError';
       setMicError(
         denied
-          ? 'Microphone permission denied. Please allow mic access in browser settings and retry.'
-          : 'Unable to access microphone. Please check your audio device.'
+          ? t('workerEco.micPermissionDenied', 'Microphone permission denied. Please allow mic access in browser settings and retry.')
+          : t('workerEco.micDeviceError', 'Unable to access microphone. Please check your audio device.')
       );
     }
   };
@@ -225,7 +227,7 @@ export default function VoiceRecorder({
               }`}
             >
               <Mic className="h-4 w-4" />
-              <span>{recordLabel || `Record Audio (${maxDuration}s max)`}</span>
+              <span>{recordLabel || t('workerEco.recordAudioMax', { max: maxDuration, defaultValue: 'Record Audio ({{max}}s max)' })}</span>
             </button>
           ) : (
             <button
@@ -236,7 +238,7 @@ export default function VoiceRecorder({
               }`}
             >
               <Square className="h-3.5 w-3.5 fill-white" />
-              <span>Stop ({formatSecs(Math.max(0, maxDuration - seconds))} left)</span>
+              <span>{t('workerEco.stopLeft', { time: formatSecs(Math.max(0, maxDuration - seconds)), defaultValue: 'Stop ({{time}} left)' })}</span>
             </button>
           )}
           {onDiscard && !recording && compact && (
@@ -245,7 +247,7 @@ export default function VoiceRecorder({
               onClick={onDiscard}
               className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600 transition"
             >
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </button>
           )}
         </div>
@@ -254,7 +256,7 @@ export default function VoiceRecorder({
           <CompactAudioPlayer
             src={previewUrl}
             duration={recordedDuration}
-            label={compact ? '' : 'Recorded Preview'}
+            label={compact ? '' : t('workerEco.recordedPreview', 'Recorded Preview')}
             variant="compact"
           />
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -265,7 +267,7 @@ export default function VoiceRecorder({
               className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 px-2.5 py-1 text-[11px] font-bold text-slate-600 transition disabled:opacity-50"
             >
               <Trash2 className="h-3 w-3" />
-              <span>Discard / Re-record</span>
+              <span>{t('workerEco.discardReRecord', 'Discard / Re-record')}</span>
             </button>
 
             {onSubmit && submitLabel && (

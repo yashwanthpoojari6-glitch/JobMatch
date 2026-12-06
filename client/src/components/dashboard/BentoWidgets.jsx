@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { ExternalLink, MapPin, ArrowUpRight } from 'lucide-react';
 
 /**
@@ -41,8 +42,10 @@ export function KpiCard({
   sparkline = null, // 'up' | 'wave' | null
   icon: Icon = null,
   onClick = null,
-  actionLabel = 'Open',
+  actionLabel,
 }) {
+  const { t } = useTranslation();
+  const resolvedActionLabel = actionLabel || t('common.open', 'Open');
   const badgeClasses =
     badgeTone === 'amber'
       ? 'bg-amber-50 text-amber-700 border border-amber-200/80'
@@ -116,7 +119,7 @@ export function KpiCard({
           </p>
           {onClick && (
             <span className="inline-flex items-center gap-0.5 text-[10.5px] font-bold text-[#16A34A] opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200 shrink-0">
-              <span>{actionLabel}</span>
+              <span>{resolvedActionLabel}</span>
               <ArrowUpRight className="h-3 w-3" />
             </span>
           )}
@@ -130,15 +133,19 @@ export function KpiCard({
  * GeoProximityMapCard — Stylized Vector Street-Map Canvas with Real Floating Pins
  */
 export function GeoProximityMapCard({
-  title = 'Live Proximity & GPS Dispatch',
-  subtitle = 'Live Dispatch Map',
+  title,
+  subtitle,
   filters = [],
   activeFilter,
   onFilterChange,
   pins = [], // [{ id, title, sub, badge, lat, lng, onClick }]
   mapsHref,
-  footerText = '2dsphere Geospatial Radius Active • 10-Digit Verified Profiles',
+  footerText,
 }) {
+  const { t } = useTranslation();
+  const resolvedTitle = title || t('bento.liveDispatchTitle', 'Live Proximity & GPS Dispatch');
+  const resolvedSubtitle = subtitle || t('bento.liveDispatchSub', 'Live Dispatch Map');
+  const resolvedFooter = footerText || t('bento.gpsFooterDefault', '2dsphere Geospatial Radius Active • 10-Digit Verified Profiles');
   // Fixed balanced positions on the stylized map for up to 3 real floating callout pins
   const pinSlots = [
     { top: '20%', left: '16%' },
@@ -151,7 +158,7 @@ export function GeoProximityMapCard({
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-100">
         <div className="flex items-center gap-2.5">
-          <h3 className="text-sm font-bold text-slate-900">{title}</h3>
+          <h3 className="text-sm font-bold text-slate-900">{resolvedTitle}</h3>
           {mapsHref && (
             <a
               href={mapsHref}
@@ -159,7 +166,7 @@ export function GeoProximityMapCard({
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 rounded-md bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/70 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 transition"
             >
-              <span>Open in Google Maps</span>
+              <span>{t('bento.openInGoogleMaps', 'Open in Google Maps')}</span>
               <ExternalLink className="h-3 w-3" />
             </a>
           )}
@@ -241,7 +248,7 @@ export function GeoProximityMapCard({
 
         {/* Subtle Top-Left Map Subtitle Badge */}
         <div className="absolute top-3 left-3 z-10 rounded-md bg-white/90 backdrop-blur-xs border border-slate-200/80 px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-2xs">
-          {subtitle}
+          {resolvedSubtitle}
         </div>
 
         {/* Interactive Real Floating Pin Callout Cards */}
@@ -271,9 +278,9 @@ export function GeoProximityMapCard({
         })}
 
         {pins.length === 0 && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div className="rounded-xl bg-white/95 border border-slate-200 px-4 py-2.5 text-xs font-medium text-slate-600 shadow-sm">
-              Set your GPS location in My Profile to plot nearby matches on the radar.
+          <div className="absolute inset-0 flex items-center justify-center px-3">
+            <div className="rounded-xl bg-white/95 border border-slate-200 px-4 py-2.5 text-xs font-medium text-slate-600 shadow-sm text-center">
+              {t('bento.setLocationPrompt', 'Set your GPS location in My Profile to plot nearby matches on the radar.')}
             </div>
           </div>
         )}
@@ -281,8 +288,8 @@ export function GeoProximityMapCard({
 
       {/* Footer Strip */}
       <div className="px-5 py-2.5 bg-white border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-        <span>{footerText}</span>
-        <span className="hidden sm:inline font-medium text-emerald-700">Live 2dsphere GPS</span>
+        <span>{resolvedFooter}</span>
+        <span className="hidden sm:inline font-medium text-emerald-700">{t('bento.live2dsphereGps', 'Live 2dsphere GPS')}</span>
       </div>
     </div>
   );
@@ -291,12 +298,14 @@ export function GeoProximityMapCard({
 /**
  * ActivityTimelineCard — Right Rail Middle Widget
  */
-export function ActivityTimelineCard({ title = 'Recent Portal Activity', items = [] }) {
+export function ActivityTimelineCard({ title, items = [] }) {
+  const { t } = useTranslation();
+  const resolvedTitle = title || t('bento.recentActivityTitle', 'Recent Portal Activity');
   return (
     <div className="bento-interactive bg-white border border-slate-200/85 rounded-xl p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
-      <h3 className="text-xs font-bold text-slate-900 mb-3">{title}</h3>
+      <h3 className="text-xs font-bold text-slate-900 mb-3">{resolvedTitle}</h3>
       {items.length === 0 ? (
-        <p className="text-xs text-slate-400">No recent activity yet.</p>
+        <p className="text-xs text-slate-400">{t('bento.noRecentActivity', 'No recent activity yet.')}</p>
       ) : (
         <ul className="space-y-1.5">
           {items.slice(0, 4).map((item, idx) => (
@@ -321,20 +330,24 @@ export function ActivityTimelineCard({ title = 'Recent Portal Activity', items =
  * AvailabilityProgressCard — Right Rail Bottom Widget
  */
 export function AvailabilityProgressCard({
-  title = 'Local Talent Availability',
+  title,
   headlineCount,
   headlineSub,
   primaryCount = 0,
   secondaryCount = 0,
-  primaryLabel = 'Local Trades',
-  secondaryLabel = 'Skilled / Freshers',
+  primaryLabel,
+  secondaryLabel,
 }) {
+  const { t } = useTranslation();
+  const resolvedTitle = title || t('bento.availabilityDefaultTitle', 'Local Talent Availability');
+  const resolvedPrimary = primaryLabel || t('bento.localTradesLabel', 'Local Trades');
+  const resolvedSecondary = secondaryLabel || t('bento.skilledFreshersLabel', 'Skilled / Freshers');
   const total = Math.max(1, primaryCount + secondaryCount);
   const pct = Math.min(100, Math.round((primaryCount / total) * 100));
 
   return (
     <div className="bento-interactive bg-white border border-slate-200/85 rounded-xl p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
-      <h3 className="text-xs font-bold text-slate-900">{title}</h3>
+      <h3 className="text-xs font-bold text-slate-900">{resolvedTitle}</h3>
       <div className="mt-2 flex items-baseline gap-1.5">
         <span className="text-sm font-extrabold text-slate-900">{headlineCount}</span>
         {headlineSub && <span className="text-[11px] text-slate-400">{headlineSub}</span>}
@@ -349,14 +362,14 @@ export function AvailabilityProgressCard({
       </div>
 
       {/* Two-Dot Legend */}
-      <div className="mt-2.5 flex items-center gap-4 text-[11px] text-slate-500">
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full bg-[#16A34A]" />
-          {primaryLabel}: <strong className="text-slate-700">{primaryCount}</strong>
+          {resolvedPrimary}: <strong className="text-slate-700">{primaryCount}</strong>
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2 w-2 rounded-full bg-slate-300" />
-          {secondaryLabel}: <strong className="text-slate-700">{secondaryCount}</strong>
+          {resolvedSecondary}: <strong className="text-slate-700">{secondaryCount}</strong>
         </span>
       </div>
     </div>

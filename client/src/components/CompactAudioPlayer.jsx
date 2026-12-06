@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Play, Pause, Volume2 } from 'lucide-react';
 import { resolveMediaUrl } from '../utils/mediaUrl';
 
@@ -19,6 +20,7 @@ export default function CompactAudioPlayer({
   variant = 'default',
   className = '',
 }) {
+  const { t } = useTranslation();
   const audioRef = useRef(null);
   const [playing, setPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -137,7 +139,7 @@ export default function CompactAudioPlayer({
       <button
         type="button"
         onClick={togglePlay}
-        aria-label={playing ? 'Pause voice note' : 'Play voice note'}
+        aria-label={playing ? t('workerEco.pauseVoiceNote', 'Pause voice note') : t('workerEco.playVoiceNote', 'Play voice note')}
         className={`flex shrink-0 items-center justify-center rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white shadow-2xs transition cursor-pointer ${
           isCompact || isChatSent || isChatReceived ? 'h-7 w-7' : 'h-8 w-8'
         }`}
@@ -170,7 +172,7 @@ export default function CompactAudioPlayer({
           <div
             role="slider"
             tabIndex={0}
-            aria-label="Audio progress"
+            aria-label={t('workerEco.audioProgress', 'Audio progress')}
             aria-valuemin={0}
             aria-valuemax={Math.round(effectiveTotal)}
             aria-valuenow={Math.round(currentTime)}

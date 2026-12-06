@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Phone, MessageCircle, Mail, Lock, MapPin, Briefcase, Users, Clock, GraduationCap } from 'lucide-react';
 import { normalizeIndianPhone, buildWhatsAppUrl, buildGmailUrl } from '../../utils/contactLinks';
+import { useTranslatedTrade } from '../../i18n/tradeTranslator';
 import UserAvatar from '../UserAvatar';
 import {
   KpiCard,
@@ -19,6 +20,7 @@ export default function EmployerOverview({
   onSwitchTab,
 }) {
   const { t } = useTranslation();
+  const translateTrade = useTranslatedTrade();
   const [mapFilter, setMapFilter] = useState('all');
 
   const openJobs = myJobs.filter((j) => j.status === 'open');
@@ -37,14 +39,14 @@ export default function EmployerOverview({
   const mapPins = [
     ...readyWorkers.slice(0, 2).map((w) => ({
       id: `w-${w._id}`,
-      title: `${w.name} (${w.workerProfile?.localTrades?.[0] || w.workerProfile?.skills?.[0] || 'Worker'})`,
-      sub: 'Available Now • Ready Today',
+      title: `${w.name} (${translateTrade(w.workerProfile?.localTrades?.[0] || w.workerProfile?.skills?.[0]) || t('sidebar.roleWorker', 'Worker')})`,
+      sub: t('overview.availableNowReadyToday', 'Available Now • Ready Today'),
       onClick: () => onSwitchTab('readyToday'),
     })),
     ...filteredMapJobs.slice(0, 2).map((j) => ({
       id: `j-${j._id}`,
-      title: j.title || j.requiredSkill,
-      sub: `₹${j.dailyWage}/day • ${j.hiredCount || 0}/${j.workersNeeded || 1} Matched`,
+      title: j.title || translateTrade(j.requiredSkill),
+      sub: `₹${j.dailyWage}${t('common.perDayShort', '/day')} • ${t('overview.matchedFraction', { hired: j.hiredCount || 0, needed: j.workersNeeded || 1, defaultValue: `${j.hiredCount || 0}/${j.workersNeeded || 1} Matched` })}`,
       onClick: () => onSwitchTab('jobs'),
     })),
   ].slice(0, 3);
@@ -57,12 +59,20 @@ export default function EmployerOverview({
 
   const activityItems = [
     ...applications.slice(0, 2).map((a) => ({
-      time: a.createdAt ? new Date(a.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recent',
-      text: `${a.worker?.name || 'Applicant'} applied for ${a.job?.title || a.job?.requiredSkill || 'shift'}`,
+      time: a.createdAt ? new Date(a.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : t('common.recent', 'Recent'),
+      text: t('overview.activityApplied', {
+        name: a.worker?.name || t('overview.applicantFallback', 'Applicant'),
+        job: a.job?.title || translateTrade(a.job?.requiredSkill) || t('overview.shiftFallback', 'shift'),
+        defaultValue: `${a.worker?.name || 'Applicant'} applied for ${a.job?.title || a.job?.requiredSkill || 'shift'}`,
+      }),
     })),
     ...myJobs.slice(0, 2).map((j) => ({
-      time: j.createdAt ? new Date(j.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Active',
-      text: `Shift posted: ${j.title || j.requiredSkill} (${j.workersNeeded || 1} needed)`,
+      time: j.createdAt ? new Date(j.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : t('common.active', 'Active'),
+      text: t('overview.activityShiftPosted', {
+        job: j.title || translateTrade(j.requiredSkill),
+        count: j.workersNeeded || 1,
+        defaultValue: `Shift posted: ${j.title || j.requiredSkill} (${j.workersNeeded || 1} needed)`,
+      }),
     })),
   ];
 
@@ -73,44 +83,48 @@ export default function EmployerOverview({
         <KpiCard
           title={t('employer.activePostings', 'Active Postings')}
           value={openJobs.length}
-          badge={`${myJobs.length} total`}
+          badge={t('common.totalLabel', { count: myJobs.length, defaultValue: `${myJobs.length} total` })}
           badgeTone="emerald"
           sparkline="up"
           icon={Briefcase}
           onClick={() => onSwitchTab('jobs')}
-          actionLabel="Manage"
-          subtext={`${myJobs.filter((j) => j.isUrgent).length} urgent • ${openJobs.length} open shifts`}
+          actionLabel={t('overview.manage', 'Manage')}
+          subtext={t('overview.urgentOpenSub', {
+            urgent: myJobs.filter((j) => j.isUrgent).length,
+            open: openJobs.length,
+            defaultValue: `${myJobs.filter((j) => j.isUrgent).length} urgent • ${openJobs.length} open shifts`,
+          })}
         />
         <KpiCard
-          title="Workers Needed / Matched"
+          title={t('overview.workersNeededMatched', 'Workers Needed / Matched')}
           value={`${totalHired}/${totalNeeded}`}
-          badge={totalNeeded > 0 ? `${Math.round((totalHired / totalNeeded) * 100)}% filled` : 'Ready'}
+          badge={totalNeeded > 0 ? t('overview.percentFilled', { percent: Math.round((totalHired / totalNeeded) * 100), defaultValue: `${Math.round((totalHired / totalNeeded) * 100)}% filled` }) : t('overview.readyBadge', 'Ready')}
           badgeTone="emerald"
           sparkline="wave"
           icon={Users}
           onClick={() => onSwitchTab('readyToday')}
-          actionLabel="Ready Today"
-          subtext="Multi-worker headcount across active shifts"
+          actionLabel={t('overview.readyToday', 'Ready Today')}
+          subtext={t('overview.multiWorkerHeadcount', 'Multi-worker headcount across active shifts')}
         />
         <KpiCard
           title={t('employer.pendingReview', 'Pending Applicants')}
           value={pendingApps}
-          badge="Trades & Freshers"
+          badge={t('overview.tradesFreshers', 'Trades & Freshers')}
           badgeTone={pendingApps > 0 ? 'amber' : 'slate'}
           icon={Clock}
           onClick={() => onSwitchTab('applications')}
-          actionLabel="Review"
-          subtext={`${applications.length} total candidate submissions`}
+          actionLabel={t('overview.review', 'Review')}
+          subtext={t('overview.totalCandidateSubs', { count: applications.length, defaultValue: `${applications.length} total candidate submissions` })}
         />
         <KpiCard
           title={t('employer.talentArena', 'Verified Student Arena')}
           value={students.length}
-          badge="Live Leaderboard"
+          badge={t('overview.liveLeaderboard', 'Live Leaderboard')}
           badgeTone="emerald"
           icon={GraduationCap}
           onClick={() => onSwitchTab('students')}
-          actionLabel="Explore"
-          subtext={`${readyWorkers.length} local workers ready today`}
+          actionLabel={t('overview.explore', 'Explore')}
+          subtext={t('overview.localWorkersReadySub', { count: readyWorkers.length, defaultValue: `${readyWorkers.length} local workers ready today` })}
         />
       </div>
 
@@ -119,13 +133,13 @@ export default function EmployerOverview({
         {/* Left 8 Columns */}
         <div className="xl:col-span-8 space-y-5">
           <GeoProximityMapCard
-            title="Live Proximity & GPS Dispatch"
-            subtitle="Live Dispatch Map"
+            title={t('bento.liveDispatchTitle', 'Live Proximity & GPS Dispatch')}
+            subtitle={t('bento.liveDispatchSub', 'Live Dispatch Map')}
             filters={[
-              { id: 'all', label: `All (${myJobs.length})` },
-              { id: 'urgent', label: `Urgent (${myJobs.filter((j) => j.isUrgent).length})` },
-              { id: 'local', label: 'Local Trades' },
-              { id: 'skilled', label: 'Skilled' },
+              { id: 'all', label: t('overview.filterAll', { count: myJobs.length, defaultValue: `All (${myJobs.length})` }) },
+              { id: 'urgent', label: t('overview.filterUrgent', { count: myJobs.filter((j) => j.isUrgent).length, defaultValue: `Urgent (${myJobs.filter((j) => j.isUrgent).length})` }) },
+              { id: 'local', label: t('overview.filterLocal', 'Local Trades') },
+              { id: 'skilled', label: t('overview.filterSkilled', 'Skilled') },
             ]}
             activeFilter={mapFilter}
             onFilterChange={setMapFilter}
@@ -137,14 +151,14 @@ export default function EmployerOverview({
           <div className="bg-white border border-slate-200/85 rounded-xl shadow-[0_1px_3px_rgba(15,23,42,0.03)] overflow-hidden">
             <div className="flex items-center justify-between px-5 py-3.5">
               <h3 className="text-sm font-bold text-slate-900">
-                Active Shifts &amp; Matching Status
+                {t('overview.activeShiftsTableTitle', 'Active Shifts & Matching Status')}
               </h3>
               <button
                 type="button"
                 onClick={() => onSwitchTab('jobs')}
                 className="text-xs font-semibold text-[#16A34A] hover:underline"
               >
-                Manage All →
+                {t('overview.manageAll', 'Manage All →')}
               </button>
             </div>
 
@@ -152,11 +166,11 @@ export default function EmployerOverview({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 bg-slate-50/80 border-y border-slate-200/70">
-                    <th className="py-2.5 px-5">Shift &amp; Role</th>
-                    <th className="py-2.5 px-4">Wage</th>
-                    <th className="py-2.5 px-4">Headcount</th>
-                    <th className="py-2.5 px-4">Status</th>
-                    <th className="py-2.5 px-5 text-right">Action</th>
+                    <th className="py-2.5 px-5">{t('overview.colShiftRole', 'Shift & Role')}</th>
+                    <th className="py-2.5 px-4">{t('overview.colWage', 'Wage')}</th>
+                    <th className="py-2.5 px-4">{t('overview.colHeadcount', 'Headcount')}</th>
+                    <th className="py-2.5 px-4">{t('overview.colStatus', 'Status')}</th>
+                    <th className="py-2.5 px-5 text-right">{t('overview.colAction', 'Action')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs">
@@ -169,10 +183,10 @@ export default function EmployerOverview({
                       <tr key={job._id} className="hover:bg-slate-50/60 transition">
                         <td className="py-3 px-5">
                           <div className="font-semibold text-slate-900">
-                            {job.title || job.requiredSkill}
+                            {job.title || translateTrade(job.requiredSkill)}
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[11px] text-slate-400">
-                            <span>{job.requiredSkill}</span>
+                            <span>{translateTrade(job.requiredSkill)}</span>
                             <span>•</span>
                             <span className={(job.payoutFrequency || 'same_day_upi_cash') === 'same_day_upi_cash' ? 'text-[#15803D] font-semibold' : 'text-slate-500'}>
                               {t(`shiftPerks.${job.payoutFrequency || 'same_day_upi_cash'}`, 'Same-Day UPI / Cash')}
@@ -184,21 +198,21 @@ export default function EmployerOverview({
                           </div>
                         </td>
                         <td className="py-3 px-4 font-semibold text-slate-700">
-                          ₹{job.dailyWage?.toLocaleString('en-IN')}/day
+                          ₹{job.dailyWage?.toLocaleString('en-IN')}{t('common.perDayShort', '/day')}
                         </td>
                         <td className="py-3 px-4 font-medium text-slate-700">
-                          {hired}/{needed} Matched
+                          {t('overview.matchedFraction', { hired, needed, defaultValue: `${hired}/${needed} Matched` })}
                         </td>
                         <td className="py-3 px-4">
                           {job.isUrgent ? (
                             <span className="inline-flex items-center gap-1.5 font-semibold text-amber-700">
                               <span className="h-2 w-2 rounded-full bg-amber-500" />
-                              Urgent
+                              {t('common.urgent', 'Urgent')}
                             </span>
                           ) : job.status === 'open' ? (
                             <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
                               <span className="h-2 w-2 rounded-full bg-[#22C55E]" />
-                              Active
+                              {t('common.active', 'Active')}
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1.5 font-medium text-slate-500 capitalize">
@@ -217,7 +231,7 @@ export default function EmployerOverview({
                                 className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600 transition"
                               >
                                 <MapPin className="h-3 w-3 text-emerald-600" />
-                                Map
+                                {t('common.map', 'Map')}
                               </a>
                             )}
                             <button
@@ -225,7 +239,7 @@ export default function EmployerOverview({
                               onClick={() => onSwitchTab('applications')}
                               className="rounded-md border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition"
                             >
-                              View Applicants
+                              {t('overview.viewApplicants', 'View Applicants')}
                             </button>
                           </div>
                         </td>
@@ -235,7 +249,7 @@ export default function EmployerOverview({
                   {myJobs.length === 0 && (
                     <tr>
                       <td colSpan={5} className="py-8 text-center text-xs text-slate-400">
-                        No job postings yet. Click <strong>+ Post New Shift</strong> to publish your first shift.
+                        {t('overview.noJobsPostedHint', 'No job postings yet. Click + Post New Shift to publish your first shift.')}
                       </td>
                     </tr>
                   )}
@@ -250,19 +264,19 @@ export default function EmployerOverview({
           {/* Verified Workers Nearby */}
           <div className="bg-white border border-slate-200/85 rounded-xl p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)]">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xs font-bold text-slate-900">Verified Workers Nearby</h3>
+              <h3 className="text-xs font-bold text-slate-900">{t('overview.workersNearbyTitle', 'Verified Workers Nearby')}</h3>
               <button
                 type="button"
                 onClick={() => onSwitchTab('readyToday')}
                 className="text-[11px] font-semibold text-[#16A34A] hover:underline"
               >
-                View all
+                {t('common.viewAll', 'View all')}
               </button>
             </div>
 
             {readyWorkers.length === 0 ? (
               <p className="text-xs text-slate-400 py-3">
-                No workers toggled Available Today yet.
+                {t('overview.noWorkersAvailableToday', 'No workers toggled Available Today yet.')}
               </p>
             ) : (
               <div className="space-y-3">
@@ -274,10 +288,13 @@ export default function EmployerOverview({
                     `Shift Opportunity from ${user?.employerProfile?.companyName || user?.name || 'JobMatch Employer'}`,
                     `Hi ${w.name}, we saw you are available today on JobMatch and would like to discuss a shift.`
                   ) : null;
-                  const primaryTrade =
+                  const rawTrade =
                     w.workerProfile?.localTrades?.[0] ||
                     w.workerProfile?.skills?.[0] ||
-                    'Verified Worker';
+                    '';
+                  const primaryTrade = rawTrade
+                    ? translateTrade(rawTrade)
+                    : t('overview.verifiedWorkerLabel', 'Verified Worker');
                   return (
                     <div
                       key={w._id}
@@ -290,18 +307,18 @@ export default function EmployerOverview({
                             {w.name} • {primaryTrade}
                           </div>
                           <div className="text-[11px] text-slate-400 truncate">
-                            {w.bio || w.locationLabel || 'Local Metro'}
+                            {w.bio || w.locationLabel || t('overview.localMetro', 'Local Metro')}
                           </div>
                         </div>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         {!canWhatsApp && !gmailHref ? (
                           <span
-                            title="User enabled Privacy Mode — direct contact requires permission"
+                            title={t('overview.privateContactTooltip', 'User enabled Privacy Mode — direct contact requires permission')}
                             className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-500"
                           >
                             <Lock className="h-2.5 w-2.5" />
-                            Private
+                            {t('overview.privateBadge', 'Private')}
                           </span>
                         ) : (
                           <>
@@ -309,7 +326,7 @@ export default function EmployerOverview({
                               <>
                                 <a
                                   href={phoneObj.telHref}
-                                  title="Call"
+                                  title={t('common.call', 'Call')}
                                   className="p-1.5 rounded-md border border-slate-200 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition"
                                 >
                                   <Phone className="h-3 w-3" />
@@ -318,7 +335,7 @@ export default function EmployerOverview({
                                   href={buildWhatsAppUrl(phoneObj.clean10, `Hi ${w.name}, we have a shift available today on JobMatch.`)}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  title="WhatsApp"
+                                  title={t('common.whatsapp', 'WhatsApp')}
                                   className="p-1.5 rounded-md border border-slate-200 text-emerald-600 hover:bg-emerald-50 transition"
                                 >
                                   <MessageCircle className="h-3 w-3" />
@@ -330,7 +347,7 @@ export default function EmployerOverview({
                                 href={gmailHref}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                title={`Email via Gmail (${w.email})`}
+                                title={`Gmail (${w.email})`}
                                 className="p-1.5 rounded-md border border-slate-200 text-rose-500 hover:bg-rose-50 transition"
                               >
                                 <Mail className="h-3 w-3" />
@@ -346,16 +363,16 @@ export default function EmployerOverview({
             )}
           </div>
 
-          <ActivityTimelineCard title="Recent Portal Activity" items={activityItems} />
+          <ActivityTimelineCard title={t('bento.recentActivityTitle', 'Recent Portal Activity')} items={activityItems} />
 
           <AvailabilityProgressCard
-            title="Local Talent Availability"
-            headlineCount={`${readyWorkers.length + students.length} Available Profiles`}
-            headlineSub="(Live Network)"
+            title={t('bento.availabilityDefaultTitle', 'Local Talent Availability')}
+            headlineCount={t('overview.availableProfilesCount', { count: readyWorkers.length + students.length, defaultValue: `${readyWorkers.length + students.length} Available Profiles` })}
+            headlineSub={t('overview.liveNetworkTag', '(Live Network)')}
             primaryCount={readyWorkers.length}
             secondaryCount={students.length}
-            primaryLabel="Local Trades"
-            secondaryLabel="Student Freshers"
+            primaryLabel={t('overview.filterLocal', 'Local Trades')}
+            secondaryLabel={t('overview.studentFreshersLabel', 'Student Freshers')}
           />
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import API from '../api/axios';
 import CustomSelect from './CustomSelect';
 import {
@@ -16,6 +17,7 @@ export default function CollegeAutocompleteSelector({
   onChange,
   required = true,
 }) {
+  const { t } = useTranslation();
   const [query, setQuery] = useState(value || '');
   const [selectedState, setSelectedState] = useState('');
   const [states, setStates] = useState([]);
@@ -190,7 +192,7 @@ export default function CollegeAutocompleteSelector({
             className="flex shrink-0 items-center gap-1 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100/60 transition shadow-2xs"
           >
             <Edit2 className="h-3 w-3" />
-            Change
+            {t('common.change', 'Change')}
           </button>
         </div>
       ) : (
@@ -208,10 +210,10 @@ export default function CollegeAutocompleteSelector({
                     setIsOpen(true);
                   }}
                   options={[
-                    { value: '', label: 'All States (India)' },
+                    { value: '', label: t('studentEco.allStatesIndia', 'All States (India)') },
                     ...states.map((st) => ({ value: st, label: st })),
                   ]}
-                  placeholder="All States"
+                  placeholder={t('studentEco.allStates', 'All States')}
                   size="sm"
                 />
               </div>
@@ -234,7 +236,7 @@ export default function CollegeAutocompleteSelector({
                     fetchColleges(query, selectedState);
                   }
                 }}
-                placeholder="Search 1,000+ colleges by name, city, or university (e.g. RVCE, IIT, Anna)..."
+                placeholder={t('studentEco.searchCollegesPlaceholder', 'Search 1,000+ colleges by name, city, or university (e.g. RVCE, IIT, Anna)...')}
                 required={required && !confirmedItem}
                 className="w-full rounded-2xl bg-[#F4F2ED] border border-stone-200/90 py-2.5 pl-10 pr-9 text-xs sm:text-sm text-stone-800 placeholder-stone-400 outline-none transition focus:bg-white focus:border-emerald-700 focus:ring-4 focus:ring-emerald-700/10"
               />
@@ -246,7 +248,7 @@ export default function CollegeAutocompleteSelector({
                     type="button"
                     onClick={handleClear}
                     className="text-stone-400 hover:text-stone-700 transition"
-                    aria-label="Clear college query"
+                    aria-label={t('studentEco.clearCollegeQuery', 'Clear college query')}
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -262,14 +264,14 @@ export default function CollegeAutocompleteSelector({
               {isCustomMode ? (
                 <div className="p-3.5 bg-amber-50/70 space-y-2">
                   <span className="block text-xs font-bold text-amber-900">
-                    Enter Unlisted / Custom College Name:
+                    {t('studentEco.enterCustomCollege', 'Enter Unlisted / Custom College Name:')}
                   </span>
                   <div className="flex gap-2">
                     <input
                       type="text"
                       value={customName}
                       onChange={(e) => setCustomName(e.target.value)}
-                      placeholder="e.g. Government Degree College, Gulbarga"
+                      placeholder={t('studentEco.customCollegePlaceholder', 'e.g. Government Degree College, Gulbarga')}
                       autoFocus
                       className="flex-1 rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs text-stone-800 outline-none focus:border-amber-600"
                     />
@@ -279,7 +281,7 @@ export default function CollegeAutocompleteSelector({
                       disabled={!customName.trim()}
                       className="rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50 transition"
                     >
-                      Confirm
+                      {t('social.confirm', 'Confirm')}
                     </button>
                   </div>
                   <button
@@ -287,7 +289,7 @@ export default function CollegeAutocompleteSelector({
                     onClick={() => setIsCustomMode(false)}
                     className="text-[11px] text-stone-500 hover:underline"
                   >
-                    ← Back to catalog search
+                    {t('studentEco.backToCatalogSearch', '← Back to catalog search')}
                   </button>
                 </div>
               ) : (
@@ -322,14 +324,14 @@ export default function CollegeAutocompleteSelector({
                     ))
                   ) : !loading ? (
                     <div className="py-6 text-center text-xs text-stone-500">
-                      No matching colleges found in {selectedState || 'catalog'}.
+                      {t('studentEco.noCollegesFound', { state: selectedState || t('studentEco.catalogLabel', 'catalog'), defaultValue: 'No matching colleges found in {{state}}.' })}
                     </div>
                   ) : null}
 
                   {/* Fallback Option Footer */}
                   <div className="p-2.5 bg-stone-50/80 border-t border-stone-100 flex items-center justify-between">
                     <span className="text-[11px] text-stone-400">
-                      Can&apos;t find your institution?
+                      {t('studentEco.cantFindInstitution', "Can't find your institution?")}
                     </span>
                     <button
                       type="button"
@@ -339,7 +341,7 @@ export default function CollegeAutocompleteSelector({
                       }}
                       className="text-[11px] font-bold text-emerald-700 hover:text-emerald-900 hover:underline"
                     >
-                      Enter custom college name →
+                      {t('studentEco.enterCustomCollegeBtn', 'Enter custom college name →')}
                     </button>
                   </div>
                 </>

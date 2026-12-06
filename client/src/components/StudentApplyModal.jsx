@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import API from '../api/axios';
 import {
   X,
@@ -21,6 +22,7 @@ function isPdfFile(file) {
 }
 
 export default function StudentApplyModal({ job, user, onClose, onSubmitted }) {
+  const { t } = useTranslation();
   const fileInputRef = useRef(null);
   const savedResumeUrl = user?.resumeUrl || user?.studentProfile?.codingProfiles?.resumeUrl || '';
   const savedResumeFileName = user?.resumeFileName || 'Resume.pdf';
@@ -43,7 +45,7 @@ export default function StudentApplyModal({ job, user, onClose, onSubmitted }) {
   if (!job) return null;
 
   const empName =
-    job.employer?.employerProfile?.companyName || job.employer?.name || 'Verified Employer';
+    job.employer?.employerProfile?.companyName || job.employer?.name || t('overview.verifiedEmployer', 'Verified Employer');
 
   const handleSelectPdf = (e) => {
     setErrorMsg('');
@@ -51,11 +53,11 @@ export default function StudentApplyModal({ job, user, onClose, onSubmitted }) {
     if (!file) return;
 
     if (!isPdfFile(file)) {
-      setErrorMsg('Only PDF (.pdf) resume files are allowed.');
+      setErrorMsg(t('studentEco.onlyPdfErr', 'Only PDF (.pdf) resume files are allowed.'));
       return;
     }
     if (file.size > MAX_RESUME_BYTES) {
-      setErrorMsg('Resume PDF must be 5 MB or smaller.');
+      setErrorMsg(t('studentEco.maxSizeErr', 'Resume PDF must be 5 MB or smaller.'));
       return;
     }
     setCustomPdfFile(file);
@@ -91,7 +93,7 @@ export default function StudentApplyModal({ job, user, onClose, onSubmitted }) {
         onClose?.();
       }
     } catch (err) {
-      setErrorMsg(err.response?.data?.message || 'Failed to submit application.');
+      setErrorMsg(err.response?.data?.message || t('studentEco.submitFail', 'Failed to submit application.'));
     } finally {
       setSubmitting(false);
     }
@@ -109,14 +111,14 @@ export default function StudentApplyModal({ job, user, onClose, onSubmitted }) {
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 sm:px-5 py-4 bg-[#F8FAFC]">
           <div className="min-w-0">
             <h2 className="text-base font-extrabold text-slate-900 truncate">
-              Apply for {job.title || job.requiredSkill}
+              {t('workerEco.applyForTitle', { title: job.title || job.requiredSkill, defaultValue: 'Apply for {{title}}' })}
             </h2>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
               <span className="font-semibold text-slate-700">{empName}</span>
               <span>•</span>
               <span className="inline-flex items-center font-bold text-[#15803D]">
                 <IndianRupee className="h-3.5 w-3.5" />
-                {job.dailyWage?.toLocaleString('en-IN')}/day
+                {job.dailyWage?.toLocaleString('en-IN')}{t('common.perDay', '/day')}
               </span>
               {job.locationLabel && (
                 <>
@@ -133,7 +135,7 @@ export default function StudentApplyModal({ job, user, onClose, onSubmitted }) {
             type="button"
             onClick={() => !submitting && onClose?.()}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 shrink-0"
-            aria-label="Close apply modal"
+            aria-label={t('workerEco.closeApplyModal', 'Close apply modal')}
           >
             <X className="h-4 w-4" />
           </button>
@@ -149,14 +151,14 @@ export default function StudentApplyModal({ job, user, onClose, onSubmitted }) {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Short Intro / Note for Employer (Optional)
+              {t('studentEco.coverNoteLabel', 'Short Intro / Note for Employer (Optional)')}
             </label>
             <textarea
               rows={3}
               maxLength={1000}
               value={coverNote}
               onChange={(e) => setCoverNote(e.target.value)}
-              placeholder="Mention relevant coursework, projects, or availability..."
+              placeholder={t('studentEco.coverNotePlaceholder', 'Mention relevant coursework, projects, or availability...')}
               className="w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-600 focus:outline-none"
             />
           </div>
@@ -165,7 +167,7 @@ export default function StudentApplyModal({ job, user, onClose, onSubmitted }) {
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800">
                 <FileText className="h-3.5 w-3.5 text-rose-600" />
-                Resume Attachment (PDF)
+                {t('studentEco.resumeAttachmentTitle', 'Resume Attachment (PDF)')}
               </span>
               <input
                 ref={fileInputRef}
@@ -180,7 +182,7 @@ export default function StudentApplyModal({ job, user, onClose, onSubmitted }) {
                 className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800 hover:underline"
               >
                 <Upload className="h-3 w-3" />
-                <span>{savedResumeUrl ? 'Upload different PDF' : 'Upload PDF (max 5MB)'}</span>
+                <span>{savedResumeUrl ? t('studentEco.uploadDifferentPdf', 'Upload different PDF') : t('studentEco.uploadPdf5Mb', 'Upload PDF (max 5MB)')}</span>
               </button>
             </div>
 
@@ -198,7 +200,7 @@ export default function StudentApplyModal({ job, user, onClose, onSubmitted }) {
                     if (fileInputRef.current) fileInputRef.current.value = '';
                   }}
                   className="text-slate-400 hover:text-rose-600 shrink-0"
-                  aria-label="Remove attached PDF"
+                  aria-label={t('studentEco.removeAttachedPdf', 'Remove attached PDF')}
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -212,12 +214,12 @@ export default function StudentApplyModal({ job, user, onClose, onSubmitted }) {
                   className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-600"
                 />
                 <span className="min-w-0 truncate font-medium">
-                  Attach my saved resume (<strong className="text-slate-900">{savedResumeFileName}</strong>)
+                  {t('studentEco.attachSavedResume', 'Attach my saved resume')} (<strong className="text-slate-900">{savedResumeFileName}</strong>)
                 </span>
               </label>
             ) : (
               <p className="text-xs text-slate-500">
-                No saved resume yet. You can upload a 1-page PDF (max 5MB) above or apply without one.
+                {t('studentEco.noSavedResumeHint', 'No saved resume yet. You can upload a 1-page PDF (max 5MB) above or apply without one.')}
               </p>
             )}
           </div>
@@ -229,7 +231,7 @@ export default function StudentApplyModal({ job, user, onClose, onSubmitted }) {
               disabled={submitting}
               className="min-h-[42px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition"
             >
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </button>
             <button
               type="submit"
@@ -239,12 +241,12 @@ export default function StudentApplyModal({ job, user, onClose, onSubmitted }) {
               {submitting ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Submitting…</span>
+                  <span>{t('common.submitting', 'Submitting…')}</span>
                 </>
               ) : (
                 <>
                   <Send className="h-3.5 w-3.5" />
-                  <span>Submit Application</span>
+                  <span>{t('workerEco.submitApplication', 'Submit Application')}</span>
                 </>
               )}
             </button>

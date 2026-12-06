@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import API from '../api/axios';
 import {
   X,
@@ -17,19 +18,22 @@ export default function CompanyAutocompleteSelector({
   value = '',
   selectedIndustry = '',
   onChange,
-  label = 'Previous / Current Company (Optional)',
-  placeholder = 'Search company (e.g., TCS, Swiggy, HDFC, L&T)...',
+  label,
+  placeholder,
   allowFresher = true,
   allowLocalBusiness = true,
   required = false,
 }) {
+  const { t } = useTranslation();
+  const resolvedLabel = label || t('studentEco.companyLabelDefault', 'Previous / Current Company (Optional)');
+  const resolvedPlaceholder = placeholder || t('studentEco.companyPlaceholderDefault', 'Search company (e.g., TCS, Swiggy, HDFC, L&T)...');
   const [query, setQuery] = useState(value || '');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [isCustomMode, setIsCustomMode] = useState(false);
   const [customName, setCustomName] = useState('');
-  const [customIndustry, setCustomIndustry] = useState('Local Business / Enterprise');
+  const [customIndustry, setCustomIndustry] = useState(() => t('studentEco.localBusinessIndustry', 'Local Business / Enterprise'));
   const [confirmedItem, setConfirmedItem] = useState(
     value ? { name: value, industry: selectedIndustry || '' } : null
   );
@@ -111,8 +115,8 @@ export default function CompanyAutocompleteSelector({
   // Handle selecting Fresher preset
   const handleSelectFresher = () => {
     const fresherObj = {
-      name: 'Fresher / No Prior Company',
-      industry: 'Entry Level / Fresher',
+      name: t('studentEco.fresherPreset', 'Fresher / No Prior Company'),
+      industry: t('studentEco.fresherIndustry', 'Entry Level / Fresher'),
       source: 'preset',
     };
     setConfirmedItem(fresherObj);
@@ -136,7 +140,7 @@ export default function CompanyAutocompleteSelector({
     if (!customName.trim()) return;
     const customObj = {
       name: customName.trim(),
-      industry: customIndustry.trim() || 'Local Business',
+      industry: customIndustry.trim() || t('studentEco.localBusinessBadge', 'Local Business'),
       source: 'custom',
     };
     setConfirmedItem(customObj);
@@ -167,7 +171,7 @@ export default function CompanyAutocompleteSelector({
       {/* Label & Quick Actions */}
       <div className="flex items-center justify-between">
         <label className="block text-xs font-semibold tracking-wide uppercase text-stone-600">
-          {label}
+          {resolvedLabel}
           {required && <span className="text-rose-500 ml-1">*</span>}
         </label>
 
@@ -181,7 +185,7 @@ export default function CompanyAutocompleteSelector({
                 className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[11px] font-semibold border border-emerald-200/80 transition"
               >
                 <UserCheck className="w-3 h-3 text-emerald-700" />
-                <span>Fresher</span>
+                <span>{t('common.fresher', 'Fresher')}</span>
               </button>
             )}
             {allowLocalBusiness && (
@@ -191,7 +195,7 @@ export default function CompanyAutocompleteSelector({
                 className="inline-flex items-center gap-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 px-2 py-0.5 text-[11px] font-semibold border border-stone-200 transition"
               >
                 <Store className="w-3 h-3 text-stone-500" />
-                <span>Local Shop</span>
+                <span>{t('studentEco.localShop', 'Local Shop')}</span>
               </button>
             )}
           </div>
@@ -219,23 +223,23 @@ export default function CompanyAutocompleteSelector({
                 {confirmedItem.source === 'verified' && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
                     <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                    Verified
+                    {t('common.verified', 'Verified')}
                   </span>
                 )}
                 {confirmedItem.source === 'wikidata' && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
                     <Globe className="w-3 h-3 text-indigo-500" />
-                    Wikidata
+                    {t('studentEco.wikidataBadge', 'Wikidata')}
                   </span>
                 )}
                 {confirmedItem.source === 'preset' && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-800">
-                    Fresher
+                    {t('common.fresher', 'Fresher')}
                   </span>
                 )}
                 {confirmedItem.source === 'custom' && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                    Local Business
+                    {t('studentEco.localBusinessBadge', 'Local Business')}
                   </span>
                 )}
               </div>
@@ -254,7 +258,7 @@ export default function CompanyAutocompleteSelector({
             className="ml-3 inline-flex shrink-0 items-center gap-1 rounded-xl bg-stone-100 hover:bg-stone-200 px-2.5 py-1.5 text-xs font-semibold text-stone-700 transition"
           >
             <Edit2 className="h-3 w-3" />
-            <span>Change</span>
+            <span>{t('common.change', 'Change')}</span>
           </button>
         </div>
       ) : isCustomMode ? (
@@ -263,14 +267,14 @@ export default function CompanyAutocompleteSelector({
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
               <Store className="h-3.5 w-3.5 text-amber-700" />
-              Specify Local Shop or Small Business
+              {t('studentEco.specifyLocalShop', 'Specify Local Shop or Small Business')}
             </span>
             <button
               type="button"
               onClick={() => setIsCustomMode(false)}
               className="text-[11px] font-semibold text-stone-500 hover:text-stone-800 transition"
             >
-              Back to search
+              {t('studentEco.backToSearch', 'Back to search')}
             </button>
           </div>
 
@@ -279,7 +283,7 @@ export default function CompanyAutocompleteSelector({
               type="text"
               value={customName}
               onChange={(e) => setCustomName(e.target.value)}
-              placeholder="e.g. Ramesh Hardware, Jayanagar"
+              placeholder={t('studentEco.shopNamePlaceholder', 'e.g. Ramesh Hardware, Jayanagar')}
               className="w-full rounded-xl bg-white border border-stone-200/90 py-2 px-3 text-xs sm:text-sm text-stone-800 placeholder-stone-400 outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-600/20"
               autoFocus
             />
@@ -287,7 +291,7 @@ export default function CompanyAutocompleteSelector({
               type="text"
               value={customIndustry}
               onChange={(e) => setCustomIndustry(e.target.value)}
-              placeholder="e.g. Hardware Store / Grocery"
+              placeholder={t('studentEco.shopIndustryPlaceholder', 'e.g. Hardware Store / Grocery')}
               className="w-full rounded-xl bg-white border border-stone-200/90 py-2 px-3 text-xs sm:text-sm text-stone-800 placeholder-stone-400 outline-none focus:border-amber-600 focus:ring-2 focus:ring-amber-600/20"
             />
           </div>
@@ -298,7 +302,7 @@ export default function CompanyAutocompleteSelector({
               onClick={() => setIsCustomMode(false)}
               className="rounded-xl border border-stone-200 bg-white px-3 py-1.5 text-xs font-semibold text-stone-600 hover:bg-stone-50 transition"
             >
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </button>
             <button
               type="button"
@@ -307,7 +311,7 @@ export default function CompanyAutocompleteSelector({
               className="rounded-xl bg-amber-700 hover:bg-amber-800 disabled:opacity-50 px-3.5 py-1.5 text-xs font-semibold text-white transition flex items-center gap-1"
             >
               <Check className="w-3.5 h-3.5" />
-              <span>Use This Workplace</span>
+              <span>{t('studentEco.useThisWorkplace', 'Use This Workplace')}</span>
             </button>
           </div>
         </div>
@@ -327,7 +331,7 @@ export default function CompanyAutocompleteSelector({
                 setIsOpen(true);
                 if (!results.length) fetchCompanies(query);
               }}
-              placeholder={placeholder}
+              placeholder={resolvedPlaceholder}
               className="w-full rounded-2xl bg-[#F4F2ED] border border-stone-200/90 py-2.5 pl-10 pr-9 text-xs sm:text-sm text-stone-800 placeholder-stone-400 outline-none transition focus:bg-white focus:border-emerald-700 focus:ring-4 focus:ring-emerald-700/10"
             />
 
@@ -379,12 +383,12 @@ export default function CompanyAutocompleteSelector({
                         {comp.source === 'verified' ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-200/60">
                             <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                            Verified
+                            {t('common.verified', 'Verified')}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 border border-indigo-200/60">
                             <Globe className="w-3 h-3 text-indigo-500" />
-                            Wikidata
+                            {t('studentEco.wikidataBadge', 'Wikidata')}
                           </span>
                         )}
                       </div>
@@ -395,7 +399,7 @@ export default function CompanyAutocompleteSelector({
                 /* No Results State with Quick Fallbacks */
                 <div className="p-4 text-center">
                   <p className="text-xs text-stone-500 mb-2">
-                    No matching company found for &quot;<span className="font-semibold text-stone-800">{query}</span>&quot;.
+                    {t('studentEco.noCompanyFound', { query, defaultValue: 'No matching company found for "{{query}}".' })}
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     {query.trim() && (
@@ -404,14 +408,14 @@ export default function CompanyAutocompleteSelector({
                         onClick={() =>
                           handleSelect({
                             name: query.trim(),
-                            industry: 'Independent / Enterprise',
+                            industry: t('studentEco.independentEnterprise', 'Independent / Enterprise'),
                             source: 'custom',
                           })
                         }
                         className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white px-3 py-1.5 text-xs font-semibold transition"
                       >
                         <Check className="w-3 h-3" />
-                        <span>Use &quot;{query.trim()}&quot;</span>
+                        <span>{t('studentEco.useCustomQuery', { query: query.trim(), defaultValue: 'Use "{{query}}"' })}</span>
                       </button>
                     )}
                     {allowLocalBusiness && (
@@ -421,7 +425,7 @@ export default function CompanyAutocompleteSelector({
                         className="inline-flex items-center gap-1 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 px-3 py-1.5 text-xs font-semibold transition"
                       >
                         <Store className="w-3 h-3" />
-                        <span>Enter Local Business</span>
+                        <span>{t('studentEco.enterLocalBusiness', 'Enter Local Business')}</span>
                       </button>
                     )}
                   </div>

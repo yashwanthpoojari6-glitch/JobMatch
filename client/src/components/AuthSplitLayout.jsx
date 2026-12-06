@@ -105,10 +105,10 @@ export default function AuthSplitLayout({ mode = 'login', children }) {
             </div>
             <div>
               <h3 className="text-[12.5px] font-bold text-slate-900 leading-snug">
-                Hyperlocal Daily-Wage Shifts (&lt;5 km)
+                {t('auth.featureHyperlocalTitle', 'Hyperlocal Daily-Wage Shifts (<5 km)')}
               </h3>
               <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                Instant matchmaking for electricians, plumbers, masons, and local service pros with live GPS proximity.
+                {t('auth.featureHyperlocalDesc', 'Instant matchmaking for electricians, plumbers, masons, and local service pros with live GPS proximity.')}
               </p>
             </div>
           </div>
@@ -119,10 +119,10 @@ export default function AuthSplitLayout({ mode = 'login', children }) {
             </div>
             <div>
               <h3 className="text-[12.5px] font-bold text-slate-900 leading-snug">
-                Student &amp; Fresher Arena (Live Leaderboard)
+                {t('auth.featureArenaTitle', 'Student & Fresher Arena (Live Leaderboard)')}
               </h3>
               <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                Showcase skills, projects, and connect directly with verified hiring teams.
+                {t('auth.featureArenaDesc', 'Showcase skills, projects, and connect directly with verified hiring teams.')}
               </p>
             </div>
           </div>
@@ -131,15 +131,15 @@ export default function AuthSplitLayout({ mode = 'login', children }) {
         {/* 5. Bottom Trust & Compliance Footer */}
         <div className="relative z-10 mt-3 pt-1">
           <div className="text-[11.5px] font-bold text-slate-800 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span>250,000+ Verified Workers</span>
+            <span>{t('auth.statWorkers', '250,000+ Verified Workers')}</span>
             <span className="text-slate-400">•</span>
-            <span>15,000+ Registered Employers</span>
+            <span>{t('auth.statEmployers', '15,000+ Registered Employers')}</span>
             <span className="text-slate-400">•</span>
-            <span>Bengaluru &amp; National Networks</span>
+            <span>{t('auth.statNetworks', 'Bengaluru & National Networks')}</span>
           </div>
           <div className="text-[10.5px] text-slate-500 mt-1 flex items-center gap-1.5">
             <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-            <span>Aadhaar Verified • Zero-Broker Matchmaking • ISO 27001 Certified</span>
+            <span>{t('auth.complianceLine', 'Aadhaar Verified • Zero-Broker Matchmaking • ISO 27001 Certified')}</span>
           </div>
         </div>
       </aside>
@@ -162,7 +162,7 @@ export default function AuthSplitLayout({ mode = 'login', children }) {
             className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 transition shrink-0 whitespace-nowrap"
           >
             <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
-            <span>Back to home</span>
+            <span>{t('auth.backToHome', 'Back to home')}</span>
           </Link>
 
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0">
@@ -175,13 +175,13 @@ export default function AuthSplitLayout({ mode = 'login', children }) {
               onClick={() => setSupportOpen((v) => !v)}
               className="text-xs font-medium text-slate-500 hover:text-slate-800 hidden sm:inline-flex transition shrink-0 whitespace-nowrap"
             >
-              Help &amp; Support
+              {t('auth.helpSupport', 'Help & Support')}
             </button>
 
             <span className="inline-flex items-center gap-1.5 bg-emerald-50/90 border border-emerald-200/80 text-emerald-700 text-[11px] font-medium px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap">
               <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E] shrink-0" />
-              <span className="hidden xl:inline">All systems operational</span>
-              <span className="xl:hidden">Live</span>
+              <span className="hidden xl:inline">{t('auth.allSystemsOperational', 'All systems operational')}</span>
+              <span className="xl:hidden">{t('sidebar.live', 'Live')}</span>
             </span>
           </div>
         </header>
@@ -190,7 +190,7 @@ export default function AuthSplitLayout({ mode = 'login', children }) {
         {supportOpen && (
           <div className="absolute right-4 sm:right-6 top-14 z-30 w-72 rounded-2xl bg-white border border-slate-200 shadow-xl p-4 text-xs text-slate-600">
             <div className="flex items-center justify-between mb-1.5">
-              <span className="font-bold text-slate-900">JobMatch Support</span>
+              <span className="font-bold text-slate-900">{t('auth.supportTitle', 'JobMatch Support')}</span>
               <button
                 type="button"
                 onClick={() => setSupportOpen(false)}
@@ -200,8 +200,9 @@ export default function AuthSplitLayout({ mode = 'login', children }) {
               </button>
             </div>
             <p className="leading-relaxed">
-              Need help signing in or verifying your 10-digit mobile number? Contact us at{' '}
-              <span className="font-semibold text-emerald-700">support@jobmatch.in</span> or sign in to send private feedback directly to the admin.
+              {t('auth.supportDesc', 'Need help signing in or verifying your 10-digit mobile number? Contact us at')}{' '}
+              <span className="font-semibold text-emerald-700">support@jobmatch.in</span>{' '}
+              {t('auth.supportDescAfter', 'or sign in to send private feedback directly to the admin.')}
             </p>
           </div>
         )}
@@ -220,21 +221,21 @@ export default function AuthSplitLayout({ mode = 'login', children }) {
 
           {/* 3-Pill Trust & Capability Strip */}
           <div className="mt-4 max-w-[440px] w-full grid grid-cols-3 gap-2">
-            <div className="bg-white/75 backdrop-blur-sm border border-slate-200/70 rounded-lg py-2 px-1.5 sm:px-2 text-center text-[10.5px] font-semibold text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.03)] truncate">
-              🔒 10-Digit Verified
+            <div className="bg-white/75 backdrop-blur-sm border border-slate-200/70 rounded-lg py-2 px-1.5 sm:px-2 text-center text-[10px] sm:text-[10.5px] font-semibold text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.03)] leading-tight truncate">
+              {t('auth.trust10Digit', '🔒 10-Digit Verified')}
             </div>
-            <div className="bg-white/75 backdrop-blur-sm border border-slate-200/70 rounded-lg py-2 px-1.5 sm:px-2 text-center text-[10.5px] font-semibold text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.03)] truncate">
-              ⚡ Same-Day Payouts
+            <div className="bg-white/75 backdrop-blur-sm border border-slate-200/70 rounded-lg py-2 px-1.5 sm:px-2 text-center text-[10px] sm:text-[10.5px] font-semibold text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.03)] leading-tight truncate">
+              {t('auth.trustSameDay', '⚡ Same-Day Payouts')}
             </div>
-            <div className="bg-white/75 backdrop-blur-sm border border-slate-200/70 rounded-lg py-2 px-1.5 sm:px-2 text-center text-[10.5px] font-semibold text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.03)] truncate">
-              🌐 4 Indian Languages
+            <div className="bg-white/75 backdrop-blur-sm border border-slate-200/70 rounded-lg py-2 px-1.5 sm:px-2 text-center text-[10px] sm:text-[10.5px] font-semibold text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.03)] leading-tight truncate">
+              {t('auth.trust4Languages', '🌐 4 Indian Languages')}
             </div>
           </div>
         </div>
 
         {/* Bottom Copyright Footer */}
         <footer className="relative z-10 border-t border-slate-200/70 bg-white/45 backdrop-blur-xs py-3 px-6 text-center text-[11px] text-slate-400">
-          © 2026 JobMatch Inc. • All rights reserved • Privacy Policy • Terms of Service • System Status
+          {t('auth.footerCopyright', '© 2026 JobMatch Inc. • All rights reserved • Privacy Policy • Terms of Service • System Status')}
         </footer>
       </div>
     </div>

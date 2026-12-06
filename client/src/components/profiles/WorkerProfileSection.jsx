@@ -1,5 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  WORK_FORMAT_OPTIONS,
+  PREFERRED_SHIFT_TIME_OPTIONS,
+  GENDER_OPTIONS,
+} from '../../constants/tradeCategories';
 import API from '../../api/axios';
 import PhoneInput10 from '../PhoneInput10';
 import LocalTradeSelector from '../LocalTradeSelector';
@@ -30,6 +35,7 @@ export default function WorkerProfileSection({ user, updateUser, onSaved, onNoti
 
   const wp = user?.workerProfile || {};
   const [name, setName] = useState(user?.name || '');
+  const [gender, setGender] = useState(user?.gender || 'prefer_not_to_say');
   const [phone, setPhone] = useState(user?.phone || '');
   const [email, setEmail] = useState(user?.email || '');
   const [bio, setBio] = useState(user?.bio || wp.bio || '');
@@ -44,6 +50,10 @@ export default function WorkerProfileSection({ user, updateUser, onSaved, onNoti
   const [availableToday, setAvailableToday] = useState(wp.availableToday !== false);
   const [previousCompany, setPreviousCompany] = useState(wp.previousCompany || '');
   const [companyIndustry, setCompanyIndustry] = useState(wp.companyIndustry || '');
+  const [preferredWorkFormats, setPreferredWorkFormats] = useState(
+    Array.isArray(wp.preferredWorkFormats) ? wp.preferredWorkFormats : []
+  );
+  const [preferredShiftTime, setPreferredShiftTime] = useState(wp.preferredShiftTime || 'any');
 
   const [saving, setSaving] = useState(false);
   const [syncedUser, setSyncedUser] = useState(user);
@@ -51,6 +61,7 @@ export default function WorkerProfileSection({ user, updateUser, onSaved, onNoti
   if (user && user !== syncedUser) {
     setSyncedUser(user);
     setName(user.name || '');
+    setGender(user.gender || 'prefer_not_to_say');
     setPhone(user.phone || '');
     setEmail(user.email || '');
     setBio(user.bio || user.workerProfile?.bio || '');
@@ -65,6 +76,8 @@ export default function WorkerProfileSection({ user, updateUser, onSaved, onNoti
     setAvailableToday(p.availableToday !== false);
     setPreviousCompany(p.previousCompany || '');
     setCompanyIndustry(p.companyIndustry || '');
+    setPreferredWorkFormats(Array.isArray(p.preferredWorkFormats) ? p.preferredWorkFormats : []);
+    setPreferredShiftTime(p.preferredShiftTime || 'any');
   }
 
   const handleSave = async (e) => {
@@ -73,6 +86,7 @@ export default function WorkerProfileSection({ user, updateUser, onSaved, onNoti
     try {
       const payload = {
         name: name.trim(),
+        gender,
         phone: phone.replace(/\D/g, ''),
         email: email.trim().toLowerCase(),
         bio: bio.trim(),
@@ -85,6 +99,8 @@ export default function WorkerProfileSection({ user, updateUser, onSaved, onNoti
         availableToday,
         previousCompany: previousCompany.trim(),
         companyIndustry: companyIndustry.trim(),
+        preferredWorkFormats,
+        preferredShiftTime,
       };
       if (location?.coordinates?.length === 2) {
         payload.location = location;
@@ -179,9 +195,31 @@ export default function WorkerProfileSection({ user, updateUser, onSaved, onNoti
           </div>
 
           <div>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-stone-600">
+              {t('gender.label', 'Gender (Optional)')}
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {GENDER_OPTIONS.map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setGender(opt.key)}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
+                    gender === opt.key
+                      ? 'border-emerald-700 bg-emerald-50 text-emerald-900 shadow-2xs'
+                      : 'border-stone-200 bg-[#F4F2ED] text-stone-600 hover:bg-white'
+                  }`}
+                >
+                  {t(opt.labelKey, opt.fallback)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
             <div className="mb-1.5 flex items-center justify-between">
               <label className="text-xs font-semibold uppercase tracking-wide text-stone-600">
-                Bio / About Me
+                {t('profile.bioAboutMe', 'Bio / About Me')}
               </label>
               <span className="text-[11px] text-stone-400">{bio.length}/500</span>
             </div>
@@ -190,7 +228,7 @@ export default function WorkerProfileSection({ user, updateUser, onSaved, onNoti
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               maxLength={500}
-              placeholder="Write a short bio about your work experience, tools, reliability, or preferred shifts..."
+              placeholder={t('profile.workerBioPlaceholder', 'Write a short bio about your work experience, tools, reliability, or preferred shifts...')}
               className="w-full resize-none rounded-xl bg-[#F4F2ED] border border-stone-200/90 p-3 text-sm text-stone-800 outline-none focus:bg-white focus:border-emerald-700"
             />
           </div>
@@ -223,6 +261,63 @@ export default function WorkerProfileSection({ user, updateUser, onSaved, onNoti
                 }`}
               />
             </button>
+          </div>
+
+          {/* Inclusive Preferred Work Formats & Shift Hours */}
+          <div className="space-y-3 rounded-2xl border border-stone-200/80 bg-[#F4F2ED]/60 p-3.5">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-stone-600">
+                {t('inclusive.labels.preferredWorkFormats', 'Preferred Work Formats')}
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {WORK_FORMAT_OPTIONS.map((fmt) => {
+                  const active = preferredWorkFormats.includes(fmt.key);
+                  return (
+                    <button
+                      key={fmt.key}
+                      type="button"
+                      onClick={() =>
+                        setPreferredWorkFormats((prev) =>
+                          prev.includes(fmt.key) ? prev.filter((k) => k !== fmt.key) : [...prev, fmt.key]
+                        )
+                      }
+                      className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                        active
+                          ? 'border-emerald-700 bg-emerald-50 text-emerald-900 shadow-2xs'
+                          : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                      }`}
+                    >
+                      {t(fmt.labelKey, fmt.fallback)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-stone-600">
+                {t('inclusive.labels.preferredShiftTime', 'Preferred Working Hours')}
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {PREFERRED_SHIFT_TIME_OPTIONS.map((opt) => {
+                  const active = preferredShiftTime === opt.key;
+                  return (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() => setPreferredShiftTime(opt.key)}
+                      className={`rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
+                        active
+                          ? 'border-emerald-700 bg-emerald-50 text-emerald-900 shadow-2xs'
+                          : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                      }`}
+                    >
+                      {t(opt.labelKey, opt.fallback)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -299,7 +394,7 @@ export default function WorkerProfileSection({ user, updateUser, onSaved, onNoti
               }
             }}
             label={t('profile.workplaceOptional', 'Current or Previous Workplace (Optional)')}
-            placeholder="Search company (e.g. TCS, Swiggy, L&T, DMart)..."
+            placeholder={t('profile.workerCompanyPlaceholder', 'Search company (e.g. TCS, Swiggy, L&T, DMart)...')}
             allowFresher={true}
             allowLocalBusiness={true}
           />

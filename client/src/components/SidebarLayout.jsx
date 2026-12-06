@@ -141,8 +141,8 @@ export default function SidebarLayout({
     }
   }
 
-  const resolvedLoc = useResolvedLocation(user, 'Location Verified');
-  const topBarLocation = resolvedLoc.shortCity || resolvedLoc.label || 'Bengaluru';
+  const resolvedLoc = useResolvedLocation(user, t('common.locationVerified', 'Location Verified'));
+  const topBarLocation = resolvedLoc.shortCity || resolvedLoc.label || t('common.locationVerified', 'Location Verified');
 
   const userSublabel =
     toTitleCase(user?.employerProfile?.companyName) ||
@@ -182,14 +182,14 @@ export default function SidebarLayout({
             <span
               className={`rounded-full border px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider shrink-0 ${roleMeta.cls}`}
             >
-              {roleMeta.label}
+              {t(roleMeta.labelKey, roleMeta.label)}
             </span>
           </div>
 
           <button
             type="button"
             onClick={() => setMobileOpen(false)}
-            aria-label="Close sidebar"
+            aria-label={t('sidebar.closeSidebar', 'Close sidebar')}
             className="flex md:hidden h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700"
           >
             <X className="h-4 w-4" />
@@ -207,7 +207,7 @@ export default function SidebarLayout({
                   type="text"
                   value={searchValue}
                   onChange={(e) => onSearchChange(e.target.value)}
-                  placeholder={searchPlaceholder || 'Search workers, skills, shifts...'}
+                  placeholder={searchPlaceholder || t('sidebar.searchPlaceholder', 'Search workers, skills, shifts...')}
                   className="w-full rounded-lg bg-slate-50 border border-slate-200 py-2 pl-8 pr-3 text-base sm:text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-emerald-600"
                 />
               </div>
@@ -220,7 +220,7 @@ export default function SidebarLayout({
               </span>
               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 shrink-0">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                Live
+                {t('sidebar.live', 'Live')}
               </span>
             </div>
 
@@ -232,7 +232,7 @@ export default function SidebarLayout({
 
           <div>
             <div className="px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-slate-400">
-              Workspace
+              {t('sidebar.workspace', 'Workspace')}
             </div>
             <nav className="space-y-1" aria-label="Dashboard navigation">
               {tabs
@@ -270,7 +270,7 @@ export default function SidebarLayout({
                       {tab.liveDot ? (
                         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 shrink-0">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                          Live
+                          {t('sidebar.live', 'Live')}
                         </span>
                       ) : tab.badge !== undefined && tab.badge !== null ? (
                         <span
@@ -333,7 +333,7 @@ export default function SidebarLayout({
               strokeWidth={1.75}
               className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-slate-700 group-hover:rotate-45 transition-all duration-200"
             />
-            <span className="flex-1 truncate text-left">Settings</span>
+            <span className="flex-1 truncate text-left">{t('sidebar.settings', 'Settings')}</span>
           </button>
 
           <button
@@ -361,7 +361,7 @@ export default function SidebarLayout({
 
           <div className="mt-2 rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-2 flex items-center gap-2 text-[10.5px] font-medium text-slate-600">
             <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600 stroke-[2.5]" />
-            <span className="truncate">Verified Skill Hiring Network</span>
+            <span className="truncate">{t('sidebar.verifiedNetwork', 'Verified Skill Hiring Network')}</span>
           </div>
         </div>
       </aside>
@@ -375,7 +375,7 @@ export default function SidebarLayout({
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              aria-label="Open menu"
+              aria-label={t('sidebar.openMenu', 'Open menu')}
               className="md:hidden inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 shrink-0"
             >
               <Menu className="h-5 w-5" />
@@ -397,7 +397,7 @@ export default function SidebarLayout({
                   type="text"
                   value={searchValue}
                   onChange={(e) => onSearchChange(e.target.value)}
-                  placeholder={searchPlaceholder || 'Search workers, skills, shifts...'}
+                  placeholder={searchPlaceholder || t('sidebar.searchPlaceholder', 'Search workers, skills, shifts...')}
                   className="w-56 xl:w-72 focus:xl:w-80 rounded-lg bg-slate-50/90 border border-slate-200/90 py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-emerald-600 focus:ring-3 focus:ring-emerald-500/15 transition-all duration-200"
                 />
               </div>
@@ -430,7 +430,7 @@ export default function SidebarLayout({
             <span className="h-3 w-px bg-slate-200 mx-0.5" />
             <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              Live Network Active
+              {t('sidebar.liveNetworkActive', 'Live Network Active')}
             </span>
           </div>
 
@@ -445,7 +445,7 @@ export default function SidebarLayout({
               <button
                 type="button"
                 onClick={() => handleSelectTab('notifications')}
-                aria-label="Notifications"
+                aria-label={t('sidebar.notifications', 'Notifications')}
                 className="lg:hidden relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 shrink-0"
               >
                 <Bell className="h-4 w-4" />
@@ -461,17 +461,17 @@ export default function SidebarLayout({
               type="button"
               onClick={() => hasProfileTab && handleSelectTab('profile')}
               className="group flex items-center gap-2 rounded-xl border border-transparent hover:border-slate-200 hover:bg-slate-50 pl-1 pr-1 sm:pr-2.5 py-1 transition-all text-left"
-              title={hasProfileTab ? t('profile.myProfile', 'My Profile') : getPublicDisplayName(user, 'User')}
+              title={hasProfileTab ? t('profile.myProfile', 'My Profile') : getPublicDisplayName(user, t('common.user', 'User'))}
             >
               <UserAvatar
                 src={getPublicAvatar(user)}
-                name={getPublicDisplayName(user, 'User')}
+                name={getPublicDisplayName(user, t('common.user', 'User'))}
                 size="sm"
                 className="group-hover:scale-105 transition-transform"
               />
               <div className="hidden sm:block leading-tight max-w-[130px]">
                 <div className="text-xs font-bold text-slate-900 truncate">
-                  {getPublicDisplayName(user, 'User')}
+                  {getPublicDisplayName(user, t('common.user', 'User'))}
                 </div>
                 {userSublabel && (
                   <div className="text-[10.5px] text-slate-400 truncate">
@@ -504,7 +504,7 @@ export default function SidebarLayout({
           {prioritizedBottomTabs.map((tab) => {
             const TabIcon = tab.icon;
             const isActive = activeTab === tab.id;
-            const shortLabel = BOTTOM_TAB_LABELS[tab.id] || tab.label;
+            const shortLabel = t(`sidebar.bottomTabs.${tab.id}`, BOTTOM_TAB_LABELS[tab.id] || tab.label);
 
             return (
               <button

@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X, Mic, Send, Loader2, IndianRupee, MapPin } from 'lucide-react';
 import VoiceRecorder from '../VoiceRecorder';
 
 export default function VoiceApplyModal({ job, isOpen, onClose, onSubmit }) {
+  const { t } = useTranslation();
   const [coverNote, setCoverNote] = useState('');
   const [voicePitch, setVoicePitch] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -38,7 +40,7 @@ export default function VoiceApplyModal({ job, isOpen, onClose, onSubmit }) {
   };
 
   const empName =
-    job.employer?.employerProfile?.companyName || job.employer?.name || 'Verified Employer';
+    job.employer?.employerProfile?.companyName || job.employer?.name || t('overview.verifiedEmployer', 'Verified Employer');
 
   return (
     <div
@@ -53,14 +55,14 @@ export default function VoiceApplyModal({ job, isOpen, onClose, onSubmit }) {
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 bg-[#F8FAFC]">
           <div className="min-w-0">
             <h2 className="text-base font-extrabold text-slate-900 truncate">
-              Apply for {job.title || job.requiredSkill}
+              {t('workerEco.applyForTitle', { title: job.title || job.requiredSkill, defaultValue: `Apply for ${job.title || job.requiredSkill}` })}
             </h2>
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
               <span className="font-semibold text-slate-700">{empName}</span>
               <span>•</span>
               <span className="inline-flex items-center font-bold text-[#15803D]">
                 <IndianRupee className="h-3.5 w-3.5" />
-                {job.dailyWage?.toLocaleString('en-IN')}/day
+                {job.dailyWage?.toLocaleString('en-IN')}{t('common.perDayShort', '/day')}
               </span>
               {job.locationLabel && (
                 <>
@@ -76,7 +78,7 @@ export default function VoiceApplyModal({ job, isOpen, onClose, onSubmit }) {
           <button
             type="button"
             onClick={() => !submitting && onClose?.()}
-            aria-label="Close apply modal"
+            aria-label={t('workerEco.closeApplyModal', 'Close apply modal')}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition"
           >
             <X className="h-4 w-4" />
@@ -89,16 +91,16 @@ export default function VoiceApplyModal({ job, isOpen, onClose, onSubmit }) {
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
                 <Mic className="h-4 w-4 text-[#16A34A]" />
-                Record Voice Pitch (Optional — No Typing Needed)
+                {t('workerEco.recordVoicePitchTitle', 'Record Voice Pitch (Optional — No Typing Needed)')}
               </h3>
               <span className="rounded-full bg-white border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-[#15803D]">
-                Up to 30s
+                {t('workerEco.upTo30s', 'Up to 30s')}
               </span>
             </div>
             <VoiceRecorder
               maxDuration={30}
-              promptHint={'Example: "Namaste sir, I have 5 years electrical experience and can start today with my tools."'}
-              recordLabel="Record Voice Pitch (30s)"
+              promptHint={t('workerEco.voiceApplyHint', 'Example: "Namaste sir, I have 5 years electrical experience and can start today with my tools."')}
+              recordLabel={t('workerEco.recordVoicePitchBtn', 'Record Voice Pitch (30s)')}
               submitting={submitting}
               onRecorded={(res) => setVoicePitch(res?.blob ? res : null)}
             />
@@ -109,7 +111,7 @@ export default function VoiceApplyModal({ job, isOpen, onClose, onSubmit }) {
               htmlFor="voice-apply-note"
               className="block text-xs font-bold text-slate-700"
             >
-              Written Note (Optional)
+              {t('workerEco.writtenNoteLabel', 'Written Note (Optional)')}
             </label>
             <textarea
               id="voice-apply-note"
@@ -117,7 +119,7 @@ export default function VoiceApplyModal({ job, isOpen, onClose, onSubmit }) {
               maxLength={1000}
               value={coverNote}
               onChange={(e) => setCoverNote(e.target.value)}
-              placeholder="Optional short note — or skip typing and just send a voice pitch..."
+              placeholder={t('workerEco.writtenNotePlaceholder', 'Optional short note — or skip typing and just send a voice pitch...')}
               className="w-full resize-none rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#16A34A] focus:outline-none focus:ring-2 focus:ring-emerald-500/15"
             />
           </div>
@@ -129,7 +131,7 @@ export default function VoiceApplyModal({ job, isOpen, onClose, onSubmit }) {
               disabled={submitting}
               className="rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-bold text-slate-600 transition"
             >
-              Cancel
+              {t('common.cancel', 'Cancel')}
             </button>
             <button
               type="submit"
@@ -141,7 +143,7 @@ export default function VoiceApplyModal({ job, isOpen, onClose, onSubmit }) {
               ) : (
                 <Send className="h-3.5 w-3.5" />
               )}
-              <span>{voicePitch?.blob ? 'Submit Application + Voice' : 'Submit Application'}</span>
+              <span>{voicePitch?.blob ? t('workerEco.submitWithVoice', 'Submit Application + Voice') : t('workerEco.submitApplication', 'Submit Application')}</span>
             </button>
           </div>
         </form>

@@ -8,6 +8,7 @@ import CustomSelect from '../components/CustomSelect';
 import SidebarLayout from '../components/SidebarLayout';
 import AdminOverview from '../components/dashboard/AdminOverview';
 import AdminIdVerificationPanel from '../components/dashboard/AdminIdVerificationPanel';
+import AdminSafetyReportsPanel from '../components/dashboard/AdminSafetyReportsPanel';
 import UserAvatar from '../components/UserAvatar';
 import GlobalFeedSection from '../components/GlobalFeedSection';
 import ChatSection from '../components/ChatSection';
@@ -51,6 +52,7 @@ const FEEDBACK_CATEGORY_OPTIONS = [
 ];
 import {
   ShieldCheck,
+  ShieldAlert,
   Users,
   Briefcase,
   CheckCircle2,
@@ -86,11 +88,11 @@ export default function AdminDashboard() {
   const pendingFollowRequestsCount = socketCtx?.pendingFollowRequestsCount || 0;
   const notifBadgeCount = Math.max(unreadNotificationsCount, pendingFollowRequestsCount);
 
-  // Active Tab: 'overview' | 'users' | 'jobs' | 'verifications' | 'feedback' | 'feed' | 'notifications' | 'messages'
+  // Active Tab: 'overview' | 'users' | 'jobs' | 'verifications' | 'safety' | 'feedback' | 'feed' | 'notifications' | 'messages'
   const [activeTab, setActiveTab] = useState(() => {
     if (searchParams.get('chatWith')) return 'messages';
     const tabParam = searchParams.get('tab');
-    const validTabs = new Set(['overview', 'users', 'jobs', 'verifications', 'feedback', 'feed', 'notifications', 'messages']);
+    const validTabs = new Set(['overview', 'users', 'jobs', 'verifications', 'safety', 'feedback', 'feed', 'notifications', 'messages']);
     return tabParam && validTabs.has(tabParam) ? tabParam : 'overview';
   });
   const [chatRecipientId, setChatRecipientId] = useState(() => searchParams.get('chatWith'));
@@ -104,7 +106,7 @@ export default function AdminDashboard() {
     const tabParam = searchParams.get('tab');
     const chatParam = searchParams.get('chatWith');
     if (!tabParam && !chatParam) return;
-    const validTabs = new Set(['overview', 'users', 'jobs', 'verifications', 'feedback', 'feed', 'notifications', 'messages']);
+    const validTabs = new Set(['overview', 'users', 'jobs', 'verifications', 'safety', 'feedback', 'feed', 'notifications', 'messages']);
     queueMicrotask(() => {
       if (chatParam) {
         setChatRecipientId(chatParam);
@@ -504,7 +506,8 @@ export default function AdminDashboard() {
   const adminTabs = [
     {
       id: 'overview',
-      label: 'Overview',
+      label: t('common.overview', 'Overview'),
+      labelKey: 'common.overview',
       icon: LayoutGrid,
     },
     {
@@ -528,6 +531,12 @@ export default function AdminDashboard() {
       icon: ShieldCheck,
       liveDot: pendingVerificationsCount > 0,
       badge: pendingVerificationsCount > 0 ? pendingVerificationsCount : undefined,
+    },
+    {
+      id: 'safety',
+      label: t('safety.adminTabTitle', 'Safety Reports'),
+      labelKey: 'safety.adminTabTitle',
+      icon: ShieldAlert,
     },
     {
       id: 'feedback',
@@ -573,7 +582,7 @@ export default function AdminDashboard() {
       className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold px-3.5 py-2 shadow-xs transition"
     >
       <RefreshCw className="h-3.5 w-3.5" />
-      <span>Refresh Audit</span>
+      <span>{t('admin.refreshAudit', 'Refresh Audit')}</span>
     </button>
   );
 
@@ -584,7 +593,7 @@ export default function AdminDashboard() {
       onTabChange={setActiveTab}
       searchValue={userSearch}
       onSearchChange={setUserSearch}
-      searchPlaceholder="Search users, phone, jobs..."
+      searchPlaceholder={t('admin.searchHeaderPlaceholder', 'Search users, phone, jobs...')}
       primaryAction={adminPrimaryAction}
     >
       <div className="space-y-5">
@@ -692,7 +701,7 @@ export default function AdminDashboard() {
                     type="text"
                     value={userSearch}
                     onChange={(e) => setUserSearch(e.target.value)}
-                    placeholder="Search user by name or phone..."
+                    placeholder={t('admin.searchUsersPlaceholder', 'Search user by name or phone...')}
                     className="w-full rounded-xl border border-stone-200/80 bg-white/70 py-2 pl-10 pr-4 text-sm transition focus:border-purple-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-600/10"
                   />
                 </div>
@@ -732,12 +741,12 @@ export default function AdminDashboard() {
                   <table className="w-full text-left text-sm text-gray-600">
                     <thead className="border-b border-gray-200 bg-gray-50/75 text-xs font-semibold uppercase tracking-wider text-gray-500">
                       <tr>
-                        <th className="px-6 py-4">User</th>
-                        <th className="px-6 py-4">Phone</th>
-                        <th className="px-6 py-4">Role</th>
-                        <th className="px-6 py-4">Status</th>
-                        <th className="px-6 py-4">Joined</th>
-                        <th className="px-6 py-4 text-right">Moderation Action</th>
+                        <th className="px-6 py-4">{t('admin.colUser', 'User')}</th>
+                        <th className="px-6 py-4">{t('admin.colPhone', 'Phone')}</th>
+                        <th className="px-6 py-4">{t('admin.colRole', 'Role')}</th>
+                        <th className="px-6 py-4">{t('admin.colStatus', 'Status')}</th>
+                        <th className="px-6 py-4">{t('admin.colJoined', 'Joined')}</th>
+                        <th className="px-6 py-4 text-right">{t('admin.colModerationAction', 'Moderation Action')}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100">
@@ -807,9 +816,9 @@ export default function AdminDashboard() {
 
                             <td className="px-6 py-4 text-right">
                               {isSelf ? (
-                                <span className="text-xs text-gray-400 italic">Self Account</span>
+                                <span className="text-xs text-gray-400 italic">{t('admin.selfAccount', 'Self Account')}</span>
                               ) : u.role === 'admin' ? (
-                                <span className="text-xs text-gray-400 italic">Protected Admin</span>
+                                <span className="text-xs text-gray-400 italic">{t('admin.protectedAdmin', 'Protected Admin')}</span>
                               ) : (
                                 <div className="flex items-center justify-end gap-1.5">
                                   <button
@@ -832,11 +841,11 @@ export default function AdminDashboard() {
                                   <button
                                     onClick={() => handleDeleteUser(u)}
                                     disabled={isUpdating}
-                                    title="Permanently delete user account and associated data"
+                                    title={t('admin.deleteUserTooltip', 'Permanently delete user account and associated data')}
                                     className="inline-flex items-center gap-1 rounded-xl bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 border border-rose-200 transition hover:bg-rose-100 active:scale-95 disabled:opacity-50"
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
-                                    <span>Delete</span>
+                                    <span>{t('common.delete', 'Delete')}</span>
                                   </button>
                                 </div>
                               )}
@@ -933,11 +942,11 @@ export default function AdminDashboard() {
                               <button
                                 onClick={() => handleDeleteUser(u)}
                                 disabled={isUpdating}
-                                title="Permanently delete user account"
+                                title={t('admin.deleteUserTooltip', 'Permanently delete user account')}
                                 className="flex items-center justify-center gap-1 rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 border border-rose-200 transition hover:bg-rose-100 active:scale-95 disabled:opacity-50"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
-                                <span>Delete</span>
+                                <span>{t('common.delete', 'Delete')}</span>
                               </button>
                             </div>
                           )}
@@ -950,8 +959,8 @@ export default function AdminDashboard() {
             ) : (
               <div className="flex min-h-[250px] flex-col items-center justify-center rounded-3xl border border-dashed border-gray-300 bg-white p-8 text-center">
                 <Users className="h-8 w-8 text-gray-300" />
-                <p className="mt-2 text-sm font-semibold text-gray-700">No matching users found</p>
-                <p className="text-xs text-gray-500">Try adjusting your search query or filter selection.</p>
+                <p className="mt-2 text-sm font-semibold text-gray-700">{t('admin.noMatchingUsers', 'No matching users found')}</p>
+                <p className="text-xs text-gray-500">{t('admin.noMatchingHint', 'Try adjusting your search query or filter selection.')}</p>
               </div>
             )}
           </div>
@@ -972,7 +981,7 @@ export default function AdminDashboard() {
                     type="text"
                     value={jobSearch}
                     onChange={(e) => setJobSearch(e.target.value)}
-                    placeholder="Search jobs by skill, title, employer, description..."
+                    placeholder={t('admin.searchJobsPlaceholder', 'Search jobs by skill, title, employer, description...')}
                     className="w-full rounded-xl border border-stone-200/80 bg-white/70 py-2 pl-10 pr-4 text-sm transition focus:border-purple-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-600/10"
                   />
                 </div>
@@ -1086,7 +1095,7 @@ export default function AdminDashboard() {
                         {/* Flag Reason if flagged */}
                         {isFlagged && j.flagReason && (
                           <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700">
-                            <span className="font-semibold block">Flag Reason:</span>
+                            <span className="font-semibold block">{t('admin.flagReasonLabel', 'Flag Reason:')}</span>
                             <span className="mt-0.5 block">{j.flagReason}</span>
                           </div>
                         )}
@@ -1118,11 +1127,11 @@ export default function AdminDashboard() {
                           <button
                             onClick={() => handleForceCancelJob(j)}
                             disabled={isUpdating}
-                            title="Force cancel inappropriate or outdated job"
+                            title={t('admin.forceCancelTooltip', 'Force cancel inappropriate or outdated job')}
                             className="flex items-center justify-center gap-1 rounded-xl bg-gray-100 px-3 py-2 text-xs font-semibold text-gray-700 transition hover:bg-gray-200 active:scale-95 disabled:opacity-50"
                           >
                             <Ban className="h-3.5 w-3.5 text-rose-600" />
-                            <span>Cancel</span>
+                            <span>{t('common.cancel', 'Cancel')}</span>
                           </button>
                         )}
                       </div>
@@ -1133,8 +1142,8 @@ export default function AdminDashboard() {
             ) : (
               <div className="flex min-h-[250px] flex-col items-center justify-center rounded-3xl border border-dashed border-gray-300 bg-white p-8 text-center">
                 <Briefcase className="h-8 w-8 text-gray-300" />
-                <p className="mt-2 text-sm font-semibold text-gray-700">No matching jobs found</p>
-                <p className="text-xs text-gray-500">Try adjusting your search query or filter selection.</p>
+                <p className="mt-2 text-sm font-semibold text-gray-700">{t('admin.noMatchingJobs', 'No matching jobs found')}</p>
+                <p className="text-xs text-gray-500">{t('admin.noMatchingHint', 'Try adjusting your search query or filter selection.')}</p>
               </div>
             )}
           </div>
@@ -1143,6 +1152,14 @@ export default function AdminDashboard() {
         {/* ==================================================================== */}
         {/* TAB 3: USER FEEDBACK & SUGGESTIONS */}
         {/* ==================================================================== */}
+        {activeTab === 'safety' && (
+          <div className="mt-6">
+            <AdminSafetyReportsPanel
+              onNotify={(type, message) => setBanner({ type, message })}
+            />
+          </div>
+        )}
+
         {activeTab === 'feedback' && (
           <div className="mt-6 space-y-6">
             {/* Filter Toolbar */}
@@ -1154,19 +1171,19 @@ export default function AdminDashboard() {
                     { key: 'all', label: 'All Feedback', count: feedbackList.length },
                     {
                       key: 'unread',
-                      label: 'Unread',
+                      label: t('admin.unread', 'Unread'),
                       count: feedbackList.filter((f) => f.status === 'unread').length,
                       pillColor: 'text-amber-700 bg-amber-50',
                     },
                     {
                       key: 'reviewed',
-                      label: 'Reviewed',
+                      label: t('admin.reviewed', 'Reviewed'),
                       count: feedbackList.filter((f) => f.status === 'reviewed').length,
                       pillColor: 'text-sky-700 bg-sky-50',
                     },
                     {
                       key: 'resolved',
-                      label: 'Resolved',
+                      label: t('admin.resolved', 'Resolved'),
                       count: feedbackList.filter((f) => f.status === 'resolved').length,
                       pillColor: 'text-emerald-700 bg-emerald-50',
                     },
@@ -1332,7 +1349,7 @@ export default function AdminDashboard() {
                               ) : (
                                 <Eye className="h-3.5 w-3.5" />
                               )}
-                              <span>Mark Reviewed</span>
+                              <span>{t('admin.markReviewed', 'Mark Reviewed')}</span>
                             </button>
                           )}
 
@@ -1349,7 +1366,7 @@ export default function AdminDashboard() {
                               ) : (
                                 <CheckCheck className="h-3.5 w-3.5" />
                               )}
-                              <span>Mark Resolved</span>
+                              <span>{t('admin.markResolved', 'Mark Resolved')}</span>
                             </button>
                           )}
 
@@ -1361,7 +1378,7 @@ export default function AdminDashboard() {
                               disabled={isActionPending}
                               className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-100 transition active:scale-95 disabled:opacity-50"
                             >
-                              <span>Mark as Unread</span>
+                              <span>{t('admin.markAsUnread', 'Mark as Unread')}</span>
                             </button>
                           )}
                         </div>
@@ -1374,7 +1391,7 @@ export default function AdminDashboard() {
                           className="flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 transition active:scale-95 disabled:opacity-50"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
-                          <span>Delete</span>
+                          <span>{t('common.delete', 'Delete')}</span>
                         </button>
                       </div>
                     </div>
@@ -1384,7 +1401,7 @@ export default function AdminDashboard() {
             ) : (
               <div className="flex min-h-[250px] flex-col items-center justify-center rounded-3xl border border-dashed border-gray-300 bg-white p-8 text-center">
                 <MessageSquareQuote className="h-8 w-8 text-gray-300" />
-                <p className="mt-2 text-sm font-semibold text-gray-700">No feedback entries found</p>
+                <p className="mt-2 text-sm font-semibold text-gray-700">{t('admin.noFeedbackFound', 'No feedback entries found')}</p>
                 <p className="text-xs text-gray-500">
                   {feedbackStatusFilter !== 'all' || feedbackCategoryFilter !== 'all'
                     ? 'Try selecting a different status or category filter.'

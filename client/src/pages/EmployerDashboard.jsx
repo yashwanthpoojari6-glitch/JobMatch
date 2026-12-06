@@ -40,6 +40,7 @@ import {
   MessageSquare,
   Bell,
   Radio,
+  Handshake,
 } from 'lucide-react';
 import { normalizeIndianPhone, buildWhatsAppUrl } from '../utils/contactLinks';
 import { resolveUploadUrl } from '../utils/mediaUrl';
@@ -59,11 +60,23 @@ import FollowButton from '../components/FollowButton';
 import LiveShiftRadarPanel from '../components/employer/LiveShiftRadarPanel';
 import WorkerCard from '../components/employer/WorkerCard';
 import EmptyState from '../components/EmptyState';
+import OfferNegotiationModal from '../components/OfferNegotiationModal';
+import OfferSummaryBlock from '../components/OfferSummaryBlock';
 import { WorkerCardGridSkeleton } from '../components/Skeletons';
 import { getPublicDisplayName } from '../utils/displayName';
 import { toTitleCase } from '../utils/textFormat';
 import CompactAudioPlayer from '../components/CompactAudioPlayer';
-import { POPULAR_LOCAL_TRADES } from '../constants/localTradesCatalog';
+import GenderBadge from '../components/GenderBadge';
+import {
+  CATEGORY_GROUPS,
+  WORK_FORMAT_OPTIONS,
+  PAY_UNIT_OPTIONS,
+  TIME_SLOT_PRESETS,
+  COMFORT_PREFERENCE_OPTIONS,
+  GENDER_FILTER_OPTIONS,
+  inferCategoryGroup,
+  canUseComfortPreference,
+} from '../constants/tradeCategories';
 import {
   PAYOUT_OPTIONS,
   SHIFT_TIMING_OPTIONS,
@@ -149,6 +162,12 @@ export default function EmployerDashboard() {
   const [workersNeeded, setWorkersNeeded] = useState(1);
   const [payoutFrequency, setPayoutFrequency] = useState('same_day_upi_cash');
   const [shiftTiming, setShiftTiming] = useState('full_day');
+  const [categoryGroup, setCategoryGroup] = useState('home_kitchen');
+  const [workFormat, setWorkFormat] = useState('one_time');
+  const [payUnit, setPayUnit] = useState('per_day');
+  const [timeSlot, setTimeSlot] = useState('');
+  const [isInHomeJob, setIsInHomeJob] = useState(false);
+  const [comfortPreference, setComfortPreference] = useState('open_to_all');
   const [perks, setPerks] = useState([]);
   const [submittingJob, setSubmittingJob] = useState(false);
   const [isUrgent, setIsUrgent] = useState(false);
@@ -165,6 +184,7 @@ export default function EmployerDashboard() {
   const [cityQuery, setCityQuery] = useState('');
   const [location, setLocation] = useState(null); // { type: 'Point', coordinates: [lon, lat] }
   const [locationName, setLocationName] = useState('');
+  const [exactAddress, setExactAddress] = useState('');
   const [jobCity, setJobCity] = useState('');
   const [jobPincode, setJobPincode] = useState('');
   const [geoLoading, setGeoLoading] = useState(false);
@@ -179,6 +199,10 @@ export default function EmployerDashboard() {
   const [readyCityFilter, setReadyCityFilter] = useState('');
   const [readyAvailableOnly, setReadyAvailableOnly] = useState(true);
   const [readyTrackFilter, setReadyTrackFilter] = useState('all');
+  const [readyCategoryGroup, setReadyCategoryGroup] = useState('all');
+  const [readyWorkFormat, setReadyWorkFormat] = useState('all');
+  const [readyDaytimeOnly, setReadyDaytimeOnly] = useState(false);
+  const [readyGenderFilter, setReadyGenderFilter] = useState('all');
   const [endorseWorkerTarget, setEndorseWorkerTarget] = useState(null);
   const [endorseTags, setEndorseTags] = useState(['onTime']);
   const [submittingEndorse, setSubmittingEndorse] = useState(false);
@@ -199,6 +223,7 @@ export default function EmployerDashboard() {
   const [completingAppId, setCompletingAppId] = useState(null);
   const [ratingWorkerApp, setRatingWorkerApp] = useState(null);
   const [lightboxPhoto, setLightboxPhoto] = useState(null);
+  const [counterOfferApp, setCounterOfferApp] = useState(null);
 
   // -------------------------------------------------------------------------
   // Student & Fresher Talent State
@@ -397,6 +422,10 @@ export default function EmployerDashboard() {
         }
       }
       if (readyTrackFilter !== 'all') params.track = readyTrackFilter;
+      if (readyCategoryGroup !== 'all') params.categoryGroup = readyCategoryGroup;
+      if (readyWorkFormat !== 'all') params.workFormat = readyWorkFormat;
+      if (readyDaytimeOnly) params.preferredShiftTime = 'daytime_only';
+      if (readyGenderFilter !== 'all') params.gender = readyGenderFilter;
       const res = await API.get('/workers/nearby', { params });
       if (res.data?.success) {
         setReadyWorkers(res.data.data || []);
@@ -406,7 +435,7 @@ export default function EmployerDashboard() {
     } finally {
       setLoadingReadyWorkers(false);
     }
-  }, [readyTradeSearch, readyCityFilter, readyAvailableOnly, readyTrackFilter]);
+  }, [readyTradeSearch, readyCityFilter, readyAvailableOnly, readyTrackFilter, readyCategoryGroup, readyWorkFormat, readyDaytimeOnly, readyGenderFilter]);
 
   const lastWorkerAvailabilityAt = socketCtx?.lastWorkerAvailabilityEvent?.receivedAt || 0;
 
@@ -429,6 +458,10 @@ export default function EmployerDashboard() {
           }
         }
         if (readyTrackFilter !== 'all') params.track = readyTrackFilter;
+        if (readyCategoryGroup !== 'all') params.categoryGroup = readyCategoryGroup;
+        if (readyWorkFormat !== 'all') params.workFormat = readyWorkFormat;
+        if (readyDaytimeOnly) params.preferredShiftTime = 'daytime_only';
+        if (readyGenderFilter !== 'all') params.gender = readyGenderFilter;
         const res = await API.get('/workers/nearby', { params });
         if (!cancelled && res.data?.success) {
           setReadyWorkers(res.data.data || []);
@@ -449,6 +482,10 @@ export default function EmployerDashboard() {
     readyCityFilter,
     readyAvailableOnly,
     readyTrackFilter,
+    readyCategoryGroup,
+    readyWorkFormat,
+    readyDaytimeOnly,
+    readyGenderFilter,
     lastWorkerAvailabilityAt,
   ]);
 
@@ -588,6 +625,7 @@ export default function EmployerDashboard() {
         city: jobCity || cityQuery.trim(),
         pincode: jobPincode,
         locationName,
+        exactAddress: exactAddress.trim(),
         workersNeeded: Math.max(1, Math.min(50, Number(workersNeeded) || 1)),
         jobType,
         isUrgent,
@@ -595,6 +633,14 @@ export default function EmployerDashboard() {
         contactPhone: allowDirectCall ? contactPhone.trim() : '',
         payoutFrequency,
         shiftTiming,
+        categoryGroup: jobType === 'local' ? categoryGroup || inferCategoryGroup(requiredSkill) : inferCategoryGroup(requiredSkill),
+        workFormat,
+        payUnit,
+        timeSlot: timeSlot.trim(),
+        isInHomeJob: Boolean(isInHomeJob),
+        comfortPreference: canUseComfortPreference(categoryGroup, isInHomeJob, jobType)
+          ? comfortPreference
+          : 'open_to_all',
         perks,
       };
 
@@ -610,6 +656,12 @@ export default function EmployerDashboard() {
         setWorkersNeeded(1);
         setPayoutFrequency('same_day_upi_cash');
         setShiftTiming('full_day');
+        setCategoryGroup('home_kitchen');
+        setWorkFormat('one_time');
+        setPayUnit('per_day');
+        setTimeSlot('');
+        setIsInHomeJob(false);
+        setComfortPreference('open_to_all');
         setPerks([]);
         setIsUrgent(false);
         setAllowDirectCall(false);
@@ -617,6 +669,7 @@ export default function EmployerDashboard() {
         setCityQuery('');
         setLocation(null);
         setLocationName('');
+        setExactAddress('');
         // Refresh job list
         fetchMyJobs();
       }
@@ -697,6 +750,37 @@ export default function EmployerDashboard() {
     }
   };
 
+  // API: Offer Decision (Accept / Counter-Offer / Decline)
+  // -------------------------------------------------------------------------
+  const handleOfferDecision = async (appId, body) => {
+    setUpdatingAppId(appId);
+    try {
+      const res = await API.patch(`/applications/${appId}/offer-decision`, body);
+      if (res.data?.success) {
+        const action = body?.action;
+        const msg =
+          action === 'counter'
+            ? t('offer.counterSentMsg', 'Counter-offer sent to applicant!')
+            : action === 'accept'
+              ? res.data.message || t('offer.offerAcceptedMsg', 'Offer accepted and terms locked!')
+              : t('offer.offerDeclinedMsg', 'Offer declined.');
+        setBanner({ type: 'success', message: msg });
+        fetchApplications();
+        if (action === 'accept') {
+          fetchMyJobs();
+        }
+      }
+    } catch (err) {
+      const msg = err.response?.data?.message || t('offer.actionFailedErr', 'Could not process offer update.');
+      setBanner({ type: 'error', message: msg });
+      if (body?.action === 'counter') {
+        throw err;
+      }
+    } finally {
+      setUpdatingAppId(null);
+    }
+  };
+
   // -------------------------------------------------------------------------
   // Mutual Shift Completion & Worker Rating Handlers
   // -------------------------------------------------------------------------
@@ -733,12 +817,14 @@ export default function EmployerDashboard() {
   const employerTabs = [
     {
       id: 'overview',
-      label: 'Overview',
+      label: t('common.overview', 'Overview'),
+      labelKey: 'common.overview',
       icon: LayoutGrid,
     },
     {
       id: 'liveRadar',
-      label: 'Hire Today / Live Radar',
+      label: t('employer.liveRadarTab', 'Hire Today / Live Radar'),
+      labelKey: 'employer.liveRadarTab',
       icon: Radio,
       liveDot: true,
     },
@@ -807,7 +893,7 @@ export default function EmployerDashboard() {
       className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-semibold px-3.5 py-2 shadow-xs transition"
     >
       <PlusCircle className="h-3.5 w-3.5" />
-      <span>+ Post New Shift</span>
+      <span>{t('employer.postNewShiftBtn', '+ Post New Shift')}</span>
     </button>
   );
 
@@ -818,7 +904,7 @@ export default function EmployerDashboard() {
       onTabChange={setActiveTab}
       searchValue={studentSearch}
       onSearchChange={setStudentSearch}
-      searchPlaceholder="Search workers, skills, shifts..."
+      searchPlaceholder={t('employer.searchHeaderPlaceholder', 'Search workers, skills, shifts...')}
       primaryAction={employerPrimaryAction}
     >
       <div className="space-y-6">
@@ -854,11 +940,11 @@ export default function EmployerDashboard() {
                     <CheckCircle2 className="h-5 w-5 text-[#16A34A] shrink-0 mt-0.5" />
                     <div>
                       <p className="text-sm font-extrabold text-emerald-950">
-                        Urgent Shift Accepted by {item.worker?.name || 'Worker'}!
+                        {t('workerEco.acceptedShiftBanner', { name: item.worker?.name || t('sidebar.roleWorker', 'Worker'), defaultValue: `Urgent Shift Accepted by ${item.worker?.name || 'Worker'}!` })}
                       </p>
                       <p className="text-xs text-emerald-800">
                         {item.title} ({item.tradeCategory}) • ₹{Number(item.payAmount || 0).toLocaleString('en-IN')}/{item.payType}
-                        {item.worker?.phone ? ` • Phone: ${item.worker.phone}` : ''}
+                        {item.worker?.phone ? ` • ${t('workerEco.phoneInline', { phone: item.worker.phone, defaultValue: `Phone: ${item.worker.phone}` })}` : ''}
                       </p>
                     </div>
                   </div>
@@ -869,7 +955,7 @@ export default function EmployerDashboard() {
                         className="inline-flex items-center gap-1 rounded-xl bg-[#16A34A] hover:bg-[#15803D] px-3 py-1.5 text-xs font-bold text-white"
                       >
                         <Phone className="h-3.5 w-3.5" />
-                        Call Now
+                        {t('instantHire.callNow', 'Call Now')}
                       </a>
                     )}
                     {item.worker?._id && (
@@ -879,14 +965,14 @@ export default function EmployerDashboard() {
                         className="inline-flex items-center gap-1 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-emerald-800"
                       >
                         <MessageSquare className="h-3.5 w-3.5" />
-                        Chat
+                        {t('common.chat', 'Chat')}
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => dismissAcceptedShiftAlert?.(item.shiftId)}
                       className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100"
-                      aria-label="Dismiss notification"
+                      aria-label={t('notifications.toasts.dismiss', 'Dismiss notification')}
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -909,20 +995,23 @@ export default function EmployerDashboard() {
               />
               <div className="min-w-0">
                 <h1 className="text-xl sm:text-[22px] font-extrabold text-slate-900 tracking-tight leading-tight">
-                  Welcome back, {toTitleCase(user?.employerProfile?.companyName) || getPublicDisplayName(user, 'Employer')}
+                  {t('overview.welcomeBack', {
+                    name: toTitleCase(user?.employerProfile?.companyName) || getPublicDisplayName(user, t('sidebar.roleEmployer', 'Employer')),
+                    defaultValue: `Welcome back, ${toTitleCase(user?.employerProfile?.companyName) || getPublicDisplayName(user, 'Employer')}`,
+                  })}
                 </h1>
                 <p className="text-xs text-slate-500 mt-0.5">
                   {t('employer.manageOrgSub', 'Manage your multi-worker job postings and coordinate directly with local applicants')}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-600">
                   <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                    {myJobs.filter((j) => j.status === 'open').length} Active Shifts
+                    {t('overview.activeShiftsCount', { count: myJobs.filter((j) => j.status === 'open').length, defaultValue: `${myJobs.filter((j) => j.status === 'open').length} Active Shifts` })}
                   </span>
                   <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                    {applications.length} Applicants
+                    {t('overview.applicantsCount', { count: applications.length, defaultValue: `${applications.length} Applicants` })}
                   </span>
                   <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
-                    {students.length} Verified Student Devs
+                    {t('overview.verifiedStudentDevsCount', { count: students.length, defaultValue: `${students.length} Verified Student Devs` })}
                   </span>
                   <span className="rounded-md bg-white border border-slate-200/80 px-2.5 py-0.5">
                     {user?.followersCount ?? (user?.followers?.length || 0)} {t('social.followers', 'Followers')} • {user?.followingCount ?? (user?.following?.length || 0)} {t('social.following', 'Following')}
@@ -992,7 +1081,7 @@ export default function EmployerDashboard() {
                   <div className="glass-card sticky top-20 p-6">
                     <div className="flex items-center gap-2.5 pb-4 border-b border-gray-100">
                       <PlusCircle className="h-5 w-5 text-emerald-600" />
-                      <h2 className="text-base font-bold text-gray-900">Post a New Job</h2>
+                      <h2 className="text-base font-bold text-gray-900">{t('employer.postNewJobTitle', 'Post a New Job')}</h2>
                     </div>
 
                     <form onSubmit={handleCreateJob} className="mt-5 space-y-4">
@@ -1027,17 +1116,58 @@ export default function EmployerDashboard() {
                         </div>
                       </div>
 
-                      {/* Quick-Pick Chips */}
+                      {/* Quick-Pick Inclusive Categories or Technical Roles */}
                       <div>
                         <div className="flex items-center justify-between mb-1.5">
                           <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide">
-                            {jobType === 'local' ? 'Quick-Pick Local Trades' : 'Quick-Pick Technical Roles'}
+                            {jobType === 'local'
+                              ? t('inclusive.labels.categoryGroup', 'Work Category')
+                              : 'Quick-Pick Technical Roles'}
                           </span>
                         </div>
-                        <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1.5 border border-gray-100 rounded-xl bg-gray-50/70">
-                          {(jobType === 'local'
-                            ? POPULAR_LOCAL_TRADES
-                            : [
+                        {jobType === 'local' ? (
+                          <div className="space-y-2">
+                            <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                              {CATEGORY_GROUPS.map((grp) => (
+                                <button
+                                  key={grp.id}
+                                  type="button"
+                                  onClick={() => setCategoryGroup(grp.id)}
+                                  className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold border transition whitespace-nowrap ${
+                                    categoryGroup === grp.id
+                                      ? 'bg-emerald-600 text-white border-emerald-600'
+                                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  {t(grp.labelKey, grp.fallbackLabel)}
+                                </button>
+                              ))}
+                            </div>
+                            <div className="flex flex-wrap gap-1.5 p-2 border border-gray-100 rounded-xl bg-gray-50/70">
+                              {(CATEGORY_GROUPS.find((g) => g.id === categoryGroup)?.trades || []).map((chip) => (
+                                <button
+                                  key={chip}
+                                  type="button"
+                                  onClick={() => {
+                                    setRequiredSkill(chip);
+                                    if (!title.trim()) {
+                                      setTitle(t(`trades.${chip}`, chip));
+                                    }
+                                  }}
+                                  className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition border ${
+                                    requiredSkill === chip
+                                      ? 'bg-amber-100 border-amber-300 text-amber-900'
+                                      : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300'
+                                  }`}
+                                >
+                                  {t(`trades.${chip}`, chip)}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-1.5 border border-gray-100 rounded-xl bg-gray-50/70">
+                            {[
                               'Web Designing',
                               'Data Analytics',
                               'Tally Course',
@@ -1047,28 +1177,27 @@ export default function EmployerDashboard() {
                               'Graphic Designing',
                               'Cybersecurity',
                               'Financial Modelling Course',
-                            ]
-                          ).map((chip) => (
-                            <button
-                              key={chip}
-                              type="button"
-                              onClick={() => {
-                                setRequiredSkill(chip);
-                                if (!title.trim()) {
-                                  setTitle(`${chip} Needed`);
-                                }
-                              }}
-                              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition border ${requiredSkill === chip
-                                ? jobType === 'local'
-                                  ? 'bg-amber-100 border-amber-300 text-amber-900'
-                                  : 'bg-indigo-100 border-indigo-300 text-indigo-900'
-                                : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300'
+                            ].map((chip) => (
+                              <button
+                                key={chip}
+                                type="button"
+                                onClick={() => {
+                                  setRequiredSkill(chip);
+                                  if (!title.trim()) {
+                                    setTitle(`${chip} Needed`);
+                                  }
+                                }}
+                                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition border ${
+                                  requiredSkill === chip
+                                    ? 'bg-indigo-100 border-indigo-300 text-indigo-900'
+                                    : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300'
                                 }`}
-                            >
-                              {chip}
-                            </button>
-                          ))}
-                        </div>
+                              >
+                                {chip}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
 
                       {/* Job Title / Role */}
@@ -1080,7 +1209,7 @@ export default function EmployerDashboard() {
                           type="text"
                           value={title}
                           onChange={(e) => setTitle(e.target.value)}
-                          placeholder="e.g. Residential Wiring, Wall Painter"
+                          placeholder={t('employer.jobTitlePlaceholder', 'e.g. Residential Wiring, Wall Painter')}
                           className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm transition focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                         />
                       </div>
@@ -1093,11 +1222,149 @@ export default function EmployerDashboard() {
                         <input
                           type="text"
                           value={requiredSkill}
-                          onChange={(e) => setRequiredSkill(e.target.value)}
-                          placeholder="e.g. Electrician, Carpenter, Mason"
+                          onChange={(e) => {
+                            setRequiredSkill(e.target.value);
+                            const inferred = inferCategoryGroup(e.target.value);
+                            if (inferred !== 'other') setCategoryGroup(inferred);
+                          }}
+                          placeholder={t('inclusive.labels.customTradePlaceholder', 'Or enter custom role (e.g. Receptionist, Baker)...')}
                           required
                           className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm transition focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                         />
+                      </div>
+
+                      {/* Work Format + Pay Unit */}
+                      <div className="space-y-3 rounded-2xl border border-slate-200/85 bg-slate-50/60 p-3.5">
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                            {t('inclusive.labels.workFormat', 'Work Format')}
+                          </label>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                            {WORK_FORMAT_OPTIONS.map((fmt) => (
+                              <button
+                                key={fmt.key}
+                                type="button"
+                                onClick={() => {
+                                  setWorkFormat(fmt.key);
+                                  if (fmt.key === 'monthly_recurring' && payUnit === 'per_day') {
+                                    setPayUnit('per_month');
+                                    setPayoutFrequency('monthly');
+                                  }
+                                }}
+                                className={`rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${
+                                  workFormat === fmt.key
+                                    ? 'bg-emerald-50 border-[#16A34A] text-[#15803D] shadow-2xs'
+                                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                                }`}
+                              >
+                                {t(fmt.labelKey, fmt.fallback)}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                            {t('inclusive.labels.payUnit', 'Pay Unit')}
+                          </label>
+                          <div className="flex flex-wrap gap-1.5">
+                            {PAY_UNIT_OPTIONS.map((u) => (
+                              <button
+                                key={u.key}
+                                type="button"
+                                onClick={() => setPayUnit(u.key)}
+                                className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                                  payUnit === u.key
+                                    ? 'bg-slate-900 border-slate-900 text-white'
+                                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                                }`}
+                              >
+                                {t(u.labelKey, u.fallback)}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                            {t('inclusive.labels.timeSlot', 'Shift Timing Slot (Optional)')}
+                          </label>
+                          <div className="flex flex-wrap gap-1.5 mb-2">
+                            {TIME_SLOT_PRESETS.map((slot) => {
+                              const label = t(slot.labelKey, slot.fallback);
+                              return (
+                                <button
+                                  key={slot.key}
+                                  type="button"
+                                  onClick={() => setTimeSlot(timeSlot === label ? '' : label)}
+                                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                                    timeSlot === label
+                                      ? 'bg-sky-50 border-sky-400 text-sky-800'
+                                      : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  {label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <input
+                            type="text"
+                            maxLength={100}
+                            value={timeSlot}
+                            onChange={(e) => setTimeSlot(e.target.value)}
+                            placeholder={t('inclusive.slots.customSlotPlaceholder', 'e.g. 7:00 AM - 9:00 AM or Daytime (9 AM - 5 PM)')}
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-emerald-600"
+                          />
+                        </div>
+
+                        {/* Optional In-Home Comfort Preference */}
+                        <div className="pt-2.5 border-t border-slate-200/70 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-gray-700">
+                              {t('inclusive.comfort.title', 'In-Home Comfort Preference (Optional)')}
+                            </span>
+                            {jobType !== 'skilled' && (
+                              <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={isInHomeJob}
+                                  onChange={(e) => setIsInHomeJob(e.target.checked)}
+                                  className="h-3.5 w-3.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                                />
+                                <span>{t('inclusive.comfort.inHomeToggle', 'In-Home / Household Work')}</span>
+                              </label>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {COMFORT_PREFERENCE_OPTIONS.map((opt) => {
+                              const comfortAllowed = canUseComfortPreference(categoryGroup, isInHomeJob, jobType);
+                              const disabled = opt.key !== 'open_to_all' && !comfortAllowed;
+                              const activeVal = comfortAllowed ? comfortPreference : 'open_to_all';
+                              const active = activeVal === opt.key;
+                              return (
+                                <button
+                                  key={opt.key}
+                                  type="button"
+                                  disabled={disabled}
+                                  onClick={() => setComfortPreference(opt.key)}
+                                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                                    active
+                                      ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                                  } disabled:opacity-45 disabled:cursor-not-allowed`}
+                                >
+                                  {t(opt.labelKey, opt.fallback)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <p className="text-[11px] text-slate-500">
+                            {canUseComfortPreference(categoryGroup, isInHomeJob, jobType)
+                              ? t('inclusive.comfort.helperNote', 'All jobs welcome everyone by default. Use comfort preference only for personal or in-home care roles.')
+                              : t('inclusive.comfort.restrictedNote', 'Available for Home & Kitchen, Care & Support, Personal Services, or when In-Home Work is enabled.')}
+                          </p>
+                        </div>
                       </div>
 
                       {/* Grid for Daily Wage & Headcount */}
@@ -1237,7 +1504,7 @@ export default function EmployerDashboard() {
                           rows={3}
                           value={description}
                           onChange={(e) => setDescription(e.target.value)}
-                          placeholder="Specify project scope, timings, or tools needed..."
+                          placeholder={t('employer.descriptionPlaceholder', 'Specify project scope, timings, or tools needed...')}
                           className="w-full rounded-xl border border-gray-300 p-3 text-sm transition focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                         />
                       </div>
@@ -1261,7 +1528,7 @@ export default function EmployerDashboard() {
                                 handleGeocode();
                               }
                             }}
-                            placeholder="e.g. Indiranagar, Bengaluru"
+                            placeholder={t('employer.locationPlaceholder', 'e.g. Indiranagar, Bengaluru')}
                             className="flex-1 rounded-xl border border-gray-300 px-3.5 py-2 text-sm transition focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                           />
                           <button
@@ -1287,11 +1554,28 @@ export default function EmployerDashboard() {
                           <div className="mt-2 flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-800">
                             <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 mt-0.5" />
                             <div>
-                              <span className="font-semibold">Matched Location:</span>
+                              <span className="font-semibold">{t('employer.matchedLocationLabel', 'Matched Location:')}</span>
                               <p className="text-emerald-700 line-clamp-2 mt-0.5">{locationName}</p>
                             </div>
                           </div>
                         )}
+
+                        <div className="mt-3">
+                          <label className="block text-xs font-semibold text-gray-700 mb-1">
+                            {t('safety.exactAddressLabel', 'Exact Address (Hidden until hired)')}
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={300}
+                            value={exactAddress}
+                            onChange={(e) => setExactAddress(e.target.value)}
+                            placeholder={t('safety.exactAddressPlaceholder', 'Flat no., building name, gate/landmark (optional)')}
+                            className="w-full rounded-xl border border-gray-300 px-3.5 py-2 text-sm transition focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
+                          />
+                          <p className="mt-1 text-[11px] text-slate-500">
+                            {t('safety.exactAddressHint', 'Only visible to confirmed workers or candidates after you accept them.')}
+                          </p>
+                        </div>
                       </div>
 
                       {/* Instant Daily-Wage Hiring Controls */}
@@ -1352,7 +1636,7 @@ export default function EmployerDashboard() {
                               </div>
                               <div>
                                 <div className="flex items-center gap-1.5">
-                                  <span className="text-xs font-bold text-gray-900">Allow Direct Call & WhatsApp</span>
+                                  <span className="text-xs font-bold text-gray-900">{t('employer.allowDirectCallWhatsApp', 'Allow Direct Call & WhatsApp')}</span>
                                   {allowDirectCall && (
                                     <span className="text-[10px] font-extrabold uppercase px-1.5 py-0.2 rounded-md bg-emerald-200 text-emerald-800">
                                       Direct Contact
@@ -1387,7 +1671,7 @@ export default function EmployerDashboard() {
                                   maxLength={10}
                                   value={contactPhone}
                                   onChange={(e) => setContactPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                                  placeholder="Enter 10-digit mobile number"
+                                  placeholder={t('employer.enter10DigitMobile', 'Enter 10-digit mobile number')}
                                   className="w-full rounded-xl border border-emerald-300 bg-white py-2 pl-11 pr-3 text-xs font-semibold text-gray-800 focus:border-emerald-600 focus:outline-none"
                                 />
                               </div>
@@ -1526,7 +1810,9 @@ export default function EmployerDashboard() {
                               <div className="flex items-center gap-1 font-bold text-emerald-700 text-lg sm:text-right shrink-0">
                                 <IndianRupee className="h-4 w-4" />
                                 <span>{job.dailyWage?.toLocaleString('en-IN')}</span>
-                                <span className="text-xs text-gray-500 font-normal">/day</span>
+                                <span className="text-xs text-gray-500 font-normal">
+                                  {t(`offer.shortUnits.${job.payUnit || 'per_day'}`, '/day')}
+                                </span>
                               </div>
                             </div>
 
@@ -1543,7 +1829,7 @@ export default function EmployerDashboard() {
                                   onClick={() => handleRepostJob(job._id)}
                                   disabled={repostingJobId === job._id}
                                   className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 active:scale-95 disabled:opacity-60"
-                                  title="Duplicate shift as a fresh open listing"
+                                  title={t('employer.repostTooltip', 'Duplicate shift as a fresh open listing')}
                                 >
                                   {repostingJobId === job._id ? (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1572,8 +1858,8 @@ export default function EmployerDashboard() {
                   ) : (
                     <div className="flex min-h-[250px] flex-col items-center justify-center rounded-3xl border border-dashed border-gray-300 bg-white p-8 text-center">
                       <Briefcase className="h-8 w-8 text-gray-300" />
-                      <p className="mt-2 text-sm font-semibold text-gray-700">No jobs posted yet</p>
-                      <p className="text-xs text-gray-500">Fill in the form on the left to publish your first opening.</p>
+                      <p className="mt-2 text-sm font-semibold text-gray-700">{t('employer.noJobsPostedYet', 'No jobs posted yet')}</p>
+                      <p className="text-xs text-gray-500">{t('employer.noJobsPostedHint', 'Fill in the form on the left to publish your first opening.')}</p>
                     </div>
                   )}
                 </div>
@@ -1636,6 +1922,7 @@ export default function EmployerDashboard() {
                                   <h3 className="text-base font-bold text-gray-900 truncate">
                                     {getPublicDisplayName(app.worker, 'Worker')}
                                   </h3>
+                                  <GenderBadge gender={app.worker?.gender} role={app.worker?.role} />
                                   {app.worker?.workerProfile?.isVerifiedWorker && (
                                     <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
                                       <ShieldCheck className="h-3 w-3 text-[#16A34A]" />
@@ -1727,7 +2014,7 @@ export default function EmployerDashboard() {
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366]/10 border border-[#25D366]/40 px-2.5 py-1 text-xs font-semibold text-[#128C7E] hover:bg-[#25D366]/20 transition shadow-2xs"
-                                        title="Coordinate on WhatsApp"
+                                        title={t('employer.coordinateWhatsApp', 'Coordinate on WhatsApp')}
                                       >
                                         <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
                                         WhatsApp
@@ -1760,7 +2047,7 @@ export default function EmployerDashboard() {
                                         className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700 transition shadow-2xs"
                                       >
                                         <FileText className="h-3.5 w-3.5 text-rose-600" />
-                                        <span>View Resume</span>
+                                        <span>{t('employer.viewResume', 'View Resume')}</span>
                                       </a>
                                     )}
 
@@ -1785,7 +2072,7 @@ export default function EmployerDashboard() {
                             {/* Worker Skills List */}
                             {app.worker?.workerProfile?.skills?.length > 0 && (
                               <div className="mt-3">
-                                <span className="text-xs text-gray-400">Skills:</span>
+                                <span className="text-xs text-gray-400">{t('employer.skillsInlineLabel', 'Skills:')}</span>
                                 <div className="mt-1 flex flex-wrap gap-1">
                                   {app.worker.workerProfile.skills.map((s, idx) => (
                                     <span
@@ -1815,31 +2102,64 @@ export default function EmployerDashboard() {
                                 />
                               </div>
                             )}
+
+                            <OfferSummaryBlock application={app} viewerRole="employer" />
                           </div>
 
                           {/* Bottom Action Buttons */}
                           <div className="mt-5 pt-3 border-t border-gray-100">
                             {isPending ? (
-                              <div className="flex gap-2">
+                              <div className="flex flex-wrap gap-2">
                                 <button
-                                  onClick={() => handleApplicationStatus(app._id, 'accepted')}
+                                  type="button"
+                                  onClick={() => {
+                                    if (app.negotiation?.hasCustomOffer && app.negotiation?.negotiationStatus !== 'declined') {
+                                      handleOfferDecision(app._id, { action: 'accept' });
+                                    } else {
+                                      handleApplicationStatus(app._id, 'accepted');
+                                    }
+                                  }}
                                   disabled={updatingAppId === app._id}
-                                  className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 active:scale-95 disabled:opacity-60"
+                                  className="flex-1 min-h-[38px] flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2 px-3 text-xs font-semibold text-white transition hover:bg-emerald-700 active:scale-95 disabled:opacity-60"
                                 >
                                   {updatingAppId === app._id ? (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                   ) : (
                                     <CheckCircle2 className="h-3.5 w-3.5" />
                                   )}
-                                  Accept
+                                  <span>
+                                    {app.negotiation?.hasCustomOffer
+                                      ? t('offer.acceptOfferAction', 'Accept Offer')
+                                      : t('offer.acceptStandardAction', 'Accept')}
+                                  </span>
                                 </button>
                                 <button
-                                  onClick={() => handleApplicationStatus(app._id, 'rejected')}
+                                  type="button"
+                                  onClick={() => setCounterOfferApp(app)}
                                   disabled={updatingAppId === app._id}
-                                  className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-rose-50 py-2 text-xs font-semibold text-rose-700 border border-rose-200 transition hover:bg-rose-100 active:scale-95 disabled:opacity-60"
+                                  className="min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition disabled:opacity-60"
+                                >
+                                  <Handshake className="h-3.5 w-3.5 text-emerald-600" />
+                                  <span>{t('offer.counterOfferAction', 'Counter-Offer')}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (app.negotiation?.hasCustomOffer && app.negotiation?.negotiationStatus === 'pending_employer') {
+                                      handleOfferDecision(app._id, { action: 'decline' });
+                                    } else {
+                                      handleApplicationStatus(app._id, 'rejected');
+                                    }
+                                  }}
+                                  disabled={updatingAppId === app._id}
+                                  className="min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-50 py-2 px-3 text-xs font-semibold text-rose-700 border border-rose-200 transition hover:bg-rose-100 active:scale-95 disabled:opacity-60"
                                 >
                                   <XCircle className="h-3.5 w-3.5" />
-                                  Reject
+                                  <span>
+                                    {app.negotiation?.hasCustomOffer && app.negotiation?.negotiationStatus === 'pending_employer'
+                                      ? t('offer.declineOfferAction', 'Decline')
+                                      : t('offer.rejectStandardAction', 'Reject')}
+                                  </span>
                                 </button>
                               </div>
                             ) : isAccepted ? (
@@ -1885,7 +2205,7 @@ export default function EmployerDashboard() {
                 ) : (
                   <div className="flex min-h-[250px] flex-col items-center justify-center rounded-3xl border border-dashed border-gray-300 bg-white p-8 text-center">
                     <Users className="h-8 w-8 text-gray-300" />
-                    <p className="mt-2 text-sm font-semibold text-gray-700">No applications received yet</p>
+                    <p className="mt-2 text-sm font-semibold text-gray-700">{t('employer.noApplicationsReceived', 'No applications received yet')}</p>
                     <p className="text-xs text-gray-500">
                       When nearby workers apply for your open jobs, their applications will show up here.
                     </p>
@@ -1945,6 +2265,78 @@ export default function EmployerDashboard() {
                   </div>
                 </div>
 
+                {/* Inclusive Category Chips + Work Format & Daytime Only Filters */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => setReadyCategoryGroup('all')}
+                      className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${
+                        readyCategoryGroup === 'all'
+                          ? 'border-slate-900 bg-slate-900 text-white'
+                          : 'border-stone-200 bg-white text-slate-600 hover:bg-stone-50'
+                      }`}
+                    >
+                      {t('inclusive.groups.allCategories', 'All')}
+                    </button>
+                    {CATEGORY_GROUPS.map((grp) => (
+                      <button
+                        key={grp.id}
+                        type="button"
+                        onClick={() => setReadyCategoryGroup(grp.id)}
+                        className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${
+                          readyCategoryGroup === grp.id
+                            ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                            : 'border-stone-200 bg-white text-slate-600 hover:bg-stone-50'
+                        }`}
+                      >
+                        {t(grp.labelKey, grp.fallbackLabel)}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <select
+                      value={readyWorkFormat}
+                      onChange={(e) => setReadyWorkFormat(e.target.value)}
+                      className="rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 outline-none focus:border-emerald-600"
+                    >
+                      <option value="all">{t('inclusive.formats.allFormats', 'All Formats')}</option>
+                      {WORK_FORMAT_OPTIONS.map((fmt) => (
+                        <option key={fmt.key} value={fmt.key}>
+                          {t(fmt.labelKey, fmt.fallback)}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => setReadyDaytimeOnly((prev) => !prev)}
+                      className={`rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition whitespace-nowrap ${
+                        readyDaytimeOnly
+                          ? 'border-amber-500 bg-amber-50 text-amber-800'
+                          : 'border-stone-200 bg-white text-slate-600 hover:bg-stone-50'
+                      }`}
+                    >
+                      {t('inclusive.labels.daytimeOnlyFilter', 'Daytime Only (8 AM–5 PM)')}
+                    </button>
+                    <div className="inline-flex items-center gap-1 rounded-xl border border-stone-200 bg-white p-0.5">
+                      {GENDER_FILTER_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() => setReadyGenderFilter(opt.key)}
+                          className={`rounded-lg px-2 py-1 text-[11px] font-bold transition whitespace-nowrap ${
+                            readyGenderFilter === opt.key
+                              ? 'bg-emerald-600 text-white shadow-2xs'
+                              : 'text-slate-600 hover:bg-stone-50'
+                          }`}
+                        >
+                          {t(opt.labelKey, opt.fallback)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
                 {/* Search Bars for Trade & City/Pincode + Available Only toggle */}
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                   <div className="md:col-span-6 relative">
@@ -1953,7 +2345,7 @@ export default function EmployerDashboard() {
                       type="text"
                       value={readyTradeSearch}
                       onChange={(e) => setReadyTradeSearch(e.target.value)}
-                      placeholder="Filter by trade, skill or worker name (e.g. Electrician, Plumber)..."
+                      placeholder={t('employer.filterReadyWorkersPlaceholder', 'Filter by trade, skill or worker name (e.g. Electrician, Plumber)...')}
                       className="w-full rounded-2xl border border-stone-200/80 bg-white py-2.5 pl-10 pr-4 text-xs sm:text-sm text-gray-800 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/10"
                     />
                   </div>
@@ -1962,7 +2354,7 @@ export default function EmployerDashboard() {
                       type="text"
                       value={readyCityFilter}
                       onChange={(e) => setReadyCityFilter(e.target.value)}
-                      placeholder="City or Pincode..."
+                      placeholder={t('employer.filterCityPincodePlaceholder', 'City or Pincode...')}
                       className="w-full rounded-2xl border border-stone-200/80 bg-white py-2.5 px-3.5 text-xs sm:text-sm text-gray-800 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/10"
                     />
                   </div>
@@ -2013,7 +2405,7 @@ export default function EmployerDashboard() {
                 ) : (
                   <EmptyState
                     icon={Zap}
-                    title="No workers available today matching filter"
+                    title={t('employer.noReadyWorkersMatch', 'No workers available today matching filter')}
                     description='Workers who toggle "Available Now" will immediately appear here for same-day hiring.'
                     className="rounded-xl border border-dashed border-slate-200/80 bg-white"
                   />
@@ -2110,7 +2502,7 @@ export default function EmployerDashboard() {
                     type="text"
                     value={studentSearch}
                     onChange={(e) => setStudentSearch(e.target.value)}
-                    placeholder="Search students by name, college, skills, or degree..."
+                    placeholder={t('employer.searchStudentsPlaceholder', 'Search students by name, college, skills, or degree...')}
                     className="w-full rounded-2xl border border-gray-300 bg-white py-2.5 pl-10 pr-4 text-xs sm:text-sm text-gray-800 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
                   />
                 </div>
@@ -2283,7 +2675,7 @@ export default function EmployerDashboard() {
                                 onClick={() => handleEndorseStudent(std._id)}
                                 disabled={endorsingStudentId === std._id}
                                 className="rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 text-xs font-semibold text-rose-700 transition flex items-center gap-1"
-                                title="Endorse student"
+                                title={t('employer.endorseStudent', 'Endorse student')}
                               >
                                 <Heart className="h-3.5 w-3.5" />
                                 <span>{(sp.endorsements || []).length}</span>
@@ -2317,7 +2709,7 @@ export default function EmployerDashboard() {
                 ) : (
                   <div className="flex min-h-[250px] flex-col items-center justify-center rounded-3xl border border-dashed border-gray-300 bg-white p-8 text-center">
                     <GraduationCap className="h-8 w-8 text-gray-300" />
-                    <p className="mt-2 text-sm font-semibold text-gray-700">No students found</p>
+                    <p className="mt-2 text-sm font-semibold text-gray-700">{t('employer.noStudentsFound', 'No students found')}</p>
                     <p className="text-xs text-gray-500">
                       Try clearing your search or skill filter to view more candidates.
                     </p>
@@ -2599,7 +2991,7 @@ export default function EmployerDashboard() {
                           setEditingCompanyName(name);
                         }}
                         label="Business / Company Name"
-                        placeholder="Search company (e.g. L&T, Infosys, Apex Ltd)..."
+                        placeholder={t('employer.companyPlaceholder', 'Search company (e.g. L&T, Infosys, Apex Ltd)...')}
                         allowFresher={false}
                         allowLocalBusiness={true}
                       />
@@ -2609,7 +3001,7 @@ export default function EmployerDashboard() {
                           onClick={() => setEditCompanyModalOpen(false)}
                           className="rounded-2xl border border-stone-200 bg-stone-100 px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-200 transition"
                         >
-                          Cancel
+                          {t('common.cancel', 'Cancel')}
                         </button>
                         <button
                           type="button"
@@ -2618,12 +3010,24 @@ export default function EmployerDashboard() {
                           className="flex items-center gap-1.5 rounded-2xl bg-emerald-700 px-5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 transition"
                         >
                           {savingCompany && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                          <span>Save Organization</span>
+                          <span>{t('employer.saveOrganization', 'Save Organization')}</span>
                         </button>
                       </div>
                     </div>
                   </div>
                 )}
+                <OfferNegotiationModal
+                  mode="counter"
+                  application={counterOfferApp}
+                  isOpen={Boolean(counterOfferApp)}
+                  onClose={() => setCounterOfferApp(null)}
+                  onSubmit={(payload) =>
+                    handleOfferDecision(payload.applicationId, {
+                      action: 'counter',
+                      ...payload.negotiation,
+                    })
+                  }
+                />
               </div>
     </SidebarLayout>
           );

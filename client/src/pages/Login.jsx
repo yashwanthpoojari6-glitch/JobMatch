@@ -98,7 +98,7 @@ export default function Login({ defaultMode = 'user' }) {
     setError('');
     const cleanEmail = resetEmail.trim().toLowerCase();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
-      setError('Please enter your registered Gmail / Email address.');
+      setError(t('auth.errors.enterRegisteredEmail', 'Please enter your registered Gmail / Email address.'));
       return;
     }
 
@@ -118,7 +118,7 @@ export default function Login({ defaultMode = 'user' }) {
         setResetCooldown(err.response.data.retryAfterSeconds);
         setResetStep('otp');
       }
-      setError(err.response?.data?.message || 'Failed to send password reset code.');
+      setError(err.response?.data?.message || t('auth.errors.resetSendFail', 'Failed to send password reset code.'));
     } finally {
       setResetBusy(false);
     }
@@ -129,7 +129,7 @@ export default function Login({ defaultMode = 'user' }) {
     if (resetBusy) return;
     setError('');
     if (!/^\d{6}$/.test(resetOtp)) {
-      setError('Please enter the 6-digit verification code.');
+      setError(t('auth.errors.enter6DigitOtp', 'Please enter the 6-digit verification code.'));
       return;
     }
 
@@ -145,7 +145,7 @@ export default function Login({ defaultMode = 'user' }) {
         setResetStep('newPassword');
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Invalid or expired verification code.');
+      setError(err.response?.data?.message || t('auth.errors.invalidOtp', 'Invalid or expired verification code.'));
     } finally {
       setResetBusy(false);
     }
@@ -157,11 +157,11 @@ export default function Login({ defaultMode = 'user' }) {
     setError('');
 
     if (newPassword.length < 6) {
-      setError('New password must be at least 6 characters.');
+      setError(t('auth.errors.newPasswordMin6Err', 'New password must be at least 6 characters.'));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError('Passwords do not match.');
+      setError(t('auth.errors.passwordsMismatch', 'Passwords do not match.'));
       return;
     }
 
@@ -174,10 +174,10 @@ export default function Login({ defaultMode = 'user' }) {
       if (res.data?.success) {
         setResetStep(null);
         setPassword('');
-        setNotice(res.data.message || 'Password updated successfully! Sign in with your new password.');
+        setNotice(res.data.message || t('auth.errors.resetSuccess', 'Password updated successfully! Sign in with your new password.'));
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to reset password. Please try again.');
+      setError(err.response?.data?.message || t('auth.errors.resetFail', 'Unable to reset password. Please try again.'));
     } finally {
       setResetBusy(false);
     }
@@ -198,7 +198,7 @@ export default function Login({ defaultMode = 'user' }) {
     setError('');
 
     if (!password.trim()) {
-      setError('Please enter your password.');
+      setError(t('auth.errors.enterPassword', 'Please enter your password.'));
       return;
     }
 
@@ -207,20 +207,20 @@ export default function Login({ defaultMode = 'user' }) {
     if (loginTab === 'mobile') {
       const cleanPhone = sanitizeIndianPhone(phone);
       if (!/^\d{10}$/.test(cleanPhone)) {
-        setError('Please enter a valid 10-digit mobile number.');
+        setError(t('auth.errors.invalidPhone', 'Please enter a valid 10-digit mobile number.'));
         return;
       }
       payload = { phone: cleanPhone, password };
     } else if (loginTab === 'email') {
       const cleanEmail = email.trim();
       if (!cleanEmail) {
-        setError('Please enter your Gmail / Email ID.');
+        setError(t('auth.errors.enterEmail', 'Please enter your Gmail / Email ID.'));
         return;
       }
       // Supports both standard email login and Master Admin email/username login
       if (cleanEmail.includes('@')) {
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail.toLowerCase())) {
-          setError('Please enter a valid email address (e.g. name@gmail.com).');
+          setError(t('auth.errors.invalidEmail', 'Please enter a valid email address (e.g. name@gmail.com).'));
           return;
         }
         payload = { email: cleanEmail.toLowerCase(), password };
@@ -231,7 +231,7 @@ export default function Login({ defaultMode = 'user' }) {
       // Master Admin Login tab
       const cleanAdmin = adminName.trim();
       if (!cleanAdmin) {
-        setError('Please enter your Admin Name or Email.');
+        setError(t('auth.errors.enterAdmin', 'Please enter your Admin Name or Email.'));
         return;
       }
       payload = cleanAdmin.includes('@')
@@ -247,9 +247,9 @@ export default function Login({ defaultMode = 'user' }) {
       navigateToDashboard(userData.role);
     } catch (err) {
       if (!err.response) {
-        setError('Cannot connect to backend. Please ensure the backend server is running.');
+        setError(t('auth.errors.backendUnavailable', 'Cannot connect to backend. Please ensure the backend server is running.'));
       } else {
-        setError(err.response.data?.message || 'Invalid credentials. Please check and try again.');
+        setError(err.response.data?.message || t('auth.errors.invalidCredentials', 'Invalid credentials. Please check and try again.'));
       }
     } finally {
       setLoading(false);
@@ -275,17 +275,17 @@ export default function Login({ defaultMode = 'user' }) {
       {/* Heading & Subtitle */}
       <h2 className="text-[22px] font-extrabold text-slate-900 tracking-tight mt-3.5">
         {resetStep
-          ? 'Reset Your Password'
+          ? t('auth.resetPasswordTitle', 'Reset Your Password')
           : loginTab === 'admin'
-            ? 'Admin Governance Sign In'
+            ? t('auth.adminGovernanceSignIn', 'Admin Governance Sign In')
             : t('auth.loginTitle', 'Welcome Back')}
       </h2>
       <p className="text-xs text-slate-500 mt-1 leading-relaxed">
         {resetStep
-          ? 'Verify your email with a 6-digit code and choose a new password.'
+          ? t('auth.resetPasswordSub', 'Verify your email with a 6-digit code and choose a new password.')
           : loginTab === 'admin'
-            ? 'Sign in with your Master Administrator credentials.'
-            : 'Sign in with your 10-digit mobile number or Gmail ID to enter your workspace.'}
+            ? t('auth.adminSignInSub', 'Sign in with your Master Administrator credentials.')
+            : t('auth.loginMethodSub', 'Sign in with your 10-digit mobile number or Gmail ID to enter your workspace.')}
       </p>
 
       {/* Success Notice Banner */}
@@ -310,7 +310,7 @@ export default function Login({ defaultMode = 'user' }) {
             <form onSubmit={handleSendResetOtp} className="space-y-4">
               <div>
                 <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 block">
-                  REGISTERED GMAIL / EMAIL ID
+                  {t('auth.registeredEmailLabel', 'REGISTERED GMAIL / EMAIL ID')}
                 </label>
                 <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3.5 transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/15">
                   <Mail className="w-4 h-4 text-slate-400 mr-2.5 shrink-0" />
@@ -320,7 +320,7 @@ export default function Login({ defaultMode = 'user' }) {
                     autoComplete="email"
                     value={resetEmail}
                     onChange={(e) => setResetEmail(e.target.value)}
-                    placeholder="e.g. name@gmail.com"
+                    placeholder={t('auth.enterEmail', 'e.g. name@gmail.com')}
                     required
                     autoFocus
                     className="w-full py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border-0 bg-transparent outline-none focus:outline-none focus:ring-0"
@@ -336,11 +336,11 @@ export default function Login({ defaultMode = 'user' }) {
                 {resetBusy ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Sending Reset Code…</span>
+                    <span>{t('auth.sendingResetCode', 'Sending Reset Code…')}</span>
                   </>
                 ) : (
                   <>
-                    <span>Send Reset Code</span>
+                    <span>{t('auth.sendResetCode', 'Send Reset Code')}</span>
                     <ArrowRight className="h-4 w-4" />
                   </>
                 )}
@@ -351,7 +351,7 @@ export default function Login({ defaultMode = 'user' }) {
           {resetStep === 'otp' && (
             <form onSubmit={handleVerifyResetOtp} className="space-y-4">
               <p className="text-xs text-slate-600 leading-relaxed">
-                Enter the 6-digit reset code sent to{' '}
+                {t('auth.enterResetOtpPrompt', 'Enter the 6-digit reset code sent to')}{' '}
                 <span className="inline-block font-bold text-slate-900 break-words max-w-full">
                   {resetEmail.trim().toLowerCase()}
                 </span>
@@ -370,10 +370,10 @@ export default function Login({ defaultMode = 'user' }) {
                   disabled={resetBusy}
                   className="font-medium text-slate-500 hover:text-slate-800"
                 >
-                  Change Email
+                  {t('auth.changeEmail', 'Change Email')}
                 </button>
                 {resetCooldown > 0 ? (
-                  <span className="font-medium text-slate-500">Resend code in {resetCooldown}s</span>
+                  <span className="font-medium text-slate-500">{t('auth.resendInSeconds', { seconds: resetCooldown, defaultValue: `Resend code in ${resetCooldown}s` })}</span>
                 ) : (
                   <button
                     type="button"
@@ -381,7 +381,7 @@ export default function Login({ defaultMode = 'user' }) {
                     disabled={resetBusy}
                     className="font-bold text-emerald-600 hover:text-emerald-700 hover:underline disabled:opacity-60"
                   >
-                    Resend Code
+                    {t('auth.resendCode', 'Resend Code')}
                   </button>
                 )}
               </div>
@@ -394,11 +394,11 @@ export default function Login({ defaultMode = 'user' }) {
                 {resetBusy ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Verifying…</span>
+                    <span>{t('auth.verifying', 'Verifying…')}</span>
                   </>
                 ) : (
                   <>
-                    <span>Verify Code</span>
+                    <span>{t('auth.verifyCode', 'Verify Code')}</span>
                     <ArrowRight className="h-4 w-4" />
                   </>
                 )}
@@ -410,7 +410,7 @@ export default function Login({ defaultMode = 'user' }) {
             <form onSubmit={handleSubmitNewPassword} className="space-y-3.5">
               <div>
                 <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 block">
-                  NEW PASSWORD (MIN 6 CHARACTERS)
+                  {t('auth.newPasswordLabel', 'NEW PASSWORD (MIN 6 CHARACTERS)')}
                 </label>
                 <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3.5 transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/15">
                   <Lock className="w-4 h-4 text-slate-400 mr-2.5 shrink-0" />
@@ -419,7 +419,7 @@ export default function Login({ defaultMode = 'user' }) {
                     type={showNewPassword ? 'text' : 'password'}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Enter new password"
+                    placeholder={t('auth.newPasswordPlaceholder', 'Enter new password')}
                     minLength={6}
                     required
                     autoFocus
@@ -431,14 +431,14 @@ export default function Login({ defaultMode = 'user' }) {
                     className="inline-flex items-center gap-1.5 pl-2.5 ml-1 text-xs font-medium text-slate-500 hover:text-slate-800 whitespace-nowrap shrink-0 transition"
                   >
                     {showNewPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                    <span>{showNewPassword ? 'Hide' : 'Show'}</span>
+                    <span>{showNewPassword ? t('common.hide', 'Hide') : t('common.show', 'Show')}</span>
                   </button>
                 </div>
               </div>
 
               <div>
                 <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 block">
-                  CONFIRM NEW PASSWORD
+                  {t('auth.confirmPasswordLabel', 'CONFIRM NEW PASSWORD')}
                 </label>
                 <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3.5 transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/15">
                   <Lock className="w-4 h-4 text-slate-400 mr-2.5 shrink-0" />
@@ -447,7 +447,7 @@ export default function Login({ defaultMode = 'user' }) {
                     type={showNewPassword ? 'text' : 'password'}
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Re-enter new password"
+                    placeholder={t('auth.confirmPasswordPlaceholder', 'Re-enter new password')}
                     minLength={6}
                     required
                     className="w-full py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border-0 bg-transparent outline-none focus:outline-none focus:ring-0"
@@ -463,11 +463,11 @@ export default function Login({ defaultMode = 'user' }) {
                 {resetBusy ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Updating Password…</span>
+                    <span>{t('auth.updatingPassword', 'Updating Password…')}</span>
                   </>
                 ) : (
                   <>
-                    <span>Update Password</span>
+                    <span>{t('auth.updatePassword', 'Update Password')}</span>
                     <ArrowRight className="h-4 w-4" />
                   </>
                 )}
@@ -484,7 +484,7 @@ export default function Login({ defaultMode = 'user' }) {
             className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 pt-1 transition"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Back to Sign In</span>
+            <span>{t('auth.backToSignIn', 'Back to Sign In')}</span>
           </button>
         </div>
       ) : (
@@ -505,7 +505,7 @@ export default function Login({ defaultMode = 'user' }) {
             }`}
           >
             <Smartphone className={`h-3.5 w-3.5 shrink-0 ${loginTab === 'mobile' ? 'text-emerald-600' : 'text-slate-400'}`} />
-            <span>Mobile Number</span>
+            <span className="truncate">{t('auth.mobileMethod', 'Mobile Number')}</span>
           </button>
           <button
             type="button"
@@ -535,7 +535,7 @@ export default function Login({ defaultMode = 'user' }) {
             <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3.5 transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/15">
               <div className="flex items-center gap-1.5 border-r border-slate-200 pr-2.5 mr-3 py-1 text-xs font-semibold text-slate-700 shrink-0 select-none">
                 <IndiaFlagIcon />
-                <span>IN +91</span>
+                <span>{t('common.phonePrefix', 'IN +91')}</span>
               </div>
               <input
                 data-bare-input="true"
@@ -553,7 +553,7 @@ export default function Login({ defaultMode = 'user' }) {
               <Phone className="w-4 h-4 text-slate-400 ml-2.5 shrink-0" />
             </div>
             <div className="flex items-center justify-between text-xs text-slate-500 mt-1.5">
-              <span>Strictly 10 digits without country code</span>
+              <span>{t('auth.strictly10Digits', 'Strictly 10 digits without country code')}</span>
               <span className={phone.length === 10 ? 'text-emerald-600 font-bold' : ''}>
                 {phone.length}/10
               </span>
@@ -586,7 +586,7 @@ export default function Login({ defaultMode = 'user' }) {
         {loginTab === 'admin' && (
           <div>
             <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 block">
-              ADMIN USERNAME OR EMAIL
+              {t('auth.adminUsernameEmail', 'ADMIN USERNAME OR EMAIL')}
             </label>
             <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3.5 transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/15">
               <UserIcon className="w-4 h-4 text-slate-400 mr-2.5 shrink-0" />
@@ -595,7 +595,7 @@ export default function Login({ defaultMode = 'user' }) {
                 type="text"
                 value={adminName}
                 onChange={(e) => setAdminName(e.target.value)}
-                placeholder="e.g. MasterAdmin"
+                placeholder={t('auth.adminPlaceholder', 'e.g. MasterAdmin')}
                 required
                 autoFocus
                 className="w-full py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border-0 bg-transparent outline-none focus:outline-none focus:ring-0"
@@ -616,7 +616,7 @@ export default function Login({ defaultMode = 'user' }) {
                 onClick={openForgotPassword}
                 className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 hover:underline transition"
               >
-                Forgot password?
+                {t('auth.forgotPassword', 'Forgot password?')}
               </button>
             )}
           </div>
@@ -637,7 +637,7 @@ export default function Login({ defaultMode = 'user' }) {
               className="inline-flex items-center gap-1.5 pl-2.5 ml-1 text-xs font-medium text-slate-500 hover:text-slate-800 whitespace-nowrap shrink-0 transition"
             >
               {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              <span>{showPassword ? 'Hide' : 'Show'}</span>
+              <span>{showPassword ? t('common.hide', 'Hide') : t('common.show', 'Show')}</span>
             </button>
           </div>
         </div>
@@ -651,11 +651,11 @@ export default function Login({ defaultMode = 'user' }) {
           {loading ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span>{wakingServer ? 'Waking up server...' : 'Signing in...'}</span>
+              <span>{wakingServer ? t('auth.wakingServer', 'Waking up server...') : t('auth.signingIn', 'Signing in...')}</span>
             </>
           ) : (
             <>
-              <span>{loginTab === 'admin' ? 'Sign In as Admin' : 'Sign In to JobMatch'}</span>
+              <span>{loginTab === 'admin' ? t('auth.signInAsAdmin', 'Sign In as Admin') : t('auth.signInJobMatch', 'Sign In to JobMatch')}</span>
               <ArrowRight className="h-4 w-4" />
             </>
           )}
@@ -667,7 +667,7 @@ export default function Login({ defaultMode = 'user' }) {
         <div>
           {t('auth.noAccount', "Don't have an account?")}{' '}
           <Link to="/register" className="font-bold text-[#16A34A] hover:text-[#15803D] hover:underline">
-            Create account
+            {t('auth.createAccountLink', 'Create account')}
           </Link>
         </div>
 
@@ -681,7 +681,7 @@ export default function Login({ defaultMode = 'user' }) {
           className="inline-flex items-center justify-center gap-1 text-[11px] font-medium text-slate-400 hover:text-slate-700 transition"
         >
           <ShieldCheck className="h-3 w-3" />
-          <span>{loginTab === 'admin' ? 'Back to User Sign In' : t('auth.adminAccess', 'Admin Access')}</span>
+          <span>{loginTab === 'admin' ? t('auth.backToUserSignIn', 'Back to User Sign In') : t('auth.adminAccess', 'Admin Access')}</span>
         </button>
       </div>
         </>
@@ -689,7 +689,7 @@ export default function Login({ defaultMode = 'user' }) {
 
       {/* Hairline Security Micro-Line */}
       <div className="border-t border-slate-100 mt-4 pt-3.5 text-center text-[10px] text-slate-400">
-        Secure 256-bit SSL • Verified Local &amp; Skill Hiring Network • Terms &amp; Privacy
+        {t('auth.securityMicroLine', 'Secure 256-bit SSL • Verified Local & Skill Hiring Network • Terms & Privacy')}
       </div>
     </AuthSplitLayout>
   );

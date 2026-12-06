@@ -319,7 +319,7 @@ export default function PerformanceScorecardModal({
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition"
                 >
                   <FileText className="h-3.5 w-3.5 text-rose-600" />
-                  <span>View Resume</span>
+                  <span>{t('scorecard.viewResume', 'View Resume')}</span>
                 </a>
               )}
               {candidate?._id && !isSelf && candidate.role !== 'admin' && (
@@ -353,7 +353,7 @@ export default function PerformanceScorecardModal({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close modal"
+                aria-label={t('scorecard.closeModal', 'Close modal')}
                 className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition shrink-0"
               >
                 <X className="h-5 w-5" />
@@ -722,7 +722,7 @@ export default function PerformanceScorecardModal({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-700">
                         <GraduationCap className="h-4 w-4 text-[#16A34A]" />
-                        <span>Academic & Verified Coding Proof</span>
+                        <span>{t('scorecard.academicVerifiedProof', 'Academic & Verified Coding Proof')}</span>
                       </div>
                       {summary.availability && (
                         <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-[#15803D]">
@@ -734,7 +734,7 @@ export default function PerformanceScorecardModal({
                     {(summary.college || summary.degree) && (
                       <div className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-3 text-xs">
                         <div className="font-bold text-slate-900">
-                          {summary.college || 'University Student'}
+                          {summary.college || t('scorecard.universityStudent', 'University Student')}
                         </div>
                         <div className="text-slate-500 mt-0.5">
                           {[summary.degree, summary.specialization, summary.graduationYear]
@@ -923,7 +923,7 @@ export default function PerformanceScorecardModal({
                     className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] px-3 py-1.5 text-xs font-bold text-white transition shadow-2xs"
                   >
                     <Phone className="h-3.5 w-3.5" />
-                    <span>Call ({phoneInfo.clean10})</span>
+                    <span>{t('common.call', 'Call')} ({phoneInfo.clean10})</span>
                   </a>
                 )}
                 {waHref && (
@@ -934,7 +934,7 @@ export default function PerformanceScorecardModal({
                     className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-1.5 text-xs font-bold text-[#15803D] transition"
                   >
                     <MessageCircle className="h-3.5 w-3.5 text-[#16A34A]" />
-                    <span>WhatsApp</span>
+                    <span>{t('scorecard.whatsappBtn', 'WhatsApp')}</span>
                   </a>
                 )}
                 {gmailHref && (
@@ -945,13 +945,13 @@ export default function PerformanceScorecardModal({
                     className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition"
                   >
                     <Mail className="h-3.5 w-3.5 text-rose-500" />
-                    <span>Gmail</span>
+                    <span>{t('scorecard.gmailBtn', 'Gmail')}</span>
                   </a>
                 )}
               </div>
             ) : (
               <div className="text-[11px] font-medium text-slate-400">
-                Read-only preview — employers see this exact verified dossier.
+                {t('scorecard.readOnlyDossier', 'Read-only preview — employers see this exact verified dossier.')}
               </div>
             )}
 

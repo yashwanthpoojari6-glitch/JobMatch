@@ -28,6 +28,16 @@ const {
   getFollowStatus,
 } = require('../utils/privacyHelpers');
 const { createAndEmitNotification } = require('../utils/notificationHelpers');
+const { hasActiveSafetyReport } = require('../utils/safetyHelpers');
+const {
+  CATEGORY_GROUP_IDS,
+  WORK_FORMATS,
+  PREFERRED_SHIFT_TIMES,
+  PUBLIC_GENDERS,
+  inferCategoryGroup,
+  getGroupMatchRegex,
+  getPublicGender,
+} = require('../utils/tradeCategories');
 const User = require('../models/User');
 const Application = require('../models/Application');
 const UrgentShift = require('../models/UrgentShift');
@@ -84,6 +94,9 @@ router.put('/profile', protect, authorize('worker'), async (req, res) => {
       availableToday,
       previousCompany,
       companyIndustry,
+      preferredWorkFormats,
+      preferredShiftTime,
+      categoryGroup,
     } = req.body;
     // Accept `track` / `trades` aliases used by the new My Profile form
     const workerType = rawWorkerType !== undefined ? rawWorkerType : track;
@@ -165,6 +178,20 @@ router.put('/profile', protect, authorize('worker'), async (req, res) => {
     }
     if (req.body.pincode !== undefined) {
       user.workerProfile.pincode = String(req.body.pincode || '').trim().slice(0, 10);
+    }
+    if (preferredWorkFormats !== undefined) {
+      const list = Array.isArray(preferredWorkFormats) ? preferredWorkFormats : [];
+      user.workerProfile.preferredWorkFormats = Array.from(
+        new Set(list.filter((fmt) => WORK_FORMATS.includes(fmt)))
+      );
+    }
+    if (preferredShiftTime !== undefined && PREFERRED_SHIFT_TIMES.includes(preferredShiftTime)) {
+      user.workerProfile.preferredShiftTime = preferredShiftTime;
+    }
+    if (categoryGroup !== undefined && CATEGORY_GROUP_IDS.includes(categoryGroup)) {
+      user.workerProfile.categoryGroup = categoryGroup;
+    } else if (user.workerProfile.localTrades?.length > 0 && (!user.workerProfile.categoryGroup || user.workerProfile.categoryGroup === 'other')) {
+      user.workerProfile.categoryGroup = inferCategoryGroup(user.workerProfile.localTrades[0]);
     }
     user.workerProfile.reliabilityScore = computeWorkerReliabilityScore(user.workerProfile);
 
@@ -572,7 +599,22 @@ router.delete('/work-samples/:sampleId', protect, authorize('worker'), async (re
 // =============================================================================
 router.get('/nearby', protect, async (req, res) => {
   try {
-    const { trade, skill, track, city, pincode, availableOnly, lat, lng, radiusKm, limit } = req.query;
+    const {
+      trade,
+      skill,
+      track,
+      city,
+      pincode,
+      availableOnly,
+      lat,
+      lng,
+      radiusKm,
+      limit,
+      categoryGroup,
+      workFormat,
+      preferredShiftTime,
+      gender,
+    } = req.query;
 
     const filter = {
       role: 'worker',
@@ -603,9 +645,36 @@ router.get('/nearby', protect, async (req, res) => {
           { 'workerProfile.rateCard.secondaryTrades': { $regex: regex } },
           { 'workerProfile.localTrades': { $regex: regex } },
           { 'workerProfile.skills': { $regex: regex } },
+          { tradeCategory: { $regex: regex } },
           { name: { $regex: regex } },
         ],
       });
+    }
+
+    if (categoryGroup && CATEGORY_GROUP_IDS.includes(categoryGroup) && categoryGroup !== 'other') {
+      const groupRegex = getGroupMatchRegex(categoryGroup);
+      const groupOr = [{ 'workerProfile.categoryGroup': categoryGroup }];
+      if (groupRegex) {
+        groupOr.push(
+          { tradeCategory: { $regex: groupRegex } },
+          { 'workerProfile.rateCard.primaryTrade': { $regex: groupRegex } },
+          { 'workerProfile.localTrades': { $regex: groupRegex } },
+          { 'workerProfile.skills': { $regex: groupRegex } }
+        );
+      }
+      andConditions.push({ $or: groupOr });
+    }
+
+    if (workFormat && WORK_FORMATS.includes(workFormat)) {
+      andConditions.push({ 'workerProfile.preferredWorkFormats': workFormat });
+    }
+
+    if (preferredShiftTime && PREFERRED_SHIFT_TIMES.includes(preferredShiftTime) && preferredShiftTime !== 'any') {
+      andConditions.push({ 'workerProfile.preferredShiftTime': preferredShiftTime });
+    }
+
+    if (gender && PUBLIC_GENDERS.includes(gender)) {
+      andConditions.push({ gender });
     }
 
     if (city && city.trim()) {
@@ -646,7 +715,7 @@ router.get('/nearby', protect, async (req, res) => {
     const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 40));
     const rawWorkers = await User.find(filter)
       .select(
-        'name phone email bio avatarUrl city pincode isAvailableNow isPrivate isPrivateAccount dmPrivacy followers followRequests followRequestsReceived location locationLabel preferences workerProfile createdAt'
+        'name role gender phone email bio avatarUrl city pincode isAvailableNow isPrivate isPrivateAccount dmPrivacy followers followRequests followRequestsReceived location locationLabel preferences workerProfile createdAt'
       )
       .limit(limitNum)
       .lean();
@@ -678,6 +747,7 @@ router.get('/nearby', protect, async (req, res) => {
           _id: w._id,
           name: w.name,
           role: 'worker',
+          gender: null,
           avatarUrl: w.avatarUrl || '',
           isAvailableNow: isAvail,
           isPrivate: true,
@@ -729,6 +799,8 @@ router.get('/nearby', protect, async (req, res) => {
 
       return {
         ...w,
+        role: w.role || 'worker',
+        gender: getPublicGender(w),
         isAvailableNow: isAvail,
         isPrivate: isPrivAccount,
         isPrivateAccount: isPrivAccount,
@@ -751,6 +823,9 @@ router.get('/nearby', protect, async (req, res) => {
         experienceYears: effectiveRc.experienceYears,
         primaryTrade: effectiveRc.primaryTrade,
         rateNegotiable: effectiveRc.rateNegotiable,
+        preferredWorkFormats: Array.isArray(wp.preferredWorkFormats) ? wp.preferredWorkFormats : [],
+        preferredShiftTime: wp.preferredShiftTime || 'any',
+        categoryGroup: wp.categoryGroup || inferCategoryGroup(effectiveRc.primaryTrade || wp.localTrades?.[0]),
         voiceIntroUrl: w.voiceIntroUrl || wp.voiceIntroUrl || '',
         voiceIntroDuration: Number(w.voiceIntroDuration || wp.voiceIntroDuration || 0),
         workSamples: getEffectiveWorkSamples(wp),
@@ -1195,6 +1270,18 @@ router.post('/:workerId/endorse', protect, authorize('employer', 'admin'), async
     const worker = await User.findOne({ _id: workerId, role: 'worker', status: 'active' });
     if (!worker) {
       return res.status(404).json({ success: false, message: 'Worker not found.' });
+    }
+
+    // Anti-Retaliation Guard
+    if (req.user.role === 'employer') {
+      const hasReport = await hasActiveSafetyReport(worker._id, req.user._id);
+      if (hasReport) {
+        return res.status(403).json({
+          success: false,
+          message:
+            'Action blocked by Two-Way Safety Anti-Retaliation Lock while a safety report is under review.',
+        });
+      }
     }
     if (!worker.workerProfile) worker.workerProfile = {};
     if (!worker.workerProfile.endorsements) worker.workerProfile.endorsements = {};

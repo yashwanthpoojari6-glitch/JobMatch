@@ -1,8 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import API from '../../api/axios';
 import { useSocket } from '../../context/SocketContext';
 import { WORKER_TRADE_CATEGORIES } from '../../constants/workerTradeCategories';
+import {
+  CATEGORY_GROUPS,
+  WORK_FORMAT_OPTIONS,
+  PREFERRED_SHIFT_TIME_OPTIONS,
+} from '../../constants/tradeCategories';
+import { useTranslatedTrade } from '../../i18n/tradeTranslator';
 import { reverseGeocodeCoords, getShortCity } from '../../utils/locationFormat';
 import { toTitleCase } from '../../utils/textFormat';
 import {
@@ -16,6 +23,8 @@ import {
 } from 'lucide-react';
 
 export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
+  const { t } = useTranslation();
+  const translateTrade = useTranslatedTrade();
   const socketCtx = useSocket();
   const setUrgentShiftAlerts = socketCtx?.setUrgentShiftAlerts;
 
@@ -36,6 +45,14 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
       user?.workerProfile?.rateCard?.primaryTrade ||
       user?.workerProfile?.localTrades?.[0] ||
       WORKER_TRADE_CATEGORIES[0]
+  );
+  const [preferredWorkFormats, setPreferredWorkFormats] = useState(() =>
+    Array.isArray(user?.workerProfile?.preferredWorkFormats)
+      ? user.workerProfile.preferredWorkFormats
+      : []
+  );
+  const [preferredShiftTime, setPreferredShiftTime] = useState(
+    user?.workerProfile?.preferredShiftTime || 'any'
   );
   const [showManualFallback, setShowManualFallback] = useState(false);
   const [gpsErrorMsg, setGpsErrorMsg] = useState('');
@@ -80,6 +97,8 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
         city: effectiveCity,
         pincode: pincodeInput.trim(),
         tradeCategory,
+        preferredWorkFormats,
+        preferredShiftTime,
       };
       if (resolvedLabel) {
         payload.locationLabel = resolvedLabel;
@@ -105,7 +124,7 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
     } catch (err) {
       onNotify?.(
         'error',
-        err.response?.data?.message || 'Failed to sync Live Shift Radar status.'
+        err.response?.data?.message || t('workerEco.syncRadarError', 'Failed to sync Live Shift Radar status.')
       );
     } finally {
       setSaving(false);
@@ -134,14 +153,14 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
         () => {
           setSaving(false);
           setGpsErrorMsg(
-            'GPS permission denied. Enter your City, Pincode & Trade below to join Live Radar.'
+            t('workerEco.gpsDeniedFallback', 'GPS permission denied. Enter your City, Pincode & Trade below to join Live Radar.')
           );
           setShowManualFallback(true);
         },
         { enableHighAccuracy: true, timeout: 8000 }
       );
     } else {
-      setGpsErrorMsg('GPS unavailable. Confirm your City, Pincode & Trade below to go live.');
+      setGpsErrorMsg(t('workerEco.gpsUnavailableFallback', 'GPS unavailable. Confirm your City, Pincode & Trade below to go live.'));
       setShowManualFallback(true);
     }
   };
@@ -149,7 +168,7 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
   const handleManualSubmit = async (e) => {
     e.preventDefault();
     if (!cityInput.trim() && !pincodeInput.trim()) {
-      onNotify?.('error', 'Please enter your City or Pincode so nearby employers can reach you.');
+      onNotify?.('error', t('workerEco.cityPincodeReq', 'Please enter your City or Pincode so nearby employers can reach you.'));
       return;
     }
     await sendRadarAvailability(true);
@@ -178,7 +197,7 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
             disabled={saving}
             role="switch"
             aria-checked={isAvailableNow}
-            aria-label="Available for Work Today"
+            aria-label={t('workerEco.availableTodayTitle', 'Available for Work Today')}
             className={`relative inline-flex h-8 w-14 shrink-0 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:opacity-60 ${
               isAvailableNow ? 'bg-emerald-600' : 'bg-slate-300'
             }`}
@@ -194,7 +213,7 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-1.5">
                 <Radio className={`h-4 w-4 shrink-0 ${isAvailableNow ? 'text-emerald-600' : 'text-slate-400'}`} />
-                <span>Available for Work Today</span>
+                <span>{t('workerEco.availableTodayTitle', 'Available for Work Today')}</span>
               </h2>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
                 <span
@@ -202,11 +221,11 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
                     isAvailableNow ? 'bg-emerald-500' : 'bg-slate-400'
                   }`}
                 />
-                {isAvailableNow ? 'Live Shift Radar ON' : 'Radar Offline'}
+                {isAvailableNow ? t('workerEco.radarOn', 'Live Shift Radar ON') : t('workerEco.radarOffline', 'Radar Offline')}
               </span>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Turn ON to appear on nearby Employer Live Radars and receive real-time Urgent Shift alerts.
+              {t('workerEco.radarBarDesc', 'Turn ON to appear on nearby Employer Live Radars and receive real-time Urgent Shift alerts.')}
             </p>
           </div>
         </div>
@@ -221,7 +240,7 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
             <span className="truncate">
               {cityInput || pincodeInput
                 ? [toTitleCase(cityInput), pincodeInput].filter(Boolean).join(' • ')
-                : 'Set Area & Trade'}
+                : t('workerEco.setAreaTrade', 'Set Area & Trade')}
             </span>
           </button>
 
@@ -234,7 +253,7 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
                 className="inline-flex min-h-[42px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
               >
                 <Zap className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                <span>Work Pass</span>
+                <span>{t('workerEco.workPassShort', 'Work Pass')}</span>
                 <ExternalLink className="h-3 w-3 text-slate-400 shrink-0" />
               </Link>
               <a
@@ -244,7 +263,7 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
                 className="inline-flex min-h-[42px] sm:min-h-0 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition"
               >
                 <Share2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                <span>WhatsApp Share</span>
+                <span>{t('workerEco.whatsappShare', 'WhatsApp Share')}</span>
               </a>
             </>
           )}
@@ -265,14 +284,14 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
               type="text"
               value={cityInput}
               onChange={(e) => setCityInput(e.target.value)}
-              placeholder="City (e.g. Bengaluru)"
+              placeholder={t('workerEco.cityPlaceholder', 'City (e.g. Bengaluru)')}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:bg-white focus:border-emerald-600"
             />
             <input
               type="text"
               value={pincodeInput}
               onChange={(e) => setPincodeInput(e.target.value)}
-              placeholder="Pincode (e.g. 560038)"
+              placeholder={t('workerEco.pincodeExamplePlaceholder', 'Pincode (e.g. 560038)')}
               maxLength={10}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:bg-white focus:border-emerald-600"
             />
@@ -281,12 +300,21 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
               onChange={(e) => setTradeCategory(e.target.value)}
               className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:bg-white focus:border-emerald-600"
             >
-              <option value="General">General</option>
-              {WORKER_TRADE_CATEGORIES.map((tag) => (
-                <option key={tag} value={tag}>
-                  {tag}
-                </option>
+              <option value="General">{t('workerEco.generalOption', 'General')}</option>
+              {CATEGORY_GROUPS.map((grp) => (
+                <optgroup key={grp.id} label={t(grp.labelKey, grp.fallbackLabel)}>
+                  {grp.trades.map((tag) => (
+                    <option key={tag} value={tag}>
+                      {translateTrade(tag)}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
+              {tradeCategory &&
+                tradeCategory !== 'General' &&
+                !WORKER_TRADE_CATEGORIES.includes(tradeCategory) && (
+                  <option value={tradeCategory}>{translateTrade(tradeCategory)}</option>
+                )}
             </select>
             <button
               type="submit"
@@ -298,8 +326,56 @@ export default function WorkerAvailabilityBar({ user, updateUser, onNotify }) {
               ) : (
                 <Navigation className="h-3.5 w-3.5" />
               )}
-              <span>{isAvailableNow ? 'Update Radar Area' : 'Go Live on Radar'}</span>
+              <span>{isAvailableNow ? t('workerEco.updateRadarArea', 'Update Radar Area') : t('workerEco.goLiveOnRadar', 'Go Live on Radar')}</span>
             </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-slate-100">
+            <div>
+              <span className="block text-[11px] font-bold text-slate-600 mb-1">
+                {t('inclusive.labels.preferredWorkFormats', 'Preferred Work Formats')}
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {WORK_FORMAT_OPTIONS.map((fmt) => {
+                  const active = preferredWorkFormats.includes(fmt.key);
+                  return (
+                    <button
+                      key={fmt.key}
+                      type="button"
+                      onClick={() =>
+                        setPreferredWorkFormats((prev) =>
+                          prev.includes(fmt.key) ? prev.filter((k) => k !== fmt.key) : [...prev, fmt.key]
+                        )
+                      }
+                      className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                        active
+                          ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                          : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-white'
+                      }`}
+                    >
+                      {t(fmt.shortKey, fmt.fallback)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                {t('inclusive.labels.preferredShiftTime', 'Preferred Working Hours')}
+              </label>
+              <select
+                value={preferredShiftTime}
+                onChange={(e) => setPreferredShiftTime(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:bg-white focus:border-emerald-600"
+              >
+                {PREFERRED_SHIFT_TIME_OPTIONS.map((opt) => (
+                  <option key={opt.key} value={opt.key}>
+                    {t(opt.labelKey, opt.fallback)}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </form>
       )}

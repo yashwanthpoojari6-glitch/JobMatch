@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import API from '../api/axios';
 import AuthSplitLayout from '../components/AuthSplitLayout';
 import OtpInput from '../components/OtpInput';
+import { GENDER_OPTIONS } from '../constants/tradeCategories';
 import {
   User as UserIcon,
   Phone,
@@ -55,6 +56,7 @@ export default function Register() {
 
   // Minimal 4-field onboarding state + Role Switcher
   const [role, setRole] = useState('worker');
+  const [gender, setGender] = useState('prefer_not_to_say');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
@@ -80,16 +82,16 @@ export default function Register() {
     const cleanEmail = email.trim().toLowerCase();
 
     if (!cleanName || cleanName.length < 2) {
-      return { err: 'Please enter your full name (at least 2 characters).' };
+      return { err: t('auth.errors.fullNameMin2', 'Please enter your full name (at least 2 characters).') };
     }
     if (!INDIAN_MOBILE_REGEX.test(cleanPhone)) {
-      return { err: 'Please enter a valid 10-digit Indian mobile number starting with 6–9.' };
+      return { err: t('auth.errors.invalidPhoneIndia', 'Please enter a valid 10-digit Indian mobile number starting with 6–9.') };
     }
     if (!EMAIL_REGEX.test(cleanEmail)) {
-      return { err: 'Please enter a valid Gmail / Email address (e.g. name@gmail.com).' };
+      return { err: t('auth.errors.invalidEmail', 'Please enter a valid Gmail / Email address (e.g. name@gmail.com).') };
     }
     if (password.length < 6) {
-      return { err: 'Password must be at least 6 characters.' };
+      return { err: t('auth.errors.passwordMin6Err', 'Password must be at least 6 characters.') };
     }
     return { cleanName, cleanPhone, cleanEmail };
   };
@@ -119,13 +121,13 @@ export default function Register() {
       }
     } catch (err) {
       if (!err.response) {
-        setError('Cannot connect to backend. Please ensure the backend server is running.');
+        setError(t('auth.errors.backendUnavailable', 'Cannot connect to backend. Please ensure the backend server is running.'));
       } else {
         if (err.response.data?.retryAfterSeconds) {
           setCooldown(err.response.data.retryAfterSeconds);
           setStep('otp');
         }
-        setError(err.response.data?.message || 'Failed to send verification code.');
+        setError(err.response.data?.message || t('auth.errors.sendOtpFail', 'Failed to send verification code.'));
       }
     } finally {
       setSendingOtp(false);
@@ -145,7 +147,7 @@ export default function Register() {
     }
 
     if (!/^\d{6}$/.test(otpCode)) {
-      setError('Please enter the 6-digit verification code sent to your email.');
+      setError(t('auth.errors.enter6DigitEmailOtp', 'Please enter the 6-digit verification code sent to your email.'));
       return;
     }
 
@@ -158,12 +160,13 @@ export default function Register() {
       });
       const verificationToken = verifyRes.data?.verificationToken;
       if (!verificationToken) {
-        setError('Email verification failed. Please try again.');
+        setError(t('auth.errors.emailVerifyFail', 'Email verification failed. Please try again.'));
         return;
       }
 
       const regRes = await API.post('/auth/register', {
         role,
+        gender,
         name: validated.cleanName,
         phone: validated.cleanPhone,
         email: validated.cleanEmail,
@@ -183,9 +186,9 @@ export default function Register() {
       navigate(dashboards[role] || '/');
     } catch (err) {
       if (!err.response) {
-        setError('Cannot connect to backend. Please ensure the backend server is running.');
+        setError(t('auth.errors.backendUnavailable', 'Cannot connect to backend. Please ensure the backend server is running.'));
       } else {
-        setError(err.response.data?.message || 'Verification or registration failed. Please try again.');
+        setError(err.response.data?.message || t('auth.errors.regFail', 'Verification or registration failed. Please try again.'));
       }
     } finally {
       setVerifying(false);
@@ -266,7 +269,7 @@ export default function Register() {
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Ramesh Kumar"
+                  placeholder={t('auth.namePlaceholder', 'e.g. Ramesh Kumar')}
                   required
                   autoFocus
                   className="w-full py-2.5 text-sm text-slate-900 placeholder:text-slate-400 border-0 bg-transparent outline-none focus:outline-none focus:ring-0"
@@ -282,7 +285,7 @@ export default function Register() {
               <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3.5 transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/15">
                 <div className="flex items-center gap-1.5 border-r border-slate-200 pr-2.5 mr-3 py-1 text-xs font-semibold text-slate-700 shrink-0 select-none">
                   <IndiaFlagIcon />
-                  <span>IN +91</span>
+                  <span>{t('common.phonePrefix', 'IN +91')}</span>
                 </div>
                 <input
                   data-bare-input="true"
@@ -299,7 +302,7 @@ export default function Register() {
                 <Phone className="w-4 h-4 text-slate-400 ml-2.5 shrink-0" />
               </div>
               <div className="flex items-center justify-between text-xs text-slate-500 mt-1.5">
-                <span>Strictly 10 digits without country code</span>
+                <span>{t('auth.strictly10Digits', 'Strictly 10 digits without country code')}</span>
                 <span className={phone.length === 10 ? 'text-emerald-600 font-bold' : ''}>
                   {phone.length}/10
                 </span>
@@ -349,8 +352,31 @@ export default function Register() {
                   className="inline-flex items-center gap-1.5 pl-2.5 ml-1 text-xs font-medium text-slate-500 hover:text-slate-800 whitespace-nowrap shrink-0 transition"
                 >
                   {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                  <span>{showPassword ? 'Hide' : 'Show'}</span>
+                  <span>{showPassword ? t('common.hide', 'Hide') : t('common.show', 'Show')}</span>
                 </button>
+              </div>
+            </div>
+
+            {/* 5. Gender (Optional 1-row pill selector) */}
+            <div>
+              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5 block">
+                {t('gender.label', 'Gender (Optional)')}
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {GENDER_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => setGender(opt.key)}
+                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
+                      gender === opt.key
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800 shadow-2xs'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {t(opt.labelKey, opt.fallback)}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -363,11 +389,11 @@ export default function Register() {
               {sendingOtp ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Sending Verification Code…</span>
+                  <span>{t('auth.sendingVerificationCode', 'Sending Verification Code…')}</span>
                 </>
               ) : (
                 <>
-                  <span>Send Verification Code</span>
+                  <span>{t('auth.sendVerificationCode', 'Send Verification Code')}</span>
                   <ArrowRight className="h-4 w-4" />
                 </>
               )}
@@ -379,10 +405,10 @@ export default function Register() {
           <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-1">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
               <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-              <span>Email Verification Required</span>
+              <span>{t('auth.otpRequiredTitle', 'Email Verification Required')}</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Enter the 6-digit code sent to{' '}
+              {t('auth.otpPrompt', 'Enter the 6-digit code sent to')}{' '}
               <span className="inline-block font-bold text-slate-900 break-words max-w-full">
                 {email.trim().toLowerCase()}
               </span>
@@ -391,7 +417,7 @@ export default function Register() {
 
           <div>
             <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-2 block">
-              6-DIGIT VERIFICATION CODE
+              {t('auth.otpCodeLabel', '6-DIGIT VERIFICATION CODE')}
             </label>
             <OtpInput value={otpCode} onChange={setOtpCode} disabled={verifying} />
           </div>
@@ -408,11 +434,11 @@ export default function Register() {
               className="inline-flex items-center gap-1 font-medium text-slate-500 hover:text-slate-800 transition"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Edit Email</span>
+              <span>{t('auth.editEmail', 'Edit Email')}</span>
             </button>
 
             {cooldown > 0 ? (
-              <span className="font-medium text-slate-500">Resend code in {cooldown}s</span>
+              <span className="font-medium text-slate-500">{t('auth.resendInSeconds', { seconds: cooldown, defaultValue: `Resend code in ${cooldown}s` })}</span>
             ) : (
               <button
                 type="button"
@@ -420,7 +446,7 @@ export default function Register() {
                 disabled={sendingOtp || verifying}
                 className="font-bold text-emerald-600 hover:text-emerald-700 hover:underline disabled:opacity-60"
               >
-                {sendingOtp ? 'Sending…' : 'Resend Code'}
+                {sendingOtp ? t('auth.sendingShort', 'Sending…') : t('auth.resendCode', 'Resend Code')}
               </button>
             )}
           </div>
@@ -437,7 +463,7 @@ export default function Register() {
               </>
             ) : (
               <>
-                <span>Verify &amp; Create Account</span>
+                <span>{t('auth.verifyAndCreateAccount', 'Verify & Create Account')}</span>
                 <ArrowRight className="h-4 w-4" />
               </>
             )}
@@ -455,7 +481,7 @@ export default function Register() {
 
       {/* Hairline Security Micro-Line */}
       <div className="border-t border-slate-100 mt-4 pt-3.5 text-center text-[10px] text-slate-400">
-        Secure 256-bit SSL • Verified Local &amp; Skill Hiring Network • Terms &amp; Privacy
+        {t('auth.securityMicroLine', 'Secure 256-bit SSL • Verified Local & Skill Hiring Network • Terms & Privacy')}
       </div>
     </AuthSplitLayout>
   );

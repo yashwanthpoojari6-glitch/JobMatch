@@ -8,6 +8,10 @@ import LocationGpsField from './LocationGpsField';
 import ProfileAvatarUploader from './ProfileAvatarUploader';
 import DmPrivacyCard from './DmPrivacyCard';
 import {
+  EMPLOYER_HOUSEHOLD_OPTIONS,
+  GENDER_OPTIONS,
+} from '../../constants/tradeCategories';
+import {
   User as UserIcon,
   Mail,
   Building2,
@@ -47,6 +51,7 @@ export default function EmployerProfileSection({ user, updateUser, onNotify }) {
 
   // Contact Info
   const [name, setName] = useState(user?.name || '');
+  const [gender, setGender] = useState(user?.gender || 'prefer_not_to_say');
   const [phone, setPhone] = useState(user?.phone || '');
   const [email, setEmail] = useState(user?.email || '');
   const [bio, setBio] = useState(user?.bio || '');
@@ -55,6 +60,9 @@ export default function EmployerProfileSection({ user, updateUser, onNotify }) {
   // Organization Details
   const [companyName, setCompanyName] = useState(ep.companyName || '');
   const [employerType, setEmployerType] = useState(ep.type || 'company');
+  const [employerHouseholdType, setEmployerHouseholdType] = useState(
+    ep.employerHouseholdType || 'business'
+  );
   const [industry, setIndustry] = useState(ep.industry || '');
   const [companySize, setCompanySize] = useState(ep.companySize || '');
   const [website, setWebsite] = useState(ep.website || '');
@@ -72,6 +80,7 @@ export default function EmployerProfileSection({ user, updateUser, onNotify }) {
     setSyncedUser(user);
     const p = user.employerProfile || {};
     setName(user.name || '');
+    setGender(user.gender || 'prefer_not_to_say');
     setPhone(user.phone || '');
     setEmail(user.email || '');
     setBio(user.bio || '');
@@ -80,6 +89,7 @@ export default function EmployerProfileSection({ user, updateUser, onNotify }) {
     setDefaultContactPhone(p.defaultContactPhone || '');
     setCompanyName(p.companyName || '');
     setEmployerType(p.type || 'company');
+    setEmployerHouseholdType(p.employerHouseholdType || 'business');
     setIndustry(p.industry || '');
     setCompanySize(p.companySize || '');
     setWebsite(p.website || '');
@@ -93,12 +103,14 @@ export default function EmployerProfileSection({ user, updateUser, onNotify }) {
     try {
       const payload = {
         name: name.trim(),
+        gender,
         phone: phone.replace(/\D/g, ''),
         email: email.trim().toLowerCase(),
         bio: bio.trim(),
         locationLabel: locationLabel.trim(),
         companyName: companyName.trim(),
         type: employerType,
+        employerHouseholdType,
         industry,
         companySize,
         website: website.trim(),
@@ -190,7 +202,7 @@ export default function EmployerProfileSection({ user, updateUser, onNotify }) {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="contact@company.com"
+                placeholder={t('profile.contactEmailPlaceholder', 'contact@company.com')}
                 className="w-full rounded-xl bg-[#F4F2ED] border border-stone-200/90 py-2.5 pl-10 pr-3.5 text-sm text-stone-800 outline-none focus:bg-white focus:border-emerald-700"
               />
             </div>
@@ -203,13 +215,35 @@ export default function EmployerProfileSection({ user, updateUser, onNotify }) {
             <PhoneInput10
               value={defaultContactPhone}
               onChange={setDefaultContactPhone}
-              placeholder="Optional 10-digit supervisor number"
+              placeholder={t('profile.supervisorPhonePlaceholder', 'Optional 10-digit supervisor number')}
             />
           </div>
           <div>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-stone-600">
+              {t('gender.label', 'Gender (Optional)')}
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {GENDER_OPTIONS.map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setGender(opt.key)}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
+                    gender === opt.key
+                      ? 'border-emerald-700 bg-emerald-50 text-emerald-900 shadow-2xs'
+                      : 'border-stone-200 bg-[#F4F2ED] text-stone-600 hover:bg-white'
+                  }`}
+                >
+                  {t(opt.labelKey, opt.fallback)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
             <div className="mb-1.5 flex items-center justify-between">
               <label className="text-xs font-semibold uppercase tracking-wide text-stone-600">
-                Personal Bio / Hiring Note
+                {t('profile.personalBioLabel', 'Personal Bio / Hiring Note')}
               </label>
               <span className="text-[11px] text-stone-400">{bio.length}/500</span>
             </div>
@@ -218,7 +252,7 @@ export default function EmployerProfileSection({ user, updateUser, onNotify }) {
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               maxLength={500}
-              placeholder="Introduce yourself to workers and student applicants..."
+              placeholder={t('profile.personalBioPlaceholder', 'Introduce yourself to workers and student applicants...')}
               className="w-full resize-none rounded-xl bg-[#F4F2ED] border border-stone-200/90 p-3 text-sm text-stone-800 outline-none focus:bg-white focus:border-emerald-700"
             />
           </div>
@@ -249,7 +283,7 @@ export default function EmployerProfileSection({ user, updateUser, onNotify }) {
                   }
                 }}
                 label={t('profile.companyName', 'Company / Business Name')}
-                placeholder="Search 200+ Indian & Global companies or Wikidata..."
+                placeholder={t('profile.companySearchPlaceholder', 'Search 200+ Indian & Global companies or Wikidata...')}
                 allowFresher={false}
                 allowLocalBusiness={true}
               />
@@ -271,10 +305,32 @@ export default function EmployerProfileSection({ user, updateUser, onNotify }) {
                         : 'border-stone-200 bg-[#F4F2ED] text-stone-600'
                     }`}
                   >
-                    {typeKey}
+                    {typeKey === 'company' ? t('profile.companyType', 'Company') : t('profile.individualType', 'Individual')}
                   </button>
                 ))}
               </div>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-stone-600">
+              {t('inclusive.household.hiringAsLabel', 'Hiring As')}
+            </label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {EMPLOYER_HOUSEHOLD_OPTIONS.map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setEmployerHouseholdType(opt.key)}
+                  className={`rounded-xl border px-2.5 py-2 text-xs font-semibold text-center transition ${
+                    employerHouseholdType === opt.key
+                      ? 'border-[#16A34A] bg-emerald-50 text-[#15803D] shadow-2xs'
+                      : 'border-stone-200 bg-[#F4F2ED] text-stone-600 hover:bg-white'
+                  }`}
+                >
+                  {t(opt.labelKey, opt.fallback)}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -284,7 +340,7 @@ export default function EmployerProfileSection({ user, updateUser, onNotify }) {
               value={industry}
               onChange={setIndustry}
               options={INDUSTRY_OPTIONS}
-              placeholder="Select Industry"
+              placeholder={t('profile.selectIndustry', 'Select Industry')}
             />
 
             <CustomSelect
@@ -292,7 +348,7 @@ export default function EmployerProfileSection({ user, updateUser, onNotify }) {
               value={companySize}
               onChange={setCompanySize}
               options={COMPANY_SIZE_OPTIONS}
-              placeholder="Select Size"
+              placeholder={t('profile.selectSize', 'Select Size')}
             />
           </div>
 
@@ -321,7 +377,7 @@ export default function EmployerProfileSection({ user, updateUser, onNotify }) {
                 type="text"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                placeholder="Building, Street, Area"
+                placeholder={t('profile.companyAddressPlaceholder', 'Building, Street, Area')}
                 className="w-full rounded-xl bg-[#F4F2ED] border border-stone-200/90 px-3.5 py-2.5 text-sm text-stone-800 outline-none focus:bg-white focus:border-emerald-700"
               />
             </div>
@@ -336,7 +392,7 @@ export default function EmployerProfileSection({ user, updateUser, onNotify }) {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               maxLength={1000}
-              placeholder="Briefly describe your company, site operations, or hiring focus..."
+              placeholder={t('profile.companyDescPlaceholder', 'Briefly describe your company, site operations, or hiring focus...')}
               className="w-full resize-none rounded-xl bg-[#F4F2ED] border border-stone-200/90 p-3 text-sm text-stone-800 outline-none focus:bg-white focus:border-emerald-700"
             />
           </div>
@@ -360,7 +416,7 @@ export default function EmployerProfileSection({ user, updateUser, onNotify }) {
             setLocationLabel(lbl);
           }}
           detectLabel={t('profile.detectWorkplaceGps', 'Detect Workplace GPS Location')}
-          placeholder="e.g. Whitefield Industrial Area, Bengaluru"
+          placeholder={t('profile.workplaceLandmarkPlaceholder', 'e.g. Whitefield Industrial Area, Bengaluru')}
         />
 
         <div className="flex justify-end pt-2 border-t border-stone-200/70">

@@ -7,6 +7,7 @@ import CollegeAutocompleteSelector from '../CollegeAutocompleteSelector';
 import LocationGpsField from './LocationGpsField';
 import ProfileAvatarUploader from './ProfileAvatarUploader';
 import DmPrivacyCard from './DmPrivacyCard';
+import { GENDER_OPTIONS } from '../../constants/tradeCategories';
 import {
   DEGREE_CATEGORIES,
   GRADUATION_YEARS,
@@ -51,6 +52,7 @@ export default function StudentProfileSection({
 
   // Basic Info
   const [name, setName] = useState(user?.name || '');
+  const [gender, setGender] = useState(user?.gender || 'prefer_not_to_say');
   const [phone, setPhone] = useState(user?.phone || '');
   const [email, setEmail] = useState(user?.email || '');
   const [bio, setBio] = useState(user?.bio || '');
@@ -86,6 +88,7 @@ export default function StudentProfileSection({
   if (user && user !== syncedUser) {
     setSyncedUser(user);
     setName(user.name || '');
+    setGender(user.gender || 'prefer_not_to_say');
     setPhone(user.phone || '');
     setEmail(user.email || '');
     setBio(user.bio || '');
@@ -112,6 +115,7 @@ export default function StudentProfileSection({
     try {
       const payload = {
         name: name.trim(),
+        gender,
         phone: phone.replace(/\D/g, ''),
         email: email.trim().toLowerCase(),
         bio: bio.trim(),
@@ -227,10 +231,33 @@ export default function StudentProfileSection({
               />
             </div>
           </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-stone-600">
+              {t('gender.label', 'Gender (Optional)')}
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {GENDER_OPTIONS.map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setGender(opt.key)}
+                  className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
+                    gender === opt.key
+                      ? 'border-emerald-700 bg-emerald-50 text-emerald-900 shadow-2xs'
+                      : 'border-stone-200 bg-[#F4F2ED] text-stone-600 hover:bg-white'
+                  }`}
+                >
+                  {t(opt.labelKey, opt.fallback)}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div>
             <div className="mb-1.5 flex items-center justify-between">
               <label className="text-xs font-semibold uppercase tracking-wide text-stone-600">
-                Bio / About Me
+                {t('profile.bioAboutMe', 'Bio / About Me')}
               </label>
               <span className="text-[11px] text-stone-400">{bio.length}/500</span>
             </div>
@@ -239,7 +266,7 @@ export default function StudentProfileSection({
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               maxLength={500}
-              placeholder="Tell recruiters about your coding journey, interests, hackathons, or projects..."
+              placeholder={t('profile.studentBioPlaceholder', 'Tell recruiters about your coding journey, interests, hackathons, or projects...')}
               className="w-full resize-none rounded-xl bg-[#F4F2ED] border border-stone-200/90 p-3 text-sm text-stone-800 outline-none focus:bg-white focus:border-emerald-700"
             />
           </div>
@@ -345,7 +372,7 @@ export default function StudentProfileSection({
               value: deg,
               label: deg,
             }))}
-            placeholder="Select Degree"
+            placeholder={t('profile.selectDegree', 'Select Degree')}
           />
 
           <CustomSelect
@@ -356,7 +383,7 @@ export default function StudentProfileSection({
               value: spItem,
               label: spItem,
             }))}
-            placeholder="Select Specialization"
+            placeholder={t('profile.selectSpecialization', 'Select Specialization')}
           />
         </div>
 
@@ -392,7 +419,7 @@ export default function StudentProfileSection({
               value: String(yr),
               label: String(yr),
             }))}
-            placeholder="Select Year"
+            placeholder={t('profile.selectYear', 'Select Year')}
           />
 
           <div>
@@ -403,7 +430,7 @@ export default function StudentProfileSection({
               type="text"
               value={cgpa}
               onChange={(e) => setCgpa(e.target.value)}
-              placeholder="e.g. 8.6 CGPA or 85%"
+              placeholder={t('profile.cgpaExamplePlaceholder', 'e.g. 8.6 CGPA or 85%')}
               className="w-full rounded-xl bg-[#F4F2ED] border border-stone-200/90 px-3.5 py-2.5 text-sm text-stone-800 outline-none focus:bg-white focus:border-emerald-700"
             />
           </div>
@@ -436,7 +463,7 @@ export default function StudentProfileSection({
               value={headline}
               onChange={(e) => setHeadline(e.target.value)}
               maxLength={140}
-              placeholder="e.g. Full-Stack MERN Developer • Final Year CSE"
+              placeholder={t('profile.studentHeadlinePlaceholder', 'e.g. Full-Stack MERN Developer • Final Year CSE')}
               className="w-full rounded-xl bg-[#F4F2ED] border border-stone-200/90 px-3.5 py-2.5 text-sm text-stone-800 outline-none focus:bg-white focus:border-emerald-700"
             />
           </div>
@@ -458,7 +485,7 @@ export default function StudentProfileSection({
                   addSkillChip();
                 }
               }}
-              placeholder="Type a skill (e.g. React, Python, SQL) and press Enter"
+              placeholder={t('profile.skillEnterPlaceholder', 'Type a skill (e.g. React, Python, SQL) and press Enter')}
               className="flex-1 rounded-xl bg-[#F4F2ED] border border-stone-200/90 px-3.5 py-2.5 text-sm text-stone-800 outline-none focus:bg-white focus:border-emerald-700"
             />
             <button
@@ -467,7 +494,7 @@ export default function StudentProfileSection({
               className="inline-flex items-center gap-1 rounded-xl bg-stone-900 hover:bg-stone-800 text-white px-4 py-2.5 text-xs font-semibold transition"
             >
               <Plus className="h-3.5 w-3.5" />
-              Add
+              {t('common.add', 'Add')}
             </button>
           </div>
 

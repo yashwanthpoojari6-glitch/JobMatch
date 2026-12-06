@@ -1,5 +1,12 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
+const {
+  CATEGORY_GROUP_IDS,
+  WORK_FORMATS,
+  PREFERRED_SHIFT_TIMES,
+  EMPLOYER_HOUSEHOLD_TYPES,
+  USER_GENDERS,
+} = require('../utils/tradeCategories');
 
 // =============================================================================
 // GeoJSON Point Sub-Schema
@@ -112,6 +119,22 @@ const workerProfileSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: '',
+    },
+    categoryGroup: {
+      type: String,
+      enum: CATEGORY_GROUP_IDS,
+      default: 'other',
+    },
+    preferredWorkFormats: [
+      {
+        type: String,
+        enum: WORK_FORMATS,
+      },
+    ],
+    preferredShiftTime: {
+      type: String,
+      enum: PREFERRED_SHIFT_TIMES,
+      default: 'any',
     },
     secondaryTrades: [
       {
@@ -240,6 +263,11 @@ const employerProfileSchema = new mongoose.Schema(
       type: String,
       enum: ['company', 'individual'],
       default: 'individual',
+    },
+    employerHouseholdType: {
+      type: String,
+      enum: EMPLOYER_HOUSEHOLD_TYPES,
+      default: 'business',
     },
     description: {
       type: String,
@@ -604,6 +632,22 @@ const userSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    categoryGroup: {
+      type: String,
+      enum: CATEGORY_GROUP_IDS,
+      default: 'other',
+    },
+    preferredWorkFormats: [
+      {
+        type: String,
+        enum: WORK_FORMATS,
+      },
+    ],
+    preferredShiftTime: {
+      type: String,
+      enum: PREFERRED_SHIFT_TIMES,
+      default: 'any',
+    },
     secondaryTrades: [
       {
         type: String,
@@ -623,6 +667,12 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    gender: {
+      type: String,
+      enum: USER_GENDERS,
+      default: 'prefer_not_to_say',
+      index: true,
+    },
     workerProfile: {
       type: workerProfileSchema,
       default: undefined,
@@ -639,6 +689,19 @@ const userSchema = new mongoose.Schema(
       {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'JobPost',
+      },
+    ],
+    employerSafetyStats: {
+      avgRating: { type: Number, default: 0, min: 0, max: 5 },
+      reviewCount: { type: Number, default: 0, min: 0 },
+      safeEnvironmentPct: { type: Number, default: 0, min: 0, max: 100 },
+      respectfulPct: { type: Number, default: 0, min: 0, max: 100 },
+      onTimePaymentPct: { type: Number, default: 0, min: 0, max: 100 },
+    },
+    blockedUsers: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'User',
       },
     ],
   },

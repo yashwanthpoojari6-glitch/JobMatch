@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { useTranslatedTrade } from '../i18n/tradeTranslator';
+import LanguageSwitcher from '../components/LanguageSwitcher';
 import API from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { resolveMediaUrl } from '../utils/mediaUrl';
@@ -45,13 +48,15 @@ const DASHBOARD_BY_ROLE = {
 };
 
 const ENDORSEMENT_OPTIONS = [
-  { key: 'onTime', label: 'On-Time Arrival' },
-  { key: 'cleanWork', label: 'Clean Work' },
-  { key: 'fairPricing', label: 'Fair Pricing' },
-  { key: 'repeatHires', label: 'Would Hire Again' },
+  { key: 'onTime', labelKey: 'workerEco.onTimeArrival', fallback: 'On-Time Arrival' },
+  { key: 'cleanWork', labelKey: 'workerEco.cleanWork', fallback: 'Clean Work' },
+  { key: 'fairPricing', labelKey: 'workerEco.fairPricing', fallback: 'Fair Pricing' },
+  { key: 'repeatHires', labelKey: 'workerEco.wouldHireAgain', fallback: 'Would Hire Again' },
 ];
 
 export default function PublicWorkerPass() {
+  const { t } = useTranslation();
+  const translateTrade = useTranslatedTrade();
   const { id } = useParams();
   const { user } = useAuth();
   const isEmployerOrAdmin = user?.role === 'employer' || user?.role === 'admin';
@@ -80,7 +85,7 @@ export default function PublicWorkerPass() {
         }
       } catch (err) {
         if (!cancelled) {
-          setError(err.response?.data?.message || 'Unable to load Digital Work Pass.');
+          setError(err.response?.data?.message || t('workerEco.loadPassFail', 'Unable to load Digital Work Pass.'));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -90,12 +95,12 @@ export default function PublicWorkerPass() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, t]);
 
   useEffect(() => {
     if (!banner) return;
-    const t = setTimeout(() => setBanner(null), 4000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setBanner(null), 4000);
+    return () => clearTimeout(timer);
   }, [banner]);
 
   const toggleEndorsementKey = (key) => {
@@ -125,7 +130,7 @@ export default function PublicWorkerPass() {
     } catch (err) {
       setBanner({
         type: 'error',
-        message: err.response?.data?.message || 'Failed to submit endorsement.',
+        message: err.response?.data?.message || t('workerEco.endorseFail', 'Failed to submit endorsement.'),
       });
     } finally {
       setEndorsing(false);
@@ -147,12 +152,12 @@ export default function PublicWorkerPass() {
               }
             : prev
         );
-        setBanner({ type: 'success', message: 'Work sample verified!' });
+        setBanner({ type: 'success', message: t('workerEco.sampleVerifiedMsg', 'Work sample verified!') });
       }
     } catch (err) {
       setBanner({
         type: 'error',
-        message: err.response?.data?.message || 'Failed to verify work sample.',
+        message: err.response?.data?.message || t('workerEco.sampleVerifyFail', 'Failed to verify work sample.'),
       });
     } finally {
       setVerifyingId(null);
@@ -182,14 +187,14 @@ export default function PublicWorkerPass() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8FAFC] p-6 text-center">
         <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm space-y-4">
-          <h1 className="text-lg font-extrabold text-slate-900">Work Pass Not Found</h1>
-          <p className="text-sm text-slate-500">{error || 'This worker profile is unavailable.'}</p>
+          <h1 className="text-lg font-extrabold text-slate-900">{t('workerEco.passNotFound', 'Work Pass Not Found')}</h1>
+          <p className="text-sm text-slate-500">{error || t('workerEco.passUnavailable', 'This worker profile is unavailable.')}</p>
           <Link
             to="/login"
             className="inline-flex items-center gap-2 rounded-xl bg-[#16A34A] px-4 py-2 text-xs font-bold text-white"
           >
             <ArrowLeft className="h-4 w-4" />
-            Back to JobMatch
+            {t('workerEco.backToJobMatch', 'Back to JobMatch')}
           </Link>
         </div>
       </div>
@@ -254,11 +259,14 @@ export default function PublicWorkerPass() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              {user ? 'Dashboard' : 'JobMatch Home'}
+              {user ? t('common.dashboard', 'Dashboard') : t('workerEco.jobMatchHome', 'JobMatch Home')}
             </Link>
-            <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-              Private Work Pass
-            </span>
+            <div className="flex items-center gap-2.5">
+              <LanguageSwitcher variant="light" />
+              <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                {t('privacy.privateWorkPass', 'Private Work Pass')}
+              </span>
+            </div>
           </div>
         </div>
         <div className="mx-auto max-w-3xl px-4 pt-8 space-y-5">
@@ -269,11 +277,11 @@ export default function PublicWorkerPass() {
                 <h1 className="text-xl font-extrabold text-slate-900">{worker.name}</h1>
                 <div className="mt-1 flex items-center gap-2 text-xs text-slate-500">
                   <span className="rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
-                    Worker
+                    {t('sidebar.roleWorker', 'Worker')}
                   </span>
-                  <span>{worker.followersCount || 0} Followers</span>
+                  <span>{worker.followersCount || 0} {t('social.followers', 'Followers')}</span>
                   <span>•</span>
-                  <span>{worker.followingCount || 0} Following</span>
+                  <span>{worker.followingCount || 0} {t('social.following', 'Following')}</span>
                 </div>
               </div>
             </div>
@@ -287,7 +295,7 @@ export default function PublicWorkerPass() {
                 to="/login"
                 className="inline-flex items-center justify-center rounded-xl bg-[#16A34A] px-4 py-2 text-xs font-bold text-white"
               >
-                Sign in to Follow
+                {t('privacy.signInToFollow', 'Sign in to Follow')}
               </Link>
             )}
           </div>
@@ -295,9 +303,9 @@ export default function PublicWorkerPass() {
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border-2 border-slate-300 bg-slate-50 text-slate-700">
               <Lock className="h-6 w-6" />
             </div>
-            <h2 className="text-base font-extrabold text-slate-900">This Work Pass is Private</h2>
+            <h2 className="text-base font-extrabold text-slate-900">{t('privacy.thisWorkPassPrivate', 'This Work Pass is Private')}</h2>
             <p className="mx-auto max-w-md text-xs sm:text-sm text-slate-500">
-              This Work Pass is Private — Log in to JobMatch and follow this worker to view their rates and contact details.
+              {t('privacy.privateWorkPassDesc', 'This Work Pass is Private — Log in to JobMatch and follow this worker to view their rates and contact details.')}
             </p>
           </div>
         </div>
@@ -328,21 +336,22 @@ export default function PublicWorkerPass() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              {user ? 'Dashboard' : 'JobMatch Home'}
+              {user ? t('common.dashboard', 'Dashboard') : t('workerEco.jobMatchHome', 'JobMatch Home')}
             </Link>
             <span className="text-xs font-extrabold uppercase tracking-wider text-[#16A34A]">
-              Digital Work Pass
+              {t('workerEco.digitalWorkPass', 'Digital Work Pass')}
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <LanguageSwitcher variant="light" />
             <button
               type="button"
               onClick={handleCopyLink}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700"
             >
               {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-              {copied ? 'Copied' : 'Copy Link'}
+              {copied ? t('workerEco.copied', 'Copied') : t('workerEco.copyLink', 'Copy Link')}
             </button>
             <a
               href={whatsappSharePassUrl}
@@ -351,7 +360,7 @@ export default function PublicWorkerPass() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition"
             >
               <Share2 className="h-3.5 w-3.5 text-emerald-600" />
-              Share Pass
+              {t('workerEco.sharePassBtn', 'Share Pass')}
             </a>
           </div>
         </div>
@@ -369,13 +378,13 @@ export default function PublicWorkerPass() {
                   {worker.isPhoneVerified && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
                       <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                      10-Digit Verified
+                      {t('workerEco.tenDigitVerified', '10-Digit Verified')}
                     </span>
                   )}
                   {worker.isVerifiedWorker && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
                       <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                      ID Verified
+                      {t('workerEco.idVerified', 'ID Verified')}
                     </span>
                   )}
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 border border-slate-200/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
@@ -384,7 +393,7 @@ export default function PublicWorkerPass() {
                         worker.isAvailableNow ? 'bg-emerald-500' : 'bg-slate-400'
                       }`}
                     />
-                    {worker.isAvailableNow ? 'Available Now' : 'Currently Booked'}
+                    {worker.isAvailableNow ? t('instantHire.availableNow', 'Available Now') : t('workerEco.currentlyBooked', 'Currently Booked')}
                   </span>
                 </div>
 
@@ -392,7 +401,7 @@ export default function PublicWorkerPass() {
                   {primaryTrade && (
                     <span className="inline-flex items-center gap-1 font-bold text-slate-800">
                       <Hammer className="h-3.5 w-3.5 text-amber-600" />
-                      {primaryTrade}
+                      {translateTrade(primaryTrade)}
                     </span>
                   )}
                   {(resolvedPassLoc.label || worker.pincode) && (
@@ -402,7 +411,7 @@ export default function PublicWorkerPass() {
                     </span>
                   )}
                   <span>
-                    {experienceYears || 0}+ yrs experience • {completedJobsCount} jobs completed
+                    {t('workerEco.expAndJobs', { years: experienceYears || 0, jobs: completedJobsCount, defaultValue: '{{years}}+ yrs experience • {{jobs}} jobs completed' })}
                   </span>
                   {worker.totalRatings > 0 && (
                     <span className="inline-flex items-center gap-0.5 font-bold text-amber-600">
@@ -421,7 +430,7 @@ export default function PublicWorkerPass() {
               <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-center md:text-right">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center justify-center md:justify-end gap-1">
                   <Award className="h-3.5 w-3.5 text-emerald-600" />
-                  Reliability Score
+                  {t('workerEco.reliabilityScoreLabel', 'Reliability Score')}
                 </span>
                 <p className="text-2xl font-extrabold text-slate-900 leading-tight">
                   {reliabilityScore}
@@ -436,7 +445,7 @@ export default function PublicWorkerPass() {
                     className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition"
                   >
                     <Phone className="h-3.5 w-3.5 text-slate-600" />
-                    Call
+                    {t('common.call', 'Call')}
                   </a>
                 )}
                 {whatsappHireUrl && (
@@ -447,7 +456,7 @@ export default function PublicWorkerPass() {
                     className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition"
                   >
                     <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
-                    WhatsApp
+                    {t('common.whatsapp', 'WhatsApp')}
                   </a>
                 )}
                 <Link
@@ -459,7 +468,7 @@ export default function PublicWorkerPass() {
                   className="col-span-2 sm:col-span-1 min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition"
                 >
                   <MessageSquare className="h-3.5 w-3.5" />
-                  Message on JobMatch
+                  {t('workerEco.messageOnJobMatch', 'Message on JobMatch')}
                 </Link>
                 {isEmployerOrAdmin && (
                   <button
@@ -468,7 +477,7 @@ export default function PublicWorkerPass() {
                     className="col-span-2 sm:col-span-1 min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition"
                   >
                     <ThumbsUp className="h-3.5 w-3.5 text-amber-600" />
-                    Endorse Worker
+                    {t('workerEco.endorseWorker', 'Endorse Worker')}
                   </button>
                 )}
               </div>
@@ -483,7 +492,7 @@ export default function PublicWorkerPass() {
                 className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700"
               >
                 <CheckCircle2 className="h-3.5 w-3.5 text-[#16A34A]" />
-                <span>{opt.label}:</span>
+                <span>{t(opt.labelKey, opt.fallback)}:</span>
                 <strong className="text-slate-900">{endorsements[opt.key] || 0}</strong>
               </span>
             ))}
@@ -496,7 +505,7 @@ export default function PublicWorkerPass() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                 <IndianRupee className="h-4 w-4 text-[#16A34A]" />
-                Transparent Rate Card &amp; Trades
+                {t('workerEco.transparentRateCard', 'Transparent Rate Card & Trades')}
               </h2>
               <span
                 className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold ${
@@ -505,31 +514,31 @@ export default function PublicWorkerPass() {
                     : 'bg-slate-100 border-slate-200 text-slate-700'
                 }`}
               >
-                {rateNegotiable ? 'Rates Negotiable' : 'Fixed Rate'}
+                {rateNegotiable ? t('workerEco.ratesNegotiable', 'Rates Negotiable') : t('common.fixedRate', 'Fixed Rate')}
               </span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3">
-                <span className="text-[10px] font-bold uppercase text-emerald-700">Daily Rate</span>
+                <span className="text-[10px] font-bold uppercase text-emerald-700">{t('workerEco.dailyRate', 'Daily Rate')}</span>
                 <p className="text-base font-extrabold text-emerald-900 mt-0.5">
-                  {dailyRate > 0 ? `₹${dailyRate} / day` : 'Negotiable'}
+                  {dailyRate > 0 ? `₹${dailyRate} ${t('common.perDayShort', '/day')}` : t('common.negotiable', 'Negotiable')}
                 </p>
               </div>
               <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
-                <span className="text-[10px] font-bold uppercase text-slate-500">Hourly Rate</span>
+                <span className="text-[10px] font-bold uppercase text-slate-500">{t('workerEco.hourlyRate', 'Hourly Rate')}</span>
                 <p className="text-base font-extrabold text-slate-900 mt-0.5">
-                  {hourlyRate > 0 ? `₹${hourlyRate} / hr` : '—'}
+                  {hourlyRate > 0 ? `₹${hourlyRate} ${t('common.perHourShort', '/hr')}` : '—'}
                 </p>
               </div>
               <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
-                <span className="text-[10px] font-bold uppercase text-slate-500">Experience</span>
+                <span className="text-[10px] font-bold uppercase text-slate-500">{t('workerEco.experience', 'Experience')}</span>
                 <p className="text-base font-extrabold text-slate-900 mt-0.5">
-                  {experienceYears > 0 ? `${experienceYears}+ yrs` : 'Fresher'}
+                  {experienceYears > 0 ? t('common.yrsPlus', { count: experienceYears, defaultValue: '{{count}}+ yrs' }) : t('common.fresher', 'Fresher')}
                 </p>
               </div>
               <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
-                <span className="text-[10px] font-bold uppercase text-slate-500">Completed Jobs</span>
+                <span className="text-[10px] font-bold uppercase text-slate-500">{t('workerEco.completedJobs', 'Completed Jobs')}</span>
                 <p className="text-base font-extrabold text-slate-900 mt-0.5">
                   {completedJobsCount}
                 </p>
@@ -551,7 +560,7 @@ export default function PublicWorkerPass() {
                     key={trade}
                     className="rounded-lg bg-amber-50 border border-amber-200/80 px-2.5 py-0.5 text-xs font-semibold text-amber-800"
                   >
-                    {trade}
+                    {translateTrade(trade)}
                   </span>
                 ))}
               </div>
@@ -566,10 +575,10 @@ export default function PublicWorkerPass() {
             <div className="space-y-2.5 text-center sm:text-left min-w-0 flex-1">
               <div className="flex items-center justify-center sm:justify-start gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[#15803D]">
                 <QrCode className="h-4 w-4" />
-                <span>Scan Work Pass</span>
+                <span>{t('workerEco.scanWorkPass', 'Scan Work Pass')}</span>
               </div>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Scan this QR code on-site to verify {worker.name}&apos;s rates, phone status, and work history.
+                {t('workerEco.scanQrDesc', { name: worker.name, defaultValue: "Scan this QR code on-site to verify {{name}}'s rates, phone status, and work history." })}
               </p>
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                 <button
@@ -578,7 +587,7 @@ export default function PublicWorkerPass() {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-[11px] font-bold text-slate-700"
                 >
                   {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
-                  {copied ? 'Copied' : 'Copy Pass Link'}
+                  {copied ? t('workerEco.copied', 'Copied') : t('workerEco.copyPassLink', 'Copy Pass Link')}
                 </button>
                 <a
                   href={whatsappSharePassUrl}
@@ -587,7 +596,7 @@ export default function PublicWorkerPass() {
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-700 transition"
                 >
                   <Share2 className="h-3.5 w-3.5 text-emerald-600" />
-                  Share on WhatsApp
+                  {t('workerEco.shareOnWhatsapp', 'Share on WhatsApp')}
                 </a>
               </div>
             </div>
@@ -597,21 +606,21 @@ export default function PublicWorkerPass() {
             <div>
               <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                 <Volume2 className="h-4 w-4 text-[#16A34A]" />
-                15-Second Voice Intro
+                {t('workerEco.voiceIntroTitle', '15-Second Voice Intro')}
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Listen directly to {worker.name}&apos;s trade intro before calling.
+                {t('workerEco.listenIntroDesc', { name: worker.name, defaultValue: "Listen directly to {{name}}'s trade intro before calling." })}
               </p>
             </div>
             {worker.voiceIntroUrl ? (
               <CompactAudioPlayer
                 src={worker.voiceIntroUrl}
                 duration={worker.voiceIntroDuration}
-                label="15-Second Voice Intro"
+                label={t('workerEco.voiceIntroTitle', '15-Second Voice Intro')}
               />
             ) : (
               <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-4 text-xs text-slate-500">
-                Voice introduction not recorded yet.
+                {t('workerEco.noVoiceIntroYet', 'Voice introduction not recorded yet.')}
               </div>
             )}
           </div>
@@ -622,13 +631,13 @@ export default function PublicWorkerPass() {
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
               <Briefcase className="h-4 w-4 text-[#16A34A]" />
-              Proof-of-Work Gallery ({samples.length})
+              {t('workerEco.proofGalleryTitle', { count: samples.length, defaultValue: 'Proof-of-Work Gallery ({{count}})' })}
             </h2>
           </div>
 
           {samples.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-200 py-10 text-center text-xs text-slate-500">
-              No completed job photos or videos uploaded yet.
+              {t('workerEco.noSamplesYet', 'No completed job photos or videos uploaded yet.')}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -657,19 +666,19 @@ export default function PublicWorkerPass() {
                     )}
                     <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full bg-slate-900/75 px-2 py-0.5 text-[10px] font-bold text-white">
                       {sample.mediaType === 'video' && <Film className="h-3 w-3" />}
-                      {sample.tradeTag || 'Trade Work'}
+                      {sample.tradeTag ? translateTrade(sample.tradeTag) : t('workerEco.tradeWorkFallback', 'Trade Work')}
                     </span>
                     {sample.verifiedByEmployer && (
                       <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
                         <ShieldCheck className="h-3 w-3" />
-                        Verified Work
+                        {t('workerEco.verifiedWork', 'Verified Work')}
                       </span>
                     )}
                   </div>
 
                   <div className="p-3 flex items-center justify-between gap-2">
                     <p className="text-xs font-medium text-slate-700 line-clamp-2">
-                      {sample.caption || 'Completed site work'}
+                      {sample.caption || t('workerEco.completedSiteWork', 'Completed site work')}
                     </p>
                     {isEmployerOrAdmin && sample._id && !sample.verifiedByEmployer && (
                       <button
@@ -683,7 +692,7 @@ export default function PublicWorkerPass() {
                         ) : (
                           <ShieldCheck className="h-3 w-3" />
                         )}
-                        Verify Work
+                        {t('workerEco.verifyWork', 'Verify Work')}
                       </button>
                     )}
                   </div>
@@ -705,7 +714,7 @@ export default function PublicWorkerPass() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-slate-900">Endorse {worker.name}</h3>
+              <h3 className="text-base font-extrabold text-slate-900">{t('workerEco.endorseTitle', { name: worker.name, defaultValue: 'Endorse {{name}}' })}</h3>
               <button
                 type="button"
                 onClick={() => setEndorseModalOpen(false)}
@@ -715,7 +724,7 @@ export default function PublicWorkerPass() {
               </button>
             </div>
             <p className="text-xs text-slate-500">
-              Tap one or more badges to boost {worker.name}&apos;s Reliability Score:
+              {t('workerEco.endorseDesc', { name: worker.name, defaultValue: "Tap one or more badges to boost {{name}}'s Reliability Score:" })}
             </p>
             <div className="grid grid-cols-2 gap-2.5">
               {ENDORSEMENT_OPTIONS.map((opt) => {
@@ -731,7 +740,7 @@ export default function PublicWorkerPass() {
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                     }`}
                   >
-                    {opt.label}
+                    {t(opt.labelKey, opt.fallback)}
                   </button>
                 );
               })}
@@ -743,7 +752,7 @@ export default function PublicWorkerPass() {
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#16A34A] hover:bg-[#15803D] py-2.5 text-xs font-bold text-white disabled:opacity-60"
             >
               {endorsing && <Loader2 className="h-4 w-4 animate-spin" />}
-              Submit 1-Tap Endorsement
+              {t('workerEco.submitEndorsement', 'Submit 1-Tap Endorsement')}
             </button>
           </div>
         </div>
@@ -762,6 +771,7 @@ export default function PublicWorkerPass() {
             <button
               type="button"
               onClick={() => setLightboxItem(null)}
+              aria-label={t('workerEco.closeLightbox', 'Close lightbox')}
               className="absolute top-3 right-3 z-10 rounded-full bg-slate-900/70 p-1.5 text-white"
             >
               <X className="h-4 w-4" />

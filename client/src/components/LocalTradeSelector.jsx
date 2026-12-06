@@ -74,7 +74,7 @@ export default function LocalTradeSelector({ selectedTrades = [], onChange }) {
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder={`Search ${TOTAL_LOCAL_TRADE_COUNT} local trades (e.g. Plumber, Cleaner, Waiter, Driver)...`}
+          placeholder={t('worker.searchLocalTradesPlaceholder', { count: TOTAL_LOCAL_TRADE_COUNT, defaultValue: 'Search {{count}} local trades (e.g. Plumber, Cleaner, Waiter, Driver)...' })}
           className={`${inputCls} pl-10 pr-9`}
         />
         {searchQuery && (
@@ -82,7 +82,7 @@ export default function LocalTradeSelector({ selectedTrades = [], onChange }) {
             type="button"
             onClick={() => setSearchQuery('')}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 transition"
-            aria-label="Clear search"
+            aria-label={t('feed.clearSearch', 'Clear search')}
           >
             <X className="h-4 w-4" />
           </button>
@@ -146,7 +146,7 @@ export default function LocalTradeSelector({ selectedTrades = [], onChange }) {
                   type="button"
                   onClick={() => toggleTrade(name)}
                   className="ml-0.5 rounded-full text-amber-700 hover:text-rose-600 transition"
-                  aria-label={`Remove ${name}`}
+                  aria-label={t('worker.removeItemAria', { name, defaultValue: 'Remove {{name}}' })}
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -161,7 +161,7 @@ export default function LocalTradeSelector({ selectedTrades = [], onChange }) {
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
             <p className="text-xs font-medium text-stone-500">
-              No matching local trades found.
+              {t('worker.noMatchingTrades', 'No matching local trades found.')}
             </p>
             <button
               type="button"

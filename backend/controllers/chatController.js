@@ -13,7 +13,7 @@ const {
 } = require('../utils/privacyHelpers');
 
 const USER_SELECT =
-  '_id name role avatarUrl dmPrivacy isPrivate isPrivateAccount followers workerProfile.localTrades workerProfile.isVerifiedWorker employerProfile.companyName studentProfile.college';
+  '_id name role avatarUrl dmPrivacy isPrivate isPrivateAccount followers blockedUsers workerProfile.localTrades workerProfile.isVerifiedWorker employerProfile.companyName studentProfile.college';
 
 function getUnreadFromMap(unreadCounts, userId) {
   if (!unreadCounts) return 0;
@@ -27,11 +27,13 @@ function sanitizeParticipant(participant) {
   if (!participant || typeof participant !== 'object') return participant;
   const plain = sanitizeAdminIdentity(participant);
   delete plain.followers;
+  delete plain.blockedUsers;
   return plain;
 }
 
 function computeChatPermissions(viewerUserOrId, viewerRole, otherParticipant) {
   const viewerIdStr = String(viewerUserOrId?._id || viewerUserOrId);
+  const otherIdStr = String(otherParticipant?._id || otherParticipant || '');
   const effectiveRole = viewerRole || viewerUserOrId?.role || '';
   const dmPrivacy = otherParticipant?.dmPrivacy || 'public';
   const isPrivateAcc = isTargetPrivate(otherParticipant);
@@ -39,13 +41,20 @@ function computeChatPermissions(viewerUserOrId, viewerRole, otherParticipant) {
     (Array.isArray(otherParticipant?.followers) &&
       otherParticipant.followers.some((id) => String(id) === viewerIdStr)) ||
     (Array.isArray(viewerUserOrId?.following) &&
-      viewerUserOrId.following.some((id) => String(id) === String(otherParticipant?._id)));
+      viewerUserOrId.following.some((id) => String(id) === otherIdStr));
+  const viewerBlockedOther =
+    Array.isArray(viewerUserOrId?.blockedUsers) &&
+    viewerUserOrId.blockedUsers.some((id) => String(id) === otherIdStr);
+  const otherBlockedViewer =
+    Array.isArray(otherParticipant?.blockedUsers) &&
+    otherParticipant.blockedUsers.some((id) => String(id) === viewerIdStr);
+  const blockedByUser = Boolean(viewerBlockedOther || otherBlockedViewer);
   const canViewPriv = canViewPrivateUser(viewerUserOrId, otherParticipant);
   const blockedByPrivate = isPrivateAcc && !canViewPriv;
   const canMessage =
-    effectiveRole === 'admin' ||
-    (!blockedByPrivate && (dmPrivacy === 'public' || isFollowing));
-  return { dmPrivacy, isPrivate: isPrivateAcc, isFollowing, blockedByPrivate, canMessage };
+    !blockedByUser &&
+    (effectiveRole === 'admin' || (!blockedByPrivate && (dmPrivacy === 'public' || isFollowing)));
+  return { dmPrivacy, isPrivate: isPrivateAcc, isFollowing, blockedByPrivate, blockedByUser, canMessage };
 }
 
 function serializeConversation(convDoc, viewerUserOrId, onlineUsersMap) {
@@ -185,18 +194,20 @@ const startConversation = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Recipient user not found.' });
     }
 
-    const { blockedByPrivate, canMessage } = computeChatPermissions(
+    const { blockedByPrivate, blockedByUser, canMessage } = computeChatPermissions(
       req.user,
       req.user.role,
       recipient
     );
-    if (blockedByPrivate || !canMessage) {
+    if (blockedByUser || blockedByPrivate || !canMessage) {
       return res.status(403).json({
         success: false,
-        code: blockedByPrivate ? 'PRIVATE_ACCOUNT' : 'FOLLOW_REQUIRED',
-        message: blockedByPrivate
-          ? 'This account is private. Follow them to send messages.'
-          : `${recipient.role === 'admin' ? 'Admin' : recipient.name} only accepts direct messages from followers.`,
+        code: blockedByUser ? 'USER_BLOCKED' : blockedByPrivate ? 'PRIVATE_ACCOUNT' : 'FOLLOW_REQUIRED',
+        message: blockedByUser
+          ? 'Messaging is blocked between these accounts for safety.'
+          : blockedByPrivate
+            ? 'This account is private. Follow them to send messages.'
+            : `${recipient.role === 'admin' ? 'Admin' : recipient.name} only accepts direct messages from followers.`,
       });
     }
 
@@ -347,18 +358,20 @@ const sendMessage = async (req, res) => {
     const receiverDoc = conv.participants.find((p) => String(p._id || p) !== myId);
     const receiverId = receiverDoc?._id ? String(receiverDoc._id) : myId;
 
-    const { blockedByPrivate, canMessage } = computeChatPermissions(
+    const { blockedByPrivate, blockedByUser, canMessage } = computeChatPermissions(
       req.user,
       req.user.role,
       receiverDoc
     );
-    if (!canMessage) {
+    if (blockedByUser || !canMessage) {
       return res.status(403).json({
         success: false,
-        code: blockedByPrivate ? 'PRIVATE_ACCOUNT' : 'FOLLOW_REQUIRED',
-        message: blockedByPrivate
-          ? 'This account is private. Follow them to send messages.'
-          : `${receiverDoc?.role === 'admin' ? 'Admin' : receiverDoc?.name || 'This user'} only accepts direct messages from followers.`,
+        code: blockedByUser ? 'USER_BLOCKED' : blockedByPrivate ? 'PRIVATE_ACCOUNT' : 'FOLLOW_REQUIRED',
+        message: blockedByUser
+          ? 'Messaging is blocked between these accounts for safety.'
+          : blockedByPrivate
+            ? 'This account is private. Follow them to send messages.'
+            : `${receiverDoc?.role === 'admin' ? 'Admin' : receiverDoc?.name || 'This user'} only accepts direct messages from followers.`,
       });
     }
 

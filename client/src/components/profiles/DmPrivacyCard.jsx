@@ -254,13 +254,13 @@ export default function DmPrivacyCard({ compact = false }) {
             <div className="flex items-center justify-between text-xs font-bold text-slate-800">
               <span className="inline-flex items-center gap-1.5">
                 <UserCheck className="h-3.5 w-3.5 text-[#16A34A]" />
-                Pending Follow Requests ({requests.length})
+                {t('profile.pendingFollowRequestsCount', { count: requests.length, defaultValue: 'Pending Follow Requests ({{count}})' })}
               </span>
               {loadingReqs && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#16A34A]" />}
             </div>
 
             {requests.length === 0 ? (
-              <p className="text-[11px] text-slate-500">No pending follow requests right now.</p>
+              <p className="text-[11px] text-slate-500">{t('profile.noFollowRequestsRightNow', 'No pending follow requests right now.')}</p>
             ) : (
               <div className="divide-y divide-slate-200/70 rounded-lg border border-slate-200 bg-white">
                 {requests.map((reqUser) => (
@@ -291,7 +291,7 @@ export default function DmPrivacyCard({ compact = false }) {
                         className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] hover:bg-[#15803D] px-2.5 py-1 text-[11px] font-bold text-white disabled:opacity-60"
                       >
                         <Check className="h-3 w-3" />
-                        Accept
+                        {t('social.accept', 'Accept')}
                       </button>
                       <button
                         type="button"
@@ -300,7 +300,7 @@ export default function DmPrivacyCard({ compact = false }) {
                         className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-600 disabled:opacity-60"
                       >
                         <X className="h-3 w-3" />
-                        Decline
+                        {t('social.decline', 'Decline')}
                       </button>
                     </div>
                   </div>
