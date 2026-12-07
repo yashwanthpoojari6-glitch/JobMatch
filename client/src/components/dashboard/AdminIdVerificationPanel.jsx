@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import API from '../../api/axios';
 import WorkPhotoLightbox from '../WorkPhotoLightbox';
-import { resolveUploadUrl } from '../../utils/mediaUrl';
+import { resolveUploadUrl, handleMediaImgError } from '../../utils/mediaUrl';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -169,6 +169,7 @@ export default function AdminIdVerificationPanel({ onNotify, onPendingCountChang
                     <img
                       src={resolveUploadUrl(idProof.docUrl)}
                       alt={`${w.name} ID`}
+                      onError={handleMediaImgError}
                       className="h-44 w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     />
                     <span className="absolute bottom-2 right-2 rounded-md bg-slate-900/75 px-2 py-1 text-[10px] font-semibold text-white">

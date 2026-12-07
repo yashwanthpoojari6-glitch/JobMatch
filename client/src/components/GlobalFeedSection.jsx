@@ -10,7 +10,7 @@ import WorkPhotoLightbox from './WorkPhotoLightbox';
 import FollowButton from './FollowButton';
 import EmptyState from './EmptyState';
 import { FeedPostListSkeleton, ChatListSkeleton } from './Skeletons';
-import { resolveUploadUrl } from '../utils/mediaUrl';
+import { resolveUploadUrl, handleMediaImgError } from '../utils/mediaUrl';
 import { getPublicDisplayName, getPublicAvatar } from '../utils/displayName';
 import { toTitleCase } from '../utils/textFormat';
 import {
@@ -1118,6 +1118,7 @@ export default function GlobalFeedSection({ onStartChat }) {
                       alt="Community post"
                       loading="lazy"
                       decoding="async"
+                      onError={handleMediaImgError}
                       className="w-full max-h-[440px] object-cover"
                     />
                   </button>

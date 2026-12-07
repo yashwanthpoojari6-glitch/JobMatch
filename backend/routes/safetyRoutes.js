@@ -146,6 +146,20 @@ router.get('/employer/:employerId', protect, async (req, res) => {
       return res.status(404).json({ success: false, message: 'Employer not found.' });
     }
 
+    if (employer.role === 'admin') {
+      return res.status(200).json({
+        success: true,
+        stats: {
+          avgRating: 0,
+          reviewCount: 0,
+          safeEnvironmentPct: 0,
+          respectfulPct: 0,
+          onTimePaymentPct: 0,
+        },
+        reviews: [],
+      });
+    }
+
     const reviews = await EmployerSafetyReview.find({ employerId })
       .sort({ createdAt: -1 })
       .limit(12)

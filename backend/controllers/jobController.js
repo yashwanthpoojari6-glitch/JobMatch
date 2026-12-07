@@ -513,7 +513,7 @@ const getNearbyJobs = async (req, res) => {
     pipeline.push(
       { $lookup: { from: 'users', localField: 'employer', foreignField: '_id', as: 'employer' } },
       { $unwind: '$employer' },
-      { $project: { 'employer.password': 0, 'employer.workerProfile': 0, 'employer.emergencyContact': 0, 'employer.__v': 0 } }
+      { $project: { 'employer.password': 0, 'employer.workerProfile': 0, 'employer.emergencyContact': 0, 'employer.blockedUsers': 0, 'employer.__v': 0 } }
     );
 
     if (employerHouseholdType && typeof employerHouseholdType === 'string') {
@@ -624,12 +624,23 @@ const getNearbyJobs = async (req, res) => {
       if (employerCopy) {
         delete employerCopy.phone;
         delete employerCopy.emergencyContact;
+        delete employerCopy.blockedUsers;
         employerCopy.gender = getPublicGender(employerCopy);
         if (employerCopy.role === 'admin') {
+          delete employerCopy.email;
+          delete employerCopy.avatarUrl;
           employerCopy.name = 'Admin';
+          employerCopy.hasEShramCard = false;
           employerCopy.employerProfile = null;
           employerCopy.unpaidDisputeStrikes = 0;
           employerCopy.performanceStats = { avgRating: 0, reviewCount: 0 };
+          employerCopy.employerSafetyStats = {
+            avgRating: 0,
+            reviewCount: 0,
+            safeEnvironmentPct: 0,
+            respectfulPct: 0,
+            onTimePaymentPct: 0,
+          };
         }
       }
 
@@ -856,7 +867,7 @@ const getSavedJobs = async (req, res) => {
   try {
     const worker = await User.findById(req.user._id).populate({
       path: 'savedJobs',
-      populate: { path: 'employer', select: '-password -workerProfile -emergencyContact -__v' },
+      populate: { path: 'employer', select: '-password -workerProfile -emergencyContact -blockedUsers -__v' },
     });
 
     const savedList = worker?.savedJobs || [];
@@ -891,12 +902,23 @@ const getSavedJobs = async (req, res) => {
       if (employerCopy) {
         delete employerCopy.phone;
         delete employerCopy.emergencyContact;
+        delete employerCopy.blockedUsers;
         employerCopy.gender = getPublicGender(employerCopy);
         if (employerCopy.role === 'admin') {
+          delete employerCopy.email;
+          delete employerCopy.avatarUrl;
           employerCopy.name = 'Admin';
+          employerCopy.hasEShramCard = false;
           employerCopy.employerProfile = null;
           employerCopy.unpaidDisputeStrikes = 0;
           employerCopy.performanceStats = { avgRating: 0, reviewCount: 0 };
+          employerCopy.employerSafetyStats = {
+            avgRating: 0,
+            reviewCount: 0,
+            safeEnvironmentPct: 0,
+            respectfulPct: 0,
+            onTimePaymentPct: 0,
+          };
         }
       }
 

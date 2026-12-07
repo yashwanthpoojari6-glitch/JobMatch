@@ -34,7 +34,7 @@ import {
   clearDisputesSubTabRequest,
   countActiveDisputes,
 } from '../utils/notificationNav';
-import { NotificationSkeleton } from './Skeletons';
+import { NotificationSkeleton } from './SkeletonCards';
 import { getPublicDisplayName, getPublicAvatar } from '../utils/displayName';
 import { toTitleCase } from '../utils/textFormat';
 

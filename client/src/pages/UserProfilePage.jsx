@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import API from '../api/axios';
 import { useAuth } from '../context/AuthContext';
-import { resolveMediaUrl } from '../utils/mediaUrl';
+import { resolveMediaUrl, handleMediaImgError } from '../utils/mediaUrl';
 import { normalizeIndianPhone, buildWhatsAppUrl } from '../utils/contactLinks';
 import { getPublicDisplayName, getPublicAvatar } from '../utils/displayName';
 import { toTitleCase } from '../utils/textFormat';
@@ -498,6 +498,7 @@ export default function UserProfilePage() {
                               <img
                                 src={resolveMediaUrl(sample.mediaUrl)}
                                 alt={sample.caption || sample.tradeTag}
+                                onError={handleMediaImgError}
                                 className="h-full w-full object-cover"
                               />
                             )}

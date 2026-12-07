@@ -50,6 +50,7 @@ function OfferNegotiationModalInner({
 }) {
   const { t } = useTranslation();
   const fileInputRef = useRef(null);
+  const timeInputRef = useRef(null);
 
   const neg = application?.negotiation || {};
 
@@ -118,6 +119,8 @@ function OfferNegotiationModalInner({
     t('offer.chips.evening', 'Evening (4 PM–9 PM)'),
     t('offer.chips.flexible', 'Flexible Hours'),
   ];
+  const isCustomTimeSelected =
+    Boolean(proposedTimeWindow.trim()) && !timeChips.includes(proposedTimeWindow);
 
   const dateChips = [
     t('offer.dates.today', 'Today'),
@@ -270,14 +273,14 @@ function OfferNegotiationModalInner({
   return (
     <div
       onClick={() => !submitting && onClose?.()}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 sm:p-4 backdrop-blur-[2px] overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 sm:p-4 backdrop-blur-[2px] overflow-hidden"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-[calc(100%-0.5rem)] max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl my-auto min-w-0"
+        className="w-[calc(100%-0.5rem)] max-w-lg max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl min-w-0"
       >
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 sm:px-5 py-4 bg-[#F8FAFC]">
+        {/* Sticky Header */}
+        <div className="shrink-0 flex items-start justify-between gap-3 border-b border-slate-200 px-4 sm:px-5 py-3.5 sm:py-4 bg-[#F8FAFC]">
           <div className="min-w-0">
             <h2 className="text-base font-extrabold text-slate-900 leading-snug break-words">
               {modalTitle}
@@ -313,7 +316,8 @@ function OfferNegotiationModalInner({
           </button>
         </div>
 
-        <form onSubmit={handleFormSubmit} className="p-4 sm:p-5 space-y-4">
+        <form onSubmit={handleFormSubmit} className="flex flex-col flex-1 min-h-0">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
           {errorMsg && (
             <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
               <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
@@ -388,8 +392,8 @@ function OfferNegotiationModalInner({
                 )}
               </div>
 
-              {/* Pay & Unit */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Pay & Segmented Unit Pills */}
+              <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     {mode === 'counter'
@@ -415,25 +419,33 @@ function OfferNegotiationModalInner({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
                     {t('offer.payUnitLabel', 'Pay Unit')}
                   </label>
-                  <select
-                    value={payUnit}
-                    onChange={(e) => setPayUnit(e.target.value)}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base sm:text-sm font-medium text-slate-800 focus:border-emerald-600 focus:outline-none"
-                  >
-                    {PAY_UNITS.map((unitKey) => (
-                      <option key={unitKey} value={unitKey}>
-                        {t(`offer.units.${unitKey}`, unitKey)}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex flex-wrap gap-1.5">
+                    {PAY_UNITS.map((unitKey) => {
+                      const active = payUnit === unitKey;
+                      return (
+                        <button
+                          key={unitKey}
+                          type="button"
+                          onClick={() => setPayUnit(unitKey)}
+                          className={`min-h-[36px] rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                            active
+                              ? 'border-emerald-600 bg-emerald-600 text-white shadow-2xs'
+                              : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                          }`}
+                        >
+                          {t(`offer.shortUnits.${unitKey}`, t(`offer.units.${unitKey}`, unitKey))}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 
-              {/* Time Window + Quick Chips */}
-              <div className="space-y-1.5">
+              {/* Time Window + Touch-Friendly Chips */}
+              <div className="space-y-2">
                 <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
                   <Clock className="h-3.5 w-3.5 text-slate-500" />
                   <span>{t('offer.timeWindowLabel', 'Available Time / Shift Window')}</span>
@@ -446,9 +458,9 @@ function OfferNegotiationModalInner({
                         key={chip}
                         type="button"
                         onClick={() => setProposedTimeWindow(active ? '' : chip)}
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                        className={`min-h-[36px] rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
                           active
-                            ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                            ? 'border-emerald-600 bg-emerald-50 text-emerald-800 shadow-2xs'
                             : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                         }`}
                       >
@@ -456,8 +468,23 @@ function OfferNegotiationModalInner({
                       </button>
                     );
                   })}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!isCustomTimeSelected) setProposedTimeWindow('');
+                      timeInputRef.current?.focus();
+                    }}
+                    className={`min-h-[36px] rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
+                      isCustomTimeSelected
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800 shadow-2xs'
+                        : 'border-dashed border-slate-300 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    {t('offer.chips.custom', 'Custom')}
+                  </button>
                 </div>
                 <input
+                  ref={timeInputRef}
                   type="text"
                   maxLength={100}
                   value={proposedTimeWindow}
@@ -467,8 +494,8 @@ function OfferNegotiationModalInner({
                 />
               </div>
 
-              {/* Start Date + Quick Chips */}
-              <div className="space-y-1.5">
+              {/* Start Date + Touch-Friendly Chips */}
+              <div className="space-y-2">
                 <label className="flex items-center gap-1.5 text-xs font-bold text-slate-700">
                   <Calendar className="h-3.5 w-3.5 text-slate-500" />
                   <span>{t('offer.startDateLabel', 'Available From / Start Date')}</span>
@@ -481,9 +508,9 @@ function OfferNegotiationModalInner({
                         key={chip}
                         type="button"
                         onClick={() => setProposedStartDate(active ? '' : chip)}
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                        className={`min-h-[36px] rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
                           active
-                            ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                            ? 'border-emerald-600 bg-emerald-50 text-emerald-800 shadow-2xs'
                             : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                         }`}
                       >
@@ -731,20 +758,22 @@ function OfferNegotiationModalInner({
             </div>
           )}
 
-          {/* Footer Actions (Strict Emerald-First Hierarchy) */}
-          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-2 border-t border-slate-100">
+          </div>
+
+          {/* Sticky Footer Actions (Strict Emerald-First Hierarchy) */}
+          <div className="shrink-0 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 border-t border-slate-200/90 bg-white px-4 sm:px-5 py-3">
             <button
               type="button"
               onClick={() => !submitting && onClose?.()}
               disabled={submitting}
-              className="min-h-[42px] sm:min-h-0 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition"
+              className="min-h-[42px] sm:min-h-[38px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition"
             >
               {t('common.cancel', 'Cancel')}
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-2 text-xs font-bold text-white shadow-xs transition disabled:opacity-60"
+              className="min-h-[42px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-2 text-xs font-bold text-white shadow-xs transition disabled:opacity-60"
             >
               {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
               <span>{primaryBtnText}</span>

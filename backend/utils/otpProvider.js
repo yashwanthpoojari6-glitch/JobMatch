@@ -105,11 +105,13 @@ async function sendOtp({ channel = 'email', to, code, purpose }) {
 
     if (!res.ok) {
       const errBody = await res.text().catch(() => '');
-      console.error(`[JobMatch OTP] Brevo HTTP ${res.status} (${purpose} -> ${to}): ${errBody}`);
+      console.error(`[JobMatch OTP] Brevo HTTP ${res.status} (${purpose}): ${errBody}`);
       throw new Error(`Brevo email API failed with status ${res.status}`);
     }
 
-    console.info(`[JobMatch OTP] Delivered via Brevo (${purpose}) to ${to}`);
+    if (process.env.NODE_ENV !== 'production') {
+      console.info(`[JobMatch OTP] Delivered via Brevo (${purpose}) to ${to}`);
+    }
     return { delivered: true, provider: 'brevo' };
   }
 
@@ -118,7 +120,7 @@ async function sendOtp({ channel = 'email', to, code, purpose }) {
     if (process.env.NODE_ENV !== 'production') {
       console.log(`\n[JobMatch OTP DEV] (${purpose}) Email: ${to} | Code: ${code} (expires in 5 min)\n`);
     } else {
-      console.warn(`[JobMatch OTP] No email provider configured (BREVO_API_KEY or SMTP_*); skipped delivery to ${to}.`);
+      console.warn(`[JobMatch OTP] No email provider configured (BREVO_API_KEY or SMTP_*); skipped delivery (${purpose}).`);
     }
     return { delivered: false, provider: 'console-dev' };
   }
@@ -144,7 +146,9 @@ async function sendOtp({ channel = 'email', to, code, purpose }) {
     html: htmlContent,
   });
 
-  console.info(`[JobMatch OTP] Delivered via SMTP (${purpose}) to ${to}`);
+  if (process.env.NODE_ENV !== 'production') {
+    console.info(`[JobMatch OTP] Delivered via SMTP (${purpose}) to ${to}`);
+  }
   return { delivered: true, provider: 'smtp' };
 }
 

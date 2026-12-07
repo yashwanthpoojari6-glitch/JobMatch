@@ -11,7 +11,7 @@ import CompactAudioPlayer from './CompactAudioPlayer';
 import SafetyReportModal from './SafetyReportModal';
 import EmptyState from './EmptyState';
 import { ChatListSkeleton } from './Skeletons';
-import { resolveUploadUrl } from '../utils/mediaUrl';
+import { resolveUploadUrl, handleMediaImgError } from '../utils/mediaUrl';
 import { getPublicDisplayName, getPublicAvatar } from '../utils/displayName';
 import {
   MessageSquare,
@@ -1099,6 +1099,7 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                                   alt={t('social.photoLabel', 'Photo')}
                                   loading="lazy"
                                   decoding="async"
+                                  onError={handleMediaImgError}
                                   className="max-h-60 w-auto max-w-full object-cover"
                                 />
                               </button>

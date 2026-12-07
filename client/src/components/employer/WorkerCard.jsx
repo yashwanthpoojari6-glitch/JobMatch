@@ -6,7 +6,7 @@ import FollowButton from '../FollowButton';
 import CompactAudioPlayer from '../CompactAudioPlayer';
 import GenderBadge from '../GenderBadge';
 import { normalizeIndianPhone, buildWhatsAppUrl } from '../../utils/contactLinks';
-import { resolveUploadUrl } from '../../utils/mediaUrl';
+import { resolveUploadUrl, handleMediaImgError } from '../../utils/mediaUrl';
 import { getPublicDisplayName } from '../../utils/displayName';
 import { toTitleCase } from '../../utils/textFormat';
 import { formatLocationLabel } from '../../utils/locationFormat';
@@ -128,11 +128,11 @@ export default function WorkerCard({
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 hover:border-slate-300 bg-white p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-4 transition">
-      <div className="space-y-3">
+    <div className="rounded-2xl border border-slate-200 hover:border-slate-300 bg-white p-4 sm:p-5 shadow-sm flex flex-col justify-between gap-4 min-w-0 transition">
+      <div className="space-y-3 min-w-0">
         {/* Header */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="flex flex-wrap items-start justify-between gap-2 min-w-0">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <UserAvatar src={worker.avatarUrl} name={workerName} size="md" />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
@@ -167,8 +167,8 @@ export default function WorkerCard({
         ) : (
           <>
             {/* Unified trust & rate summary */}
-            <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px]">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl bg-slate-50 px-3 py-2 text-[11px] min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 <span className="inline-flex items-center gap-1 font-bold text-slate-800">
                   <Award className="h-3.5 w-3.5 text-slate-500" />
                   {t('workerEco.reliabilityScoreVal', { score: reliability, defaultValue: `Reliability ${reliability}/100` })}
@@ -246,6 +246,7 @@ export default function WorkerCard({
                     <img
                       src={resolveUploadUrl(photo.url)}
                       alt={photo.caption || t('workerEco.workProofAlt', 'Work proof')}
+                      onError={handleMediaImgError}
                       className="h-full w-full object-cover"
                     />
                   </button>
@@ -265,7 +266,7 @@ export default function WorkerCard({
       </div>
 
       {/* Footer: single-row action bar */}
-      <div className="flex items-center gap-2 pt-3 border-t border-slate-100">
+      <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 min-w-0">
         {isLocked ? (
           <>
             <FollowButton
@@ -274,15 +275,15 @@ export default function WorkerCard({
               isFollowedBy={Boolean(worker.isFollowedBy)}
               size="sm"
               variant="primary"
-              className="flex-1"
+              className="flex-1 min-w-[120px] min-h-[36px]"
             />
             <button
               type="button"
               onClick={goProfile}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 py-1.5 px-3 text-xs font-semibold text-slate-700 transition"
+              className="min-h-[36px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 py-1.5 px-3 text-xs font-semibold text-slate-700 transition"
             >
-              <UserCircle2 className="h-3.5 w-3.5 text-slate-500" />
-              {t('employer.viewProfile', 'View Profile')}
+              <UserCircle2 className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+              <span>{t('employer.viewProfile', 'View Profile')}</span>
             </button>
           </>
         ) : (
@@ -290,7 +291,7 @@ export default function WorkerCard({
             <button
               type="button"
               onClick={goProfile}
-              className="flex-1 inline-flex items-center justify-center rounded-xl bg-[#16A34A] hover:bg-[#15803D] py-2 px-3 text-xs font-bold text-white shadow-2xs transition"
+              className="flex-1 min-w-[120px] min-h-[36px] inline-flex items-center justify-center rounded-xl bg-[#16A34A] hover:bg-[#15803D] py-2 px-3 text-xs font-bold text-white shadow-2xs transition"
             >
               {t('employer.viewProfile', 'View Profile')}
             </button>
@@ -298,14 +299,14 @@ export default function WorkerCard({
               <button
                 type="button"
                 onClick={() => onMessage?.(worker._id)}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 py-2 px-3 text-xs font-semibold text-slate-700 transition"
+                className="min-h-[36px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 py-2 px-3 text-xs font-semibold text-slate-700 transition"
               >
-                <MessageSquare className="h-3.5 w-3.5 text-slate-500" />
-                {t('common.message', 'Message')}
+                <MessageSquare className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                <span>{t('common.message', 'Message')}</span>
               </button>
             )}
 
-            <div className="relative" ref={menuRef}>
+            <div className="relative shrink-0" ref={menuRef}>
               <button
                 type="button"
                 onClick={(e) => {
@@ -314,7 +315,7 @@ export default function WorkerCard({
                 }}
                 aria-label={t('common.moreActions', 'More actions')}
                 aria-expanded={menuOpen}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition"
               >
                 <MoreHorizontal className="h-4 w-4" />
               </button>

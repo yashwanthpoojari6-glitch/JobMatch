@@ -25,6 +25,7 @@ import { buildFamilySafetyShare } from '../utils/safetyShare';
 import EmptyState from '../components/EmptyState';
 import PerformanceScorecardModal from '../components/PerformanceScorecardModal';
 import UserAvatar from '../components/UserAvatar';
+import { JobCardGridSkeleton } from '../components/SkeletonCards';
 import GlobalFeedSection from '../components/GlobalFeedSection';
 import ChatSection from '../components/ChatSection';
 import NotificationsSection from '../components/NotificationsSection';
@@ -272,6 +273,7 @@ export default function StudentDashboard() {
 
   // Open Jobs Feed state
   const [jobs, setJobs] = useState([]);
+  const [jobSearch, setJobSearch] = useState('');
   const [jobsLoading, setJobsLoading] = useState(false);
   const [wfhOnly, setWfhOnly] = useState(false);
   const [careerRestartOnly, setCareerRestartOnly] = useState(false);
@@ -1387,11 +1389,23 @@ export default function StudentDashboard() {
     </button>
   );
 
+  const filteredJobs = jobSearch.trim()
+    ? jobs.filter((j) => {
+        const q = jobSearch.trim().toLowerCase();
+        return [j.title, j.requiredSkill, j.description, j.city, j.workMode, j.categoryGroup]
+          .filter(Boolean)
+          .some((field) => String(field).toLowerCase().includes(q));
+      })
+    : jobs;
+
   return (
     <SidebarLayout
       tabs={studentTabs}
       activeTab={activeTab}
       onTabChange={setActiveTab}
+      searchValue={jobSearch}
+      onSearchChange={setJobSearch}
+      searchPlaceholder={t('sidebar.searchPlaceholder', 'Search workers, skills, shifts...')}
       primaryAction={studentPrimaryAction}
     >
       <div className="space-y-5">
@@ -3215,11 +3229,11 @@ export default function StudentDashboard() {
                 <p className="text-xs text-stone-500">Apply directly or bookmark opportunities to review later.</p>
               </div>
               <span className="text-xs font-semibold text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-xl border border-emerald-200">
-                {jobs.length} Opportunities Live
+                {filteredJobs.length} Opportunities Live
               </span>
             </div>
 
-            <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            <div className="flex max-w-full items-center gap-2 overflow-x-auto pb-1 min-w-0">
               <button
                 type="button"
                 onClick={() => setWfhOnly((prev) => !prev)}
@@ -3248,13 +3262,10 @@ export default function StudentDashboard() {
             </div>
 
             {jobsLoading ? (
-              <div className="text-center py-16 rounded-3xl border border-dashed border-stone-200 bg-white">
-                <Loader2 className="h-8 w-8 animate-spin text-emerald-800 mx-auto" />
-                <p className="mt-2 text-xs text-stone-400">Scanning local job network…</p>
-              </div>
-            ) : jobs.length > 0 ? (
+              <JobCardGridSkeleton count={6} />
+            ) : filteredJobs.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {jobs.map((job) => (
+                {filteredJobs.map((job) => (
                   <JobCard
                     key={job._id}
                     job={job}
@@ -3291,10 +3302,7 @@ export default function StudentDashboard() {
         {activeTab === 'applications' && (
           <div className="space-y-4">
             {loadingMyApps ? (
-              <div className="text-center py-16 rounded-3xl border border-dashed border-stone-200 bg-white">
-                <Loader2 className="h-8 w-8 animate-spin text-emerald-800 mx-auto" />
-                <p className="mt-2 text-xs text-stone-400">{t('common.loading', 'Loading...')}</p>
-              </div>
+              <JobCardGridSkeleton count={4} className="grid grid-cols-1 md:grid-cols-2 gap-4" />
             ) : myApplications.length === 0 ? (
               <EmptyState
                 icon={Briefcase}
@@ -3456,7 +3464,7 @@ export default function StudentDashboard() {
                               href={familyShare.whatsappUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800 transition"
+                              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800 transition"
                             >
                               <Share2 className="h-3.5 w-3.5 text-[#16A34A]" />
                               <span>{t('safety.shareWithFamilyBtn', 'Share Shift With Family')}</span>
@@ -3474,7 +3482,7 @@ export default function StudentDashboard() {
                                   // Fallback ignored if clipboard blocked
                                 }
                               }}
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition"
+                              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition"
                             >
                               <Copy className="h-3.5 w-3.5 text-slate-500" />
                               <span>{t('safety.copySafetyBtn', 'Copy Safety Details')}</span>
@@ -3489,7 +3497,7 @@ export default function StudentDashboard() {
                                     jobId: app.job?._id || app.job,
                                   })
                                 }
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 px-3 py-1.5 text-xs font-bold text-[#15803D] transition"
+                                className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 px-3 py-1.5 text-xs font-bold text-[#15803D] transition"
                               >
                                 <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
                                 <span>{t('safety.rateEmployerBtn', 'Rate Employer Safety')}</span>
@@ -3515,7 +3523,7 @@ export default function StudentDashboard() {
                                       applicationId: app._id,
                                     })
                                   }
-                                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-900 transition"
+                                  className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-900 transition"
                                 >
                                   <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
                                   <span>{t('ratings.rateEmployerBtn', 'Rate Employer (★)')}</span>
@@ -3543,7 +3551,7 @@ export default function StudentDashboard() {
                                         100,
                                     })
                                   }
-                                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition"
+                                  className="min-h-[36px] inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 transition"
                                 >
                                   <AlertTriangle className="h-3 w-3 text-rose-600" />
                                   <span>{t('dispute.reportUnpaidBtn', 'Report Unpaid Salary')}</span>
@@ -3566,7 +3574,7 @@ export default function StudentDashboard() {
                                     employerName: empName,
                                   })
                                 }
-                                className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-900 transition"
+                                className="min-h-[36px] inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 transition"
                               >
                                 <span>{t('safety.cancel.triggerBtn', 'Cancel — Unsafe / Uncomfortable')}</span>
                               </button>
@@ -3581,7 +3589,7 @@ export default function StudentDashboard() {
                                     jobId: app.job?._id || app.job,
                                   })
                                 }
-                                className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition"
+                                className="min-h-[36px] inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 transition"
                               >
                                 <ShieldAlert className="h-3 w-3 text-rose-600" />
                                 <span>{t('safety.reportBtn', 'Report')}</span>

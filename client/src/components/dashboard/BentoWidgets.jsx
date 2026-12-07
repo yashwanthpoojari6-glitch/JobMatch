@@ -92,7 +92,7 @@ export function KpiCard({
                 <Icon className="h-3.5 w-3.5" />
               </span>
             )}
-            <span className="text-xs font-semibold text-slate-500 group-hover:text-slate-800 transition-colors truncate">
+            <span title={title} className="text-xs font-semibold text-slate-500 group-hover:text-slate-800 transition-colors truncate">
               {title}
             </span>
           </div>
@@ -113,8 +113,8 @@ export function KpiCard({
         </div>
 
         {/* Bottom Row: Subtext + Hover Reveal Click Indicator */}
-        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100/90">
-          <p className="text-[11px] text-slate-400 group-hover:text-slate-500 leading-snug truncate transition-colors">
+        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100/90 min-w-0">
+          <p title={subtext} className="text-[11px] text-slate-400 group-hover:text-slate-500 leading-snug truncate transition-colors">
             {subtext}
           </p>
           {onClick && (

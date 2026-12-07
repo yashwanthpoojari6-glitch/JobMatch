@@ -5,7 +5,7 @@ import { useTranslatedTrade } from '../i18n/tradeTranslator';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import API from '../api/axios';
 import { useAuth } from '../context/AuthContext';
-import { resolveMediaUrl } from '../utils/mediaUrl';
+import { resolveMediaUrl, handleMediaImgError } from '../utils/mediaUrl';
 import { buildWhatsAppUrl, normalizeIndianPhone } from '../utils/contactLinks';
 import { getPublicDisplayName } from '../utils/displayName';
 import { toTitleCase } from '../utils/textFormat';
@@ -668,6 +668,7 @@ export default function PublicWorkerPass() {
                       <img
                         src={resolveMediaUrl(sample.mediaUrl)}
                         alt={sample.caption || sample.tradeTag}
+                        onError={handleMediaImgError}
                         className="h-full w-full object-cover hover:scale-105 transition-transform duration-300"
                       />
                     )}
@@ -794,6 +795,7 @@ export default function PublicWorkerPass() {
               <img
                 src={resolveMediaUrl(lightboxItem.mediaUrl)}
                 alt={lightboxItem.caption || lightboxItem.tradeTag}
+                onError={handleMediaImgError}
                 className="max-h-[75vh] w-full object-contain bg-slate-900"
               />
             )}

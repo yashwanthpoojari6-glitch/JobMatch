@@ -156,7 +156,7 @@ export default function AuthSplitLayout({ mode = 'login', children }) {
         </div>
 
         {/* Top Utility Bar (No Horizontal Clipping) */}
-        <header className="relative z-20 flex items-center justify-between gap-2 px-4 sm:px-6 py-3.5 border-b border-slate-200/60 bg-white/70 backdrop-blur-md min-w-0">
+        <header className="relative z-20 flex items-center justify-between gap-1.5 sm:gap-2 px-3 sm:px-6 py-3.5 border-b border-slate-200/60 bg-white/70 backdrop-blur-md min-w-0">
           <Link
             to="/"
             className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 transition shrink-0 whitespace-nowrap"
@@ -165,7 +165,7 @@ export default function AuthSplitLayout({ mode = 'login', children }) {
             <span>{t('auth.backToHome', 'Back to home')}</span>
           </Link>
 
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 min-w-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 min-w-0">
             <div className="shrink-0">
               <LanguageSwitcher variant="light" />
             </div>
@@ -178,7 +178,7 @@ export default function AuthSplitLayout({ mode = 'login', children }) {
               {t('auth.helpSupport', 'Help & Support')}
             </button>
 
-            <span className="inline-flex items-center gap-1.5 bg-emerald-50/90 border border-emerald-200/80 text-emerald-700 text-[11px] font-medium px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap">
+            <span className="hidden sm:inline-flex items-center gap-1.5 bg-emerald-50/90 border border-emerald-200/80 text-emerald-700 text-[11px] font-medium px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap">
               <span className="h-1.5 w-1.5 rounded-full bg-[#22C55E] shrink-0" />
               <span className="hidden xl:inline">{t('auth.allSystemsOperational', 'All systems operational')}</span>
               <span className="xl:hidden">{t('sidebar.live', 'Live')}</span>
@@ -220,15 +220,15 @@ export default function AuthSplitLayout({ mode = 'login', children }) {
           </div>
 
           {/* 3-Pill Trust & Capability Strip */}
-          <div className="mt-4 max-w-[440px] w-full grid grid-cols-3 gap-2">
-            <div className="bg-white/75 backdrop-blur-sm border border-slate-200/70 rounded-lg py-2 px-1.5 sm:px-2 text-center text-[10px] sm:text-[10.5px] font-semibold text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.03)] leading-tight truncate">
-              {t('auth.trust10Digit', '🔒 10-Digit Verified')}
+          <div className="mt-4 max-w-[440px] w-full grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div className="bg-white/75 backdrop-blur-sm border border-slate-200/70 rounded-lg py-2 px-2.5 text-center text-[10.5px] font-semibold text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.03)] leading-snug whitespace-normal">
+              {t('auth.trustDualTrack', '🎯 Dual-Track: Students & Trades')}
             </div>
-            <div className="bg-white/75 backdrop-blur-sm border border-slate-200/70 rounded-lg py-2 px-1.5 sm:px-2 text-center text-[10px] sm:text-[10.5px] font-semibold text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.03)] leading-tight truncate">
-              {t('auth.trustSameDay', '⚡ Same-Day Payouts')}
-            </div>
-            <div className="bg-white/75 backdrop-blur-sm border border-slate-200/70 rounded-lg py-2 px-1.5 sm:px-2 text-center text-[10px] sm:text-[10.5px] font-semibold text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.03)] leading-tight truncate">
+            <div className="bg-white/75 backdrop-blur-sm border border-slate-200/70 rounded-lg py-2 px-2.5 text-center text-[10.5px] font-semibold text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.03)] leading-snug whitespace-normal">
               {t('auth.trust4Languages', '🌐 4 Indian Languages')}
+            </div>
+            <div className="bg-white/75 backdrop-blur-sm border border-slate-200/70 rounded-lg py-2 px-2.5 text-center text-[10.5px] font-semibold text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.03)] leading-snug whitespace-normal">
+              {t('auth.trustSafetyShield', '🛡️ Two-Way Safety Shield')}
             </div>
           </div>
         </div>

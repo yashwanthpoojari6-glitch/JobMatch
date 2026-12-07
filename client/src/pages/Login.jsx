@@ -498,14 +498,14 @@ export default function Login({ defaultMode = 'user' }) {
               setLoginTab('mobile');
               setError('');
             }}
-            className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-xs sm:text-sm transition ${
+            className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] sm:text-xs leading-tight whitespace-normal text-center transition ${
               loginTab === 'mobile'
                 ? 'bg-white text-slate-900 shadow-xs font-semibold'
                 : 'text-slate-600 hover:text-slate-900 font-medium'
             }`}
           >
             <Smartphone className={`h-3.5 w-3.5 shrink-0 ${loginTab === 'mobile' ? 'text-emerald-600' : 'text-slate-400'}`} />
-            <span className="truncate">{t('auth.mobileMethod', 'Mobile Number')}</span>
+            <span>{t('auth.mobileMethod', 'Mobile Number')}</span>
           </button>
           <button
             type="button"
@@ -513,7 +513,7 @@ export default function Login({ defaultMode = 'user' }) {
               setLoginTab('email');
               setError('');
             }}
-            className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-2 text-xs sm:text-sm transition ${
+            className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11px] sm:text-xs leading-tight whitespace-normal text-center transition ${
               loginTab === 'email'
                 ? 'bg-white text-slate-900 shadow-xs font-semibold'
                 : 'text-slate-600 hover:text-slate-900 font-medium'

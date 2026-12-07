@@ -11,7 +11,7 @@ import {
 import API from '../api/axios';
 import JobCard from '../components/JobCard';
 import EmptyState from '../components/EmptyState';
-import { WorkerCardGridSkeleton } from '../components/Skeletons';
+import { JobCardGridSkeleton, WorkerCardGridSkeleton } from '../components/SkeletonCards';
 import WorkerCourseSelector from '../components/WorkerCourseSelector';
 import LocalTradeSelector from '../components/LocalTradeSelector';
 import CompanyAutocompleteSelector from '../components/CompanyAutocompleteSelector';
@@ -1219,7 +1219,7 @@ export default function WorkerDashboard() {
 
                 {/* Row 3: Scrollable Inclusive Category Chips + Work Format Filter */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1 border-t border-stone-200/60 min-w-0">
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none min-w-0">
+                  <div className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none min-w-0">
                     <button
                       type="button"
                       onClick={() => setCategoryGroupFilter('all')}
@@ -1264,7 +1264,7 @@ export default function WorkerDashboard() {
                 </div>
 
                 {/* Row 4: Safety & Household / Comfort Filters */}
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 pt-1 border-t border-stone-200/60 scrollbar-none min-w-0">
+                <div className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-1 pt-1 border-t border-stone-200/60 scrollbar-none min-w-0">
                   <button
                     type="button"
                     onClick={() =>
@@ -1396,7 +1396,7 @@ export default function WorkerDashboard() {
 
               {/* Loading */}
               {loading ? (
-                <WorkerCardGridSkeleton count={6} />
+                <JobCardGridSkeleton count={6} />
               ) : jobs.length > 0 ? (
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
                   {jobs.map((job) => (
@@ -1460,7 +1460,7 @@ export default function WorkerDashboard() {
           {activeTab === 'saved' && (
             <>
               {savedLoading ? (
-                <WorkerCardGridSkeleton count={6} />
+                <JobCardGridSkeleton count={6} />
               ) : savedJobs.length > 0 ? (
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
                   {savedJobs.map((job) => (
@@ -1643,7 +1643,7 @@ export default function WorkerDashboard() {
                                           shiftId: shift._id,
                                         })
                                       }
-                                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-900 transition"
+                                      className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-900 transition"
                                     >
                                       <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
                                       <span>{t('ratings.rateEmployerBtn', 'Rate Employer (★)')}</span>
@@ -1667,7 +1667,7 @@ export default function WorkerDashboard() {
                                         expectedAmount: Number(shift.payAmount || 0) || 100,
                                       })
                                     }
-                                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition"
+                                    className="min-h-[36px] inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 transition"
                                   >
                                     <AlertTriangle className="h-3 w-3 text-rose-600" />
                                     <span>{t('dispute.reportUnpaidBtn', 'Report Unpaid Salary')}</span>
@@ -1682,7 +1682,7 @@ export default function WorkerDashboard() {
                                       employerName: empName,
                                     })
                                   }
-                                  className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-900 transition"
+                                  className="min-h-[36px] inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 transition"
                                 >
                                   <span>{t('safety.cancel.triggerBtn', 'Cancel — Unsafe / Uncomfortable')}</span>
                                 </button>
@@ -1696,7 +1696,7 @@ export default function WorkerDashboard() {
                                         shiftId: shift._id,
                                       })
                                     }
-                                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition ml-auto"
+                                    className="min-h-[36px] inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 transition sm:ml-auto"
                                   >
                                     <ShieldAlert className="h-3 w-3 text-rose-600" />
                                     <span>{t('safety.reportBtn', 'Report')}</span>
@@ -1889,7 +1889,7 @@ export default function WorkerDashboard() {
                                 href={familyShare.whatsappUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800 transition"
+                                className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-800 transition"
                               >
                                 <Share2 className="h-3.5 w-3.5 text-[#16A34A]" />
                                 <span>{t('safety.shareWithFamilyBtn', 'Share Shift With Family')}</span>
@@ -1907,7 +1907,7 @@ export default function WorkerDashboard() {
                                     // Ignore clipboard permission errors
                                   }
                                 }}
-                                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition"
+                                className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition"
                               >
                                 <Copy className="h-3.5 w-3.5 text-slate-500" />
                                 <span>{t('safety.copySafetyBtn', 'Copy Safety Details')}</span>
@@ -1922,7 +1922,7 @@ export default function WorkerDashboard() {
                                       jobId: app.job?._id || app.job,
                                     })
                                   }
-                                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 px-3 py-1.5 text-xs font-bold text-[#15803D] transition"
+                                  className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 px-3 py-1.5 text-xs font-bold text-[#15803D] transition"
                                 >
                                   <ShieldCheck className="h-3.5 w-3.5 text-[#16A34A]" />
                                   <span>{t('safety.rateEmployerBtn', 'Rate Employer Safety')}</span>
@@ -1948,7 +1948,7 @@ export default function WorkerDashboard() {
                                         applicationId: app._id,
                                       })
                                     }
-                                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-900 transition"
+                                    className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-900 transition"
                                   >
                                     <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
                                     <span>{t('ratings.rateEmployerBtn', 'Rate Employer (★)')}</span>
@@ -1976,7 +1976,7 @@ export default function WorkerDashboard() {
                                           100,
                                       })
                                     }
-                                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition"
+                                    className="min-h-[36px] inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 transition"
                                   >
                                     <AlertTriangle className="h-3 w-3 text-rose-600" />
                                     <span>{t('dispute.reportUnpaidBtn', 'Report Unpaid Salary')}</span>
@@ -1999,7 +1999,7 @@ export default function WorkerDashboard() {
                                   employerName: empName,
                                 })
                               }
-                              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-900 transition"
+                              className="min-h-[36px] inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 transition"
                             >
                               <span>{t('safety.cancel.triggerBtn', 'Cancel — Unsafe / Uncomfortable')}</span>
                             </button>
@@ -2014,7 +2014,7 @@ export default function WorkerDashboard() {
                               <button
                                 type="button"
                                 onClick={() => setRatingTargetApp(app)}
-                                className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white px-3 py-1.5 text-xs font-bold shadow-xs transition"
+                                className="min-h-[36px] inline-flex items-center gap-1 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white px-3 py-1.5 text-xs font-bold shadow-xs transition"
                               >
                                 <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300" />
                                 <span>{t('trustProof.rateEmployer', 'Rate Payment & Safety')}</span>
@@ -2031,7 +2031,7 @@ export default function WorkerDashboard() {
                                   jobId: app.job?._id || app.job,
                                 })
                               }
-                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1 text-[11px] font-semibold text-rose-700 transition"
+                              className="min-h-[36px] inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 transition"
                             >
                               <ShieldAlert className="h-3 w-3 text-rose-600" />
                               <span>{t('safety.reportBtn', 'Report')}</span>

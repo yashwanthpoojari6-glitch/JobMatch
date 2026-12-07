@@ -63,8 +63,8 @@ export default function CompanyAutocompleteSelector({
       if (res.data?.success) {
         setResults(res.data.companies || []);
       }
-    } catch (err) {
-      console.warn('Company search failed:', err.message);
+    } catch {
+      // Non-fatal fallback: keep previous results
     } finally {
       setLoading(false);
     }

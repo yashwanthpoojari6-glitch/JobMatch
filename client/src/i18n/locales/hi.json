@@ -96,7 +96,20 @@
     "add": "जोड़ें",
     "matchesCount": "{{count}} परिणाम",
     "closePreview": "पूर्वावलोकन बंद करें",
-    "proofPhotoAlt": "कार्य प्रमाण फ़ोटो"
+    "proofPhotoAlt": "कार्य प्रमाण फ़ोटो",
+    "errors": {
+      "boundaryTitle": "कुछ गड़बड़ हो गई",
+      "boundaryDesc": "एक अनपेक्षित त्रुटि से यह स्क्रीन रुक गई। आपका खाता और डेटा सुरक्षित है — कृपया पेज रीलोड करें या होम पर लौटें।",
+      "reloadBtn": "पेज रीलोड करें",
+      "goHomeBtn": "होम पर जाएं",
+      "notFoundTitle": "पेज नहीं मिला",
+      "notFoundDesc": "आप जिस पेज की तलाश कर रहे हैं वह मौजूद नहीं है या हटा दिया गया है।",
+      "goDashboardBtn": "डैशबोर्ड पर जाएं",
+      "backHomeSignInBtn": "होम / साइन इन पर लौटें"
+    },
+    "loadingNotice": {
+      "connectingServer": "सर्वर से कनेक्ट हो रहा है... (पहली बार लोड होने में कुछ सेकंड लग सकते हैं)"
+    }
   },
   "nav": {
     "findJobs": "आस-पास की शिफ्ट",
@@ -255,7 +268,9 @@
       "emailVerifyFail": "ईमेल सत्यापन विफल रहा। कृपया पुनः प्रयास करें।",
       "regFail": "सत्यापन या पंजीकरण विफल रहा। कृपया पुनः प्रयास करें।",
       "resetSuccess": "पासवर्ड सफलतापूर्वक अपडेट हो गया! अपने नए पासवर्ड से साइन इन करें।"
-    }
+    },
+    "trustDualTrack": "🎯 डुअल-ट्रैक: छात्र और कारीगर",
+    "trustSafetyShield": "🛡️ टू-वे सेफ्टी शील्ड"
   },
   "worker": {
     "heroGreeting": "श्रमिक पोर्टल",
@@ -1643,7 +1658,8 @@
       "morning": "सुबह (8 AM–1 PM)",
       "day": "दिन (10 AM–5 PM)",
       "evening": "शाम (4 PM–9 PM)",
-      "flexible": "लचीला समय"
+      "flexible": "लचीला समय",
+      "custom": "कस्टम"
     },
     "startDateLabel": "कब से उपलब्ध / शुरू करने की तारीख",
     "startDatePlaceholder": "उदा. कल, 8 दिसंबर, या तुरंत",
@@ -2116,5 +2132,17 @@
     "recentReviewsTitle": "हालिया प्रदर्शन समीक्षाएं",
     "noReviewsYet": "अभी तक कोई प्रदर्शन समीक्षा नहीं।",
     "reviewsCount": "{{count}} समीक्षाएं"
+  },
+  "globalSearch": {
+    "ariaLabel": "कामगारों, छात्रों और शिफ्ट्स में ग्लोबल खोज",
+    "clearAria": "खोज साफ़ करें",
+    "searching": "JobMatch में खोज रहे हैं…",
+    "noMatches": "\"{{query}}\" के लिए कोई परिणाम नहीं मिला",
+    "noMatchesHint": "कोई कौशल (इलेक्ट्रीशियन, React), काम या शहर लिखकर खोजें।",
+    "jobsGroup": "नौकरियां और शिफ्ट्स",
+    "workersGroup": "कामगार और कारीगर",
+    "studentsGroup": "छात्र और प्रतिभा",
+    "urgentBadge": "तुरंत",
+    "filterDashboardBtn": "\"{{query}}\" के लिए डैशबोर्ड फ़िल्टर करें"
   }
 }

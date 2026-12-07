@@ -6,6 +6,8 @@ import { Loader2 } from 'lucide-react';
 import Navbar from './components/Navbar';
 import ProtectedRoute from './components/ProtectedRoute';
 import NotificationToastStack from './components/NotificationToastStack';
+import ColdStartNotice from './components/ColdStartNotice';
+import NotFoundPage from './pages/NotFoundPage';
 
 const Login = lazy(() => import('./pages/Login'));
 const Register = lazy(() => import('./pages/Register'));
@@ -133,9 +135,9 @@ function AppRoutes() {
           }
         />
 
-        {/* ---------- Catch-all ---------- */}
+        {/* ---------- Root redirect ---------- */}
         <Route
-          path="*"
+          path="/"
           element={
             user ? (
               <Navigate to={DASHBOARD_ROUTES[user.role] || '/login'} replace />
@@ -144,6 +146,9 @@ function AppRoutes() {
             )
           }
         />
+
+        {/* ---------- Catch-all 404 ---------- */}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Suspense>
   );
@@ -167,6 +172,7 @@ export default function App() {
   return (
     <div className="flex min-h-screen flex-col">
       {!hideNavbar && <Navbar />}
+      <ColdStartNotice />
       {user && <NotificationToastStack />}
       <main className="flex-1">
         <AppRoutes />

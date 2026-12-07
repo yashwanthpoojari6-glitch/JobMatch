@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
-import { resolveUploadUrl } from '../utils/mediaUrl';
+import { resolveUploadUrl, handleMediaImgError } from '../utils/mediaUrl';
 
 export default function WorkPhotoLightbox({ photo, onClose }) {
   const { t } = useTranslation();
@@ -29,6 +29,7 @@ export default function WorkPhotoLightbox({ photo, onClose }) {
           <img
             src={resolveUploadUrl(photo.url)}
             alt={photo.caption || t('common.proofPhotoAlt', 'Proof photo')}
+            onError={handleMediaImgError}
             className="max-h-[75vh] w-auto object-contain"
           />
         </div>

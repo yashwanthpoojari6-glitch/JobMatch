@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import API from '../../api/axios';
 import CustomSelect from '../CustomSelect';
 import WorkPhotoLightbox from '../WorkPhotoLightbox';
-import { resolveUploadUrl } from '../../utils/mediaUrl';
+import { resolveUploadUrl, handleMediaImgError } from '../../utils/mediaUrl';
 import {
   Camera,
   Trash2,
@@ -145,6 +145,7 @@ export default function WorkerTrustProofCards({ user, updateUser, onNotify }) {
                   <img
                     src={resolveUploadUrl(photo.url)}
                     alt={photo.caption || t('profile.completedWorkAlt', 'Completed work')}
+                    onError={handleMediaImgError}
                     className="h-36 w-full object-cover transition-transform duration-300 group-hover:scale-105"
                   />
                 </button>
@@ -255,6 +256,7 @@ export default function WorkerTrustProofCards({ user, updateUser, onNotify }) {
               <img
                 src={resolveUploadUrl(idProof.docUrl)}
                 alt="Submitted ID"
+                onError={handleMediaImgError}
                 className="h-full w-full object-cover"
               />
             </button>

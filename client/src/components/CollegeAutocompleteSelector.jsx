@@ -51,8 +51,8 @@ export default function CollegeAutocompleteSelector({
           setStates(res.data.states || []);
         }
       })
-      .catch((err) => {
-        console.warn('Could not load college states:', err.message);
+      .catch(() => {
+        // Non-fatal fallback: keep existing states list
       });
     return () => {
       isMounted = false;
@@ -71,8 +71,8 @@ export default function CollegeAutocompleteSelector({
       if (res.data?.success) {
         setResults(res.data.colleges || []);
       }
-    } catch (err) {
-      console.warn('College search failed:', err.message);
+    } catch {
+      // Non-fatal fallback: keep previous results
     } finally {
       setLoading(false);
     }

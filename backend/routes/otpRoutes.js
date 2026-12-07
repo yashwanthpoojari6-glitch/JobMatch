@@ -76,7 +76,9 @@ router.post('/send', otpLimiter, async (req, res) => {
           : targetUser.role === 'admin'
             ? 'admin_protected'
             : 'account_suspended';
-        console.info(`[JobMatch OTP] Skipped reset_password for ${cleanEmail} (reason: ${skipReason})`);
+        if (process.env.NODE_ENV !== 'production') {
+          console.info(`[JobMatch OTP] Skipped reset_password (reason: ${skipReason})`);
+        }
         return res.status(200).json({
           success: true,
           message: 'If an account matches this email, a 6-digit verification code has been sent.',

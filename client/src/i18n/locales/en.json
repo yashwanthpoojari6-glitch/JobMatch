@@ -96,7 +96,20 @@
     "add": "Add",
     "matchesCount": "{{count}} matches",
     "closePreview": "Close preview",
-    "proofPhotoAlt": "Proof photo"
+    "proofPhotoAlt": "Proof photo",
+    "errors": {
+      "boundaryTitle": "Something went wrong",
+      "boundaryDesc": "An unexpected error interrupted this screen. Your account and data are safe — please reload or return home.",
+      "reloadBtn": "Reload Page",
+      "goHomeBtn": "Go to Home",
+      "notFoundTitle": "Page Not Found",
+      "notFoundDesc": "The page you're looking for doesn't exist or may have been moved.",
+      "goDashboardBtn": "Go to Dashboard",
+      "backHomeSignInBtn": "Back to Home / Sign In"
+    },
+    "loadingNotice": {
+      "connectingServer": "Connecting to server... (may take a few seconds on first load)"
+    }
   },
   "nav": {
     "findJobs": "Nearby Shifts",
@@ -255,7 +268,9 @@
       "emailVerifyFail": "Email verification failed. Please try again.",
       "regFail": "Verification or registration failed. Please try again.",
       "resetSuccess": "Password updated successfully! Sign in with your new password."
-    }
+    },
+    "trustDualTrack": "🎯 Dual-Track: Students & Trades",
+    "trustSafetyShield": "🛡️ Two-Way Safety Shield"
   },
   "worker": {
     "heroGreeting": "Worker Portal",
@@ -1643,7 +1658,8 @@
       "morning": "Morning (8 AM–1 PM)",
       "day": "Day (10 AM–5 PM)",
       "evening": "Evening (4 PM–9 PM)",
-      "flexible": "Flexible Hours"
+      "flexible": "Flexible Hours",
+      "custom": "Custom"
     },
     "startDateLabel": "Available From / Start Date",
     "startDatePlaceholder": "e.g. Tomorrow, Dec 8, or Immediate",
@@ -2116,5 +2132,17 @@
     "recentReviewsTitle": "Recent Performance Reviews",
     "noReviewsYet": "No performance reviews yet.",
     "reviewsCount": "{{count}} reviews"
+  },
+  "globalSearch": {
+    "ariaLabel": "Global search across workers, students, and shifts",
+    "clearAria": "Clear search",
+    "searching": "Searching JobMatch…",
+    "noMatches": "No matches found for \"{{query}}\"",
+    "noMatchesHint": "Try searching a skill (Electrician, React), trade, or city.",
+    "jobsGroup": "Jobs & Shifts",
+    "workersGroup": "Workers & Trades",
+    "studentsGroup": "Students & Talent",
+    "urgentBadge": "Urgent",
+    "filterDashboardBtn": "Filter dashboard for \"{{query}}\""
   }
 }

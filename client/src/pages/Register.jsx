@@ -242,7 +242,7 @@ export default function Register() {
                     setRole(tab.key);
                     setError('');
                   }}
-                  className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-2 text-xs sm:text-sm transition ${
+                  className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 whitespace-normal leading-tight text-center rounded-lg px-1.5 sm:px-2 py-2 text-[11px] sm:text-xs transition ${
                     isActive
                       ? 'bg-white text-slate-900 shadow-xs font-semibold'
                       : 'text-slate-600 hover:text-slate-900 font-medium'
@@ -368,7 +368,7 @@ export default function Register() {
                     key={opt.key}
                     type="button"
                     onClick={() => setGender(opt.key)}
-                    className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
+                    className={`min-h-[36px] rounded-full border px-3 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
                       gender === opt.key
                         ? 'border-emerald-600 bg-emerald-50 text-emerald-800 shadow-2xs'
                         : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import API from '../../api/axios';
-import { resolveMediaUrl } from '../../utils/mediaUrl';
+import { resolveMediaUrl, handleMediaImgError } from '../../utils/mediaUrl';
 import { WORKER_TRADE_CATEGORIES } from '../../constants/workerTradeCategories';
 import { useTranslatedTrade } from '../../i18n/tradeTranslator';
 import EmptyState from '../EmptyState';
@@ -236,6 +236,7 @@ export default function WorkSamplesManager({ user, updateUser, onNotify }) {
                   <img
                     src={resolveMediaUrl(sample.mediaUrl)}
                     alt={sample.caption || sample.tradeTag}
+                    onError={handleMediaImgError}
                     className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                 )}
@@ -303,6 +304,7 @@ export default function WorkSamplesManager({ user, updateUser, onNotify }) {
               <img
                 src={resolveMediaUrl(lightboxItem.mediaUrl)}
                 alt={lightboxItem.caption || lightboxItem.tradeTag}
+                onError={handleMediaImgError}
                 className="max-h-[75vh] w-full object-contain bg-slate-900"
               />
             )}

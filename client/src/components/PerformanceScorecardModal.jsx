@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import API from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { normalizeIndianPhone, buildWhatsAppUrl, buildGmailUrl } from '../utils/contactLinks';
-import { resolveUploadUrl } from '../utils/mediaUrl';
+import { resolveUploadUrl, handleMediaImgError } from '../utils/mediaUrl';
 import WorkPhotoLightbox from './WorkPhotoLightbox';
 import UserAvatar from './UserAvatar';
 import FollowButton from './FollowButton';
@@ -653,6 +653,7 @@ export default function PerformanceScorecardModal({
                               <img
                                 src={resolveUploadUrl(photo.url)}
                                 alt={photo.caption || 'Work proof'}
+                                onError={handleMediaImgError}
                                 className="h-full w-full object-cover group-hover:scale-105 transition duration-300"
                               />
                               {photo.caption && (

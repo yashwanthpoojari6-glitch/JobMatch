@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { resolveMediaUrl } from '../utils/mediaUrl';
+import { resolveMediaUrl, handleMediaImgError } from '../utils/mediaUrl';
 import EmptyState from './EmptyState';
 import {
   AlertTriangle,
@@ -121,6 +121,7 @@ export default function MyWageDisputesPanel({ disputes = [] }) {
                         <img
                           src={resolveMediaUrl(proof.proofImageUrl)}
                           alt={t('dispute.viewReceiptBtn', 'View Full Receipt')}
+                          onError={handleMediaImgError}
                           className="h-10 w-10 rounded-md border border-emerald-200 object-cover"
                         />
                         <span className="inline-flex items-center gap-1">

@@ -88,7 +88,7 @@ export default function OtpInput({
   };
 
   return (
-    <div className="grid grid-cols-6 gap-2" onPaste={handlePaste}>
+    <div className="grid grid-cols-6 gap-1.5 sm:gap-2" onPaste={handlePaste}>
       {digits.map((digit, idx) => (
         <input
           key={idx}
@@ -105,7 +105,7 @@ export default function OtpInput({
           aria-label={t('auth.otpDigitAria', { num: idx + 1, defaultValue: `Verification digit ${idx + 1}` })}
           onChange={(e) => handleChange(idx, e.target.value)}
           onKeyDown={(e) => handleKeyDown(idx, e)}
-          className="w-full min-h-[46px] text-center text-base font-bold text-slate-900 rounded-xl border border-slate-200 bg-white transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
+          className="w-full min-w-0 min-h-[46px] px-0 text-center text-base font-bold text-slate-900 rounded-xl border border-slate-200 bg-white transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 focus:outline-none disabled:bg-slate-50 disabled:text-slate-400"
         />
       ))}
     </div>

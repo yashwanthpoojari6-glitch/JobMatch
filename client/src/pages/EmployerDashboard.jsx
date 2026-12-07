@@ -45,7 +45,7 @@ import {
   Handshake,
 } from 'lucide-react';
 import { normalizeIndianPhone, buildWhatsAppUrl } from '../utils/contactLinks';
-import { resolveUploadUrl } from '../utils/mediaUrl';
+import { resolveUploadUrl, handleMediaImgError } from '../utils/mediaUrl';
 import CompanyAutocompleteSelector from '../components/CompanyAutocompleteSelector';
 import CustomSelect from '../components/CustomSelect';
 import SidebarLayout from '../components/SidebarLayout';
@@ -66,7 +66,7 @@ import OfferNegotiationModal from '../components/OfferNegotiationModal';
 import OfferSummaryBlock from '../components/OfferSummaryBlock';
 import { requestDisputesSubTab, countActiveDisputes } from '../utils/notificationNav';
 import PerformanceRatingModal from '../components/PerformanceRatingModal';
-import { WorkerCardGridSkeleton } from '../components/Skeletons';
+import { WorkerCardGridSkeleton, JobCardGridSkeleton } from '../components/SkeletonCards';
 import { getPublicDisplayName } from '../utils/displayName';
 import { toTitleCase } from '../utils/textFormat';
 import CompactAudioPlayer from '../components/CompactAudioPlayer';
@@ -1184,7 +1184,7 @@ export default function EmployerDashboard() {
                         </div>
                         {jobType === 'local' ? (
                           <div className="space-y-2">
-                            <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+                            <div className="flex max-w-full gap-1.5 overflow-x-auto pb-1 scrollbar-none min-w-0">
                               {CATEGORY_GROUPS.map((grp) => (
                                 <button
                                   key={grp.id}
@@ -1881,9 +1881,7 @@ export default function EmployerDashboard() {
                   </div>
 
                   {loadingJobs ? (
-                    <div className="flex min-h-[250px] items-center justify-center rounded-3xl border border-dashed border-gray-200 bg-white p-8">
-                      <Loader2 className="h-6 w-6 animate-spin text-emerald-600" />
-                    </div>
+                    <JobCardGridSkeleton count={3} className="space-y-4" />
                   ) : myJobs.length > 0 ? (
                     <div className="space-y-4">
                       {myJobs.map((job) => {
@@ -2051,9 +2049,7 @@ export default function EmployerDashboard() {
                 </div>
 
                 {loadingApps ? (
-                  <div className="flex min-h-[300px] items-center justify-center rounded-3xl border border-dashed border-gray-200 bg-white p-12">
-                    <Loader2 className="h-8 w-8 animate-spin text-emerald-600" />
-                  </div>
+                  <WorkerCardGridSkeleton count={6} />
                 ) : applications.length > 0 ? (
                   <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
                     {applications.map((app) => {
@@ -2190,6 +2186,7 @@ export default function EmployerDashboard() {
                                       <img
                                         src={resolveUploadUrl(photo.url)}
                                         alt={photo.caption || 'Work proof'}
+                                        onError={handleMediaImgError}
                                         className="h-full w-full object-cover"
                                       />
                                     </button>
@@ -2376,7 +2373,7 @@ export default function EmployerDashboard() {
                                   type="button"
                                   onClick={() => handleCompleteShift(app)}
                                   disabled={completingAppId === app._id}
-                                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] py-2 text-xs font-bold text-white shadow-xs transition disabled:opacity-60"
+                                  className="w-full min-h-[36px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] py-2 text-xs font-bold text-white shadow-xs transition disabled:opacity-60"
                                 >
                                   {completingAppId === app._id ? (
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -2407,7 +2404,7 @@ export default function EmployerDashboard() {
                                           applicationId: app._id,
                                         })
                                       }
-                                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 py-1.5 text-xs font-bold text-amber-900 transition"
+                                      className="w-full min-h-[36px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 py-1.5 text-xs font-bold text-amber-900 transition"
                                     >
                                       <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
                                       <span>{t('ratings.ratePerformanceBtn', 'Rate Performance (★)')}</span>
@@ -2425,7 +2422,7 @@ export default function EmployerDashboard() {
                                   <button
                                     type="button"
                                     onClick={() => setRatingWorkerApp(app)}
-                                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 py-2 text-xs font-bold text-amber-800 transition"
+                                    className="w-full min-h-[36px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 py-2 text-xs font-bold text-amber-800 transition"
                                   >
                                     <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
                                     <span>{t('trustProof.rateWorker', 'Rate Worker')} ★</span>
@@ -2453,7 +2450,7 @@ export default function EmployerDashboard() {
                                           applicationId: app._id,
                                         })
                                       }
-                                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-white hover:bg-amber-50 py-1.5 text-xs font-bold text-amber-900 transition"
+                                      className="w-full min-h-[36px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-white hover:bg-amber-50 py-1.5 text-xs font-bold text-amber-900 transition"
                                     >
                                       <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
                                       <span>{t('ratings.ratePerformanceBtn', 'Rate Performance (★)')}</span>
@@ -2535,7 +2532,7 @@ export default function EmployerDashboard() {
 
                 {/* Inclusive Category Chips + Work Format & Daytime Only Filters */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none min-w-0">
+                  <div className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none min-w-0">
                     <button
                       type="button"
                       onClick={() => setReadyCategoryGroup('all')}

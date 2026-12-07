@@ -57,10 +57,10 @@ function SafetyCancelModalInner({ target, onClose, onCancelled }) {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+        className="w-full max-w-md max-h-[90dvh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <div className="shrink-0 flex items-start justify-between gap-3 border-b border-slate-100 px-4 sm:px-5 py-3.5 sm:py-4">
           <div className="flex items-center gap-2 min-w-0">
             <ShieldAlert className="h-5 w-5 text-rose-600 shrink-0" />
             <div className="min-w-0">
@@ -81,7 +81,7 @@ function SafetyCancelModalInner({ target, onClose, onCancelled }) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="overflow-y-auto p-4 sm:p-5 space-y-4">
           {/* Zero-Penalty Reassurance Pill */}
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 flex items-center gap-2.5 text-xs font-bold text-[#15803D]">
             <ShieldCheck className="h-4 w-4 text-[#16A34A] shrink-0" />

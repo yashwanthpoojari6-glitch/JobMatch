@@ -208,7 +208,7 @@ export default function JobCard({
   const waUrl = contactInfo?.valid ? buildWhatsAppUrl(job.directContactPhone, waMessage) : null;
 
   return (
-    <div className={`glass-card relative flex flex-col justify-between p-5 sm:p-6 transition hover:shadow-md ${job.isUrgent ? 'border-l-4 border-l-amber-500 shadow-amber-500/10' : ''
+    <div className={`glass-card relative flex flex-col justify-between p-4 sm:p-6 min-w-0 transition hover:shadow-md ${job.isUrgent ? 'border-l-4 border-l-amber-500 shadow-amber-500/10' : ''
       }`}>
 
       {/* ── Top-right badge row: Bookmark + Listen ── */}
@@ -255,9 +255,9 @@ export default function JobCard({
       {/* Offset content to avoid overlap with top-right buttons */}
       <div className={ttsSupported || onBookmark ? 'pr-20' : ''}>
         {/* Header: Skill & Wage */}
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-3 min-w-0">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
               {/* Urgent Starts Today Priority Flag */}
               {job.isUrgent && (
                 <span className="inline-flex items-center gap-1 rounded-lg bg-rose-50 border border-rose-200/80 px-2 py-0.5 text-xs font-bold text-rose-700 animate-pulse">
@@ -468,9 +468,9 @@ export default function JobCard({
           )}
 
           {job.isAddressUnlocked && job.exactAddress ? (
-            <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+            <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 max-w-full min-w-0">
               <MapPin className="h-3 w-3 shrink-0 text-[#16A34A]" />
-              <span className="truncate max-w-[220px]">{job.exactAddress}</span>
+              <span className="truncate max-w-full sm:max-w-[220px]">{job.exactAddress}</span>
             </span>
           ) : job.hasExactAddress && !job.isAddressUnlocked ? (
             <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 border border-slate-200/90 px-2 py-0.5 text-[11px] font-medium text-slate-600">
@@ -506,8 +506,8 @@ export default function JobCard({
       </div>
 
       {/* Footer Action */}
-      <div className="mt-auto pt-4 border-t border-stone-200/60 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="mt-auto pt-4 border-t border-stone-200/60 flex flex-wrap items-center justify-between gap-2.5 min-w-0">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <div className="flex items-center gap-1 text-xs text-gray-400">
             <Briefcase className="h-3.5 w-3.5" />
             <span className="capitalize">{job.status === 'open' ? t('common.open') : job.status}</span>
@@ -520,7 +520,7 @@ export default function JobCard({
               target="_blank"
               rel="noopener noreferrer"
               title={t('common.directions')}
-              className="flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-600 hover:bg-blue-100 transition"
+              className="min-h-[36px] inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-xs font-semibold text-blue-600 hover:bg-blue-100 transition"
             >
               <Navigation className="h-3.5 w-3.5" />
               {t('common.directions')}
@@ -529,12 +529,12 @@ export default function JobCard({
 
           {/* Direct Call & WhatsApp (When authorized by urgent mode or accepted/shortlisted status) */}
           {contactInfo?.valid && (
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <a
                 href={contactInfo.telHref}
                 onClick={(e) => e.stopPropagation()}
                 title={t('instantHire.callNow', 'Call Now')}
-                className="flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200/80 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition"
+                className="min-h-[36px] inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200/80 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition"
               >
                 <Phone className="h-3.5 w-3.5 text-emerald-600" />
                 <span>{t('instantHire.callNow', 'Call')}</span>
@@ -546,7 +546,7 @@ export default function JobCard({
                   rel="noopener noreferrer"
                   onClick={(e) => e.stopPropagation()}
                   title={t('instantHire.whatsApp', 'WhatsApp')}
-                  className="flex items-center gap-1 rounded-lg bg-[#25D366]/10 border border-[#25D366]/40 px-2.5 py-1.5 text-xs font-semibold text-[#128C7E] hover:bg-[#25D366]/20 transition"
+                  className="min-h-[36px] inline-flex items-center gap-1 rounded-lg bg-[#25D366]/10 border border-[#25D366]/40 px-2.5 py-1.5 text-xs font-semibold text-[#128C7E] hover:bg-[#25D366]/20 transition"
                 >
                   <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
                   <span>{t('instantHire.whatsApp', 'WhatsApp')}</span>
@@ -563,7 +563,7 @@ export default function JobCard({
                 onReport(job);
               }}
               title={t('safety.reportModalTitle', 'Report Safety / Harassment')}
-              className="flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition"
+              className="min-h-[36px] inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition"
             >
               <ShieldAlert className="h-3.5 w-3.5 text-rose-600" />
               <span>{t('safety.reportBtn', 'Report')}</span>
@@ -575,7 +575,7 @@ export default function JobCard({
           isApplied ? (
             <button
               disabled
-              className="flex items-center gap-1.5 rounded-xl bg-emerald-100 px-4 py-2 text-xs font-semibold text-emerald-700 sm:text-sm cursor-default"
+              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl bg-emerald-100 px-4 py-2 text-xs font-semibold text-emerald-700 sm:text-sm cursor-default"
             >
               <CheckCircle2 className="h-4 w-4" />
               {t('common.applied')}
@@ -584,7 +584,7 @@ export default function JobCard({
             <button
               onClick={handleApply}
               disabled={applying || job.status !== 'open'}
-              className="flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 active:scale-95 disabled:opacity-60 disabled:pointer-events-none sm:text-sm"
+              className="min-h-[36px] inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700 active:scale-95 disabled:opacity-60 disabled:pointer-events-none sm:text-sm"
             >
               {applying ? (
                 <>

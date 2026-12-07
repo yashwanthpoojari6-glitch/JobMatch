@@ -631,6 +631,18 @@ const getWorkerApplications = async (req, res) => {
             phone: app.employer.role === 'admin' ? '' : app.employer.phone,
             email: app.employer.role === 'admin' ? '' : app.employer.email,
             gender: getPublicGender(app.employer),
+            employerProfile: app.employer.role === 'admin' ? null : app.employer.employerProfile,
+            hasEShramCard: false,
+            employerSafetyStats:
+              app.employer.role === 'admin'
+                ? {
+                    avgRating: 0,
+                    reviewCount: 0,
+                    safeEnvironmentPct: 0,
+                    respectfulPct: 0,
+                    onTimePaymentPct: 0,
+                  }
+                : app.employer.employerSafetyStats,
             unpaidDisputeStrikes:
               app.employer.role === 'admin' ? 0 : Number(app.employer.unpaidDisputeStrikes || 0),
             performanceStats:

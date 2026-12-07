@@ -132,10 +132,10 @@ function SosEmergencyModalInner({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-rose-200 bg-white shadow-2xl overflow-hidden"
+        className="w-full max-w-md max-h-[90dvh] flex flex-col rounded-2xl border border-rose-200 bg-white shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-3 bg-rose-600 px-5 py-4 text-white">
+        <div className="shrink-0 flex items-start justify-between gap-3 bg-rose-600 px-4 sm:px-5 py-3.5 sm:py-4 text-white">
           <div className="flex items-center gap-2.5 min-w-0">
             <ShieldAlert className="h-5 w-5 shrink-0 text-white" />
             <div className="min-w-0">
@@ -158,7 +158,7 @@ function SosEmergencyModalInner({
           </button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="overflow-y-auto p-4 sm:p-5 space-y-4">
           {!activeSession ? (
             <>
               <p className="text-xs text-slate-600 leading-relaxed">

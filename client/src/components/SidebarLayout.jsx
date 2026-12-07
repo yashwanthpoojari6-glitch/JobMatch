@@ -8,6 +8,7 @@ import WorkerWelfareModal from './WorkerWelfareModal';
 import { applyAppTheme } from '../utils/theme';
 import LanguageSwitcher from './LanguageSwitcher';
 import UserAvatar from './UserAvatar';
+import GlobalSearchBar from './GlobalSearchBar';
 import { getPublicDisplayName, getPublicAvatar } from '../utils/displayName';
 import { useResolvedLocation } from '../utils/locationFormat';
 import { toTitleCase } from '../utils/textFormat';
@@ -15,7 +16,6 @@ import {
   LogOut,
   Menu,
   X,
-  Search,
   MapPin,
   Settings,
   UserCircle2,
@@ -144,6 +144,44 @@ export default function SidebarLayout({
     }
   }
 
+  const resolveSearchTargetTab = (kind = 'job') => {
+    const tabIds = new Set(tabs.map((item) => item.id));
+    if (user?.role === 'worker') {
+      if (kind === 'shift' && tabIds.has('liveRadar')) return 'liveRadar';
+      if (tabIds.has('nearby')) return 'nearby';
+      if (tabIds.has('jobs')) return 'jobs';
+    } else if (user?.role === 'student') {
+      if (tabIds.has('jobs')) return 'jobs';
+      if (tabIds.has('arena')) return 'arena';
+    } else if (user?.role === 'employer') {
+      if (kind === 'shift' && tabIds.has('liveRadar')) return 'liveRadar';
+      if (kind === 'job' && tabIds.has('jobs')) return 'jobs';
+      if (tabIds.has('talent')) return 'talent';
+      if (tabIds.has('readyToday')) return 'readyToday';
+    }
+    return null;
+  };
+
+  const handleGlobalSearchSubmit = (q) => {
+    onSearchChange?.(q);
+    const targetTab = resolveSearchTargetTab('submit');
+    if (targetTab && activeTab === 'overview') {
+      handleSelectTab(targetTab);
+    } else {
+      setMobileOpen(false);
+    }
+  };
+
+  const handleGlobalSearchSelectJob = (item, filterTerm) => {
+    onSearchChange?.(filterTerm);
+    const targetTab = resolveSearchTargetTab(item?.kind === 'shift' ? 'shift' : 'job');
+    if (targetTab) {
+      handleSelectTab(targetTab);
+    } else {
+      setMobileOpen(false);
+    }
+  };
+
   const resolvedLoc = useResolvedLocation(user, t('common.locationVerified', 'Location Verified'));
   const topBarLocation = resolvedLoc.shortCity || resolvedLoc.label || t('common.locationVerified', 'Location Verified');
 
@@ -203,18 +241,14 @@ export default function SidebarLayout({
         <div className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
           {/* Mobile/Tablet Utilities moved from decluttered mobile top bar */}
           <div className="lg:hidden space-y-2.5 pb-3 border-b border-slate-100">
-            {onSearchChange && (
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={searchValue}
-                  onChange={(e) => onSearchChange(e.target.value)}
-                  placeholder={searchPlaceholder || t('sidebar.searchPlaceholder', 'Search workers, skills, shifts...')}
-                  className="w-full rounded-lg bg-slate-50 border border-slate-200 py-2 pl-8 pr-3 text-base sm:text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-emerald-600"
-                />
-              </div>
-            )}
+            <GlobalSearchBar
+              value={onSearchChange ? searchValue : undefined}
+              onChange={onSearchChange}
+              placeholder={searchPlaceholder}
+              onSelectJob={handleGlobalSearchSelectJob}
+              onSubmitSearch={handleGlobalSearchSubmit}
+              inputClassName="w-full rounded-lg bg-slate-50 border border-slate-200 py-2 pl-8 pr-7 text-base sm:text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-emerald-600"
+            />
 
             <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 text-xs text-slate-700">
               <span className="inline-flex items-center gap-1.5 min-w-0 truncate font-medium">
@@ -249,6 +283,7 @@ export default function SidebarLayout({
                     <button
                       key={tab.id}
                       type="button"
+                      title={tabTitle}
                       onClick={() => handleSelectTab(tab.id)}
                       className={`group relative flex w-full min-h-[42px] md:min-h-0 items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-all duration-150 ${isActive
                         ? 'bg-slate-100 text-slate-900 font-semibold'
@@ -300,6 +335,7 @@ export default function SidebarLayout({
           {hasProfileTab && (
             <button
               type="button"
+              title={t('profile.myProfile', 'My Profile')}
               onClick={() => handleSelectTab('profile')}
               className={`group relative flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition ${activeTab === 'profile'
                 ? 'bg-slate-100 text-slate-900 font-semibold'
@@ -327,6 +363,7 @@ export default function SidebarLayout({
           {(user?.role === 'worker' || user?.role === 'student') && (
             <button
               type="button"
+              title={t('welfare.sidebarBtn', 'Benefits & Rights')}
               onClick={() => {
                 setWelfareOpen(true);
                 setMobileOpen(false);
@@ -345,6 +382,7 @@ export default function SidebarLayout({
 
           <button
             type="button"
+            title={t('sidebar.settings', 'Settings')}
             onClick={() => {
               setSettingsOpen(true);
               setMobileOpen(false);
@@ -360,6 +398,7 @@ export default function SidebarLayout({
 
           <button
             type="button"
+            title={t('common.feedback', 'Help & Feedback')}
             onClick={() => {
               setFeedbackOpen(true);
               setMobileOpen(false);
@@ -374,6 +413,7 @@ export default function SidebarLayout({
 
           <button
             type="button"
+            title={t('common.logout', 'Logout')}
             onClick={handleLogout}
             className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] font-medium text-slate-500 hover:bg-rose-50 hover:text-rose-700 transition"
           >
@@ -381,7 +421,10 @@ export default function SidebarLayout({
             <span className="flex-1 truncate text-left">{t('common.logout', 'Logout')}</span>
           </button>
 
-          <div className="mt-2 rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-2 flex items-center gap-2 text-[10.5px] font-medium text-slate-600">
+          <div
+            title={t('sidebar.verifiedNetwork', 'Verified Skill Hiring Network')}
+            className="mt-2 rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-2 flex items-center gap-2 text-[10.5px] font-medium text-slate-600"
+          >
             <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600 stroke-[2.5]" />
             <span className="truncate">{t('sidebar.verifiedNetwork', 'Verified Skill Hiring Network')}</span>
           </div>
@@ -412,18 +455,14 @@ export default function SidebarLayout({
               </span>
             </div>
 
-            {onSearchChange && (
-              <div className="relative hidden lg:block group">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 group-focus-within:text-slate-700 transition-colors" />
-                <input
-                  type="text"
-                  value={searchValue}
-                  onChange={(e) => onSearchChange(e.target.value)}
-                  placeholder={searchPlaceholder || t('sidebar.searchPlaceholder', 'Search workers, skills, shifts...')}
-                  className="w-56 xl:w-72 focus:xl:w-80 rounded-lg bg-slate-50/90 border border-slate-200/90 py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-emerald-600 focus:ring-3 focus:ring-emerald-500/15 transition-all duration-200"
-                />
-              </div>
-            )}
+            <GlobalSearchBar
+              value={onSearchChange ? searchValue : undefined}
+              onChange={onSearchChange}
+              placeholder={searchPlaceholder}
+              onSelectJob={handleGlobalSearchSelectJob}
+              onSubmitSearch={handleGlobalSearchSubmit}
+              containerClassName="hidden lg:block"
+            />
           </div>
 
           {/* Center: Desktop Location & Live Network Pill */}

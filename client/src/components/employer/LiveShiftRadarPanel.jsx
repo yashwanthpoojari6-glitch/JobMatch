@@ -360,7 +360,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
 
         {/* Inclusive Category Chips + Work Format & Daytime Only Filters */}
         <div className="mt-3 pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none min-w-0">
+          <div className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none min-w-0">
             <button
               type="button"
               onClick={() => setCategoryGroupFilter('all')}

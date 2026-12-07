@@ -112,7 +112,7 @@ export default function ShiftSafetyBar({
   const safeWaUrl = `https://wa.me/${waDigits}?text=${encodeURIComponent(safeMsg)}`;
 
   return (
-    <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+    <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 min-w-0">
       {isSosActive ? (
         <button
           type="button"
@@ -133,17 +133,17 @@ export default function ShiftSafetyBar({
               })}
             </span>
           </span>
-          <div className="flex flex-wrap items-center gap-2 ml-auto">
+          <div className="flex flex-wrap items-center gap-2 sm:ml-auto min-w-0">
             <button
               type="button"
               onClick={handleCheckOut}
               disabled={busyAction !== null}
-              className="min-h-[34px] inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition disabled:opacity-60"
+              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition disabled:opacity-60"
             >
               {busyAction === 'checkOut' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
               ) : (
-                <CheckCircle2 className="h-3.5 w-3.5" />
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
               )}
               <span>
                 {busyAction === 'checkOut'
@@ -154,9 +154,9 @@ export default function ShiftSafetyBar({
             <button
               type="button"
               onClick={openSos}
-              className="min-h-[34px] inline-flex items-center gap-1 rounded-xl bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-xs font-extrabold text-white shadow-2xs transition"
+              className="min-h-[36px] inline-flex items-center gap-1 rounded-xl bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-xs font-extrabold text-white shadow-2xs transition"
             >
-              <ShieldAlert className="h-3.5 w-3.5" />
+              <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
               <span>{t('safety.sos.sosBtn', 'SOS')}</span>
             </button>
           </div>
@@ -179,9 +179,9 @@ export default function ShiftSafetyBar({
             href={safeWaUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 px-3 py-1.5 text-xs font-bold text-[#15803D] transition ml-auto"
+            className="min-h-[36px] inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-white hover:bg-emerald-50 px-3 py-1.5 text-xs font-bold text-[#15803D] transition sm:ml-auto"
           >
-            <MessageCircle className="h-3.5 w-3.5 text-[#16A34A]" />
+            <MessageCircle className="h-3.5 w-3.5 text-[#16A34A] shrink-0" />
             <span>{t('safety.sos.tellFamilySafeBtn', "Tell Family I'm Safe")}</span>
           </a>
         </>
@@ -207,7 +207,7 @@ export default function ShiftSafetyBar({
           <button
             type="button"
             onClick={openSos}
-            className="min-h-[36px] inline-flex items-center gap-1 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 text-xs font-extrabold text-rose-700 transition ml-auto"
+            className="min-h-[36px] inline-flex items-center gap-1 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 text-xs font-extrabold text-rose-700 transition sm:ml-auto"
           >
             <ShieldAlert className="h-3.5 w-3.5 text-rose-600" />
             <span>{t('safety.sos.sosBtn', 'SOS')}</span>
