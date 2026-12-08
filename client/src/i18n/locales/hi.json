@@ -109,7 +109,8 @@
     },
     "loadingNotice": {
       "connectingServer": "सर्वर से कनेक्ट हो रहा है... (पहली बार लोड होने में कुछ सेकंड लग सकते हैं)"
-    }
+    },
+    "copied": "कॉपी किया गया!"
   },
   "nav": {
     "findJobs": "आस-पास की शिफ्ट",
@@ -883,7 +884,23 @@
     "idProofFallback": "पहचान प्रमाण",
     "submittedIdDoc": "जमा किया गया पहचान दस्तावेज़",
     "workPhotoLimitHint": "JPG, PNG, WEBP • अधिकतम 3 MB",
-    "completedWorkAlt": "पूर्ण कार्य"
+    "completedWorkAlt": "पूर्ण कार्य",
+    "editProfileBtn": "प्रोफ़ाइल संपादित करें",
+    "viewPublicProfileBtn": "सार्वजनिक दृश्य",
+    "saveHintBottom": "बदलाव खोज, शिफ्ट और सार्वजनिक प्रोफ़ाइल पर लागू होते हैं।",
+    "quickDetailsTitle": "त्वरित विवरण",
+    "tabs": {
+      "overviewSkills": "परिचय और कौशल",
+      "workActivity": "कार्य और गतिविधि",
+      "reviews": "समीक्षाएं"
+    },
+    "editorTabs": {
+      "basicInfo": "बुनियादी जानकारी",
+      "workSkills": "कार्य और कौशल",
+      "academicSkills": "शैक्षणिक और कौशल",
+      "companyHiring": "कंपनी और भर्ती",
+      "safetyPrivacy": "सुरक्षा और गोपनीयता"
+    }
   },
   "trustProof": {
     "verifiedWorker": "सत्यापित श्रमिक",
@@ -1518,7 +1535,8 @@
     "sharePassBtn": "पास साझा करें",
     "tradeWorkFallback": "ट्रेड कार्य",
     "closeLightbox": "पूर्वावलोकन बंद करें",
-    "skilledWorkerLabel": "कुशल कामगार"
+    "skilledWorkerLabel": "कुशल कामगार",
+    "workSamplesTitle": "कार्य के नमूने"
   },
   "studentEco": {
     "resumeTitle": "रिज्यूमे / CV (PDF)",
@@ -2142,7 +2160,41 @@
     "jobsGroup": "नौकरियां और शिफ्ट्स",
     "workersGroup": "कामगार और कारीगर",
     "studentsGroup": "छात्र और प्रतिभा",
+    "employersGroup": "नियोक्ता",
     "urgentBadge": "तुरंत",
+    "errorTitle": "अभी खोज नहीं हो सकी।",
+    "retryBtn": "पुनः प्रयास करें",
     "filterDashboardBtn": "\"{{query}}\" के लिए डैशबोर्ड फ़िल्टर करें"
+  },
+  "loyalty": {
+    "tiers": {
+      "starter": "स्टार्टर",
+      "silver": "सिल्वर ट्रस्टेड",
+      "gold": "गोल्ड प्रो",
+      "platinum": "प्लैटिनम एलीट"
+    },
+    "cardTitle": "JobMatch लॉयल्टी",
+    "statLabel": "लॉयल्टी अंक",
+    "ptsShort": "अंक",
+    "ptsToNext": "{{tier}} तक {{points}} अंक",
+    "topTierUnlocked": "प्लैटिनम एलीट — शीर्ष स्तर अनलॉक!",
+    "tierPerksTitle": "सक्रिय स्तर लाभ",
+    "perks": {
+      "discoveryBoost": "प्राथमिकता खोज बूस्ट",
+      "trustedBadge": "आवेदनों पर विश्वसनीय बैज",
+      "employerVisibility": "नियोक्ताओं में अधिक दृश्यता"
+    },
+    "howToEarnBtn": "अंक कैसे कमाएँ और हालिया गतिविधि",
+    "earningRulesTitle": "अंक कमाने के तरीके",
+    "rules": {
+      "profileSetup": "प्रोफ़ाइल सेटअप पूरा करें (एक बार)",
+      "shiftCompleteWorker": "पुष्ट शिफ्ट पूरी करें (वर्कर/छात्र)",
+      "review5Star": "5★ प्रदर्शन समीक्षा प्राप्त करें (4★ पर +15)",
+      "shiftCompleteEmployer": "शिफ्ट हायरिंग पूरी करें (नियोक्ता)",
+      "employerStreak": "नियोक्ता समय पर भुगतान स्ट्रीक बोनस",
+      "safeCheckout": "सक्रिय शिफ्ट पर सुरक्षित चेक-आउट"
+    },
+    "recentActivityTitle": "हालिया अंक गतिविधि",
+    "noRecentPoints": "लॉयल्टी अंक अर्जित करने के लिए अपनी प्रोफ़ाइल पूरी करें या पहली शिफ्ट समाप्त करें।"
   }
 }

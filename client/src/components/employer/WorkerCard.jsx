@@ -5,6 +5,7 @@ import UserAvatar from '../UserAvatar';
 import FollowButton from '../FollowButton';
 import CompactAudioPlayer from '../CompactAudioPlayer';
 import GenderBadge from '../GenderBadge';
+import { LoyaltyTierPill } from '../LoyaltyCard';
 import { normalizeIndianPhone, buildWhatsAppUrl } from '../../utils/contactLinks';
 import { resolveUploadUrl, handleMediaImgError } from '../../utils/mediaUrl';
 import { getPublicDisplayName } from '../../utils/displayName';
@@ -182,6 +183,9 @@ export default function WorkerCard({
                       defaultValue: `★ ${Number(worker.performanceStats.avgRating || 0).toFixed(1)} (${worker.performanceStats.reviewCount})`,
                     })}
                   </span>
+                )}
+                {Number(worker.loyaltyPoints || 0) > 0 && (
+                  <LoyaltyTierPill points={worker.loyaltyPoints} />
                 )}
               </div>
               <span className="font-semibold text-slate-600 truncate">{rateParts.join(' • ')}</span>

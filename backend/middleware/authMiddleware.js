@@ -11,15 +11,15 @@ const User = require('../models/User');
 const protect = async (req, res, next) => {
   let token;
 
-  // Extract token from "Bearer <token>" header
-  if (
-    req.headers.authorization &&
-    req.headers.authorization.startsWith('Bearer')
-  ) {
-    token = req.headers.authorization.split(' ')[1];
+  // Extract token from "Authorization: Bearer <token>" (case-insensitive) or cookie fallback
+  const rawAuthHeader = req.headers.authorization || req.headers.Authorization || '';
+  if (typeof rawAuthHeader === 'string' && /^bearer\s+/i.test(rawAuthHeader.trim())) {
+    token = rawAuthHeader.trim().replace(/^bearer\s+/i, '').trim();
+  } else if (req.cookies?.token) {
+    token = String(req.cookies.token).trim();
   }
 
-  if (!token) {
+  if (!token || token === 'undefined' || token === 'null') {
     return res.status(401).json({
       success: false,
       message: 'Not authorized — no token provided.',

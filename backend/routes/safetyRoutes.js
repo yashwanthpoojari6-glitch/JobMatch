@@ -11,6 +11,7 @@ const SafetyReport = require('../models/SafetyReport');
 const ShiftSafetySession = require('../models/ShiftSafetySession');
 const { createAndEmitNotification } = require('../utils/notificationHelpers');
 const { recomputeEmployerSafetyStats } = require('../utils/safetyHelpers');
+const { awardLoyaltyPoints } = require('../utils/loyaltyHelpers');
 
 const VALID_REPORT_REASONS = new Set([
   'harassment',
@@ -107,6 +108,18 @@ router.post(
       });
 
       const stats = await recomputeEmployerSafetyStats(employerId);
+
+      if (onTimePayment) {
+        const empDoc = await User.findById(employerId).select('unpaidDisputeStrikes').lean();
+        if (empDoc && Number(empDoc.unpaidDisputeStrikes || 0) === 0) {
+          await awardLoyaltyPoints({
+            userId: employerId,
+            points: 20,
+            reason: 'On-time payment & zero-dispute streak bonus',
+            eventKey: `employer_ontime:${review._id}`,
+          });
+        }
+      }
 
       res.status(201).json({
         success: true,
@@ -545,6 +558,13 @@ router.post(
       session.status = 'checked_out_safe';
       session.checkedOutAt = new Date();
       await session.save();
+
+      await awardLoyaltyPoints({
+        userId: req.user._id,
+        points: 15,
+        reason: 'Safe Check-Out completed on active shift',
+        eventKey: `safe_checkout:${session._id}`,
+      });
 
       res.status(200).json({
         success: true,

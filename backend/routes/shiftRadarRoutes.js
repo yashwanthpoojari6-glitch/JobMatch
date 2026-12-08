@@ -291,7 +291,7 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
     }
 
     let query = User.find(filter).select(
-      'name role gender phone avatarUrl city pincode isAvailableNow lastAvailableAt tradeCategory isPrivate isPrivateAccount dmPrivacy followers followRequests followRequestsReceived location locationLabel preferences workerProfile performanceStats hasEShramCard createdAt'
+      'name role gender phone avatarUrl city pincode isAvailableNow lastAvailableAt tradeCategory isPrivate isPrivateAccount dmPrivacy followers followRequests followRequestsReceived location locationLabel preferences workerProfile performanceStats loyaltyPoints hasEShramCard createdAt'
     );
 
     if (!useGeo) {
@@ -391,6 +391,7 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
           avgRating: Number(w.performanceStats?.avgRating || 0),
           reviewCount: Number(w.performanceStats?.reviewCount || 0),
         },
+        loyaltyPoints: Number(w.loyaltyPoints || 0),
         hasEShramCard: Boolean(w.hasEShramCard),
       };
     });

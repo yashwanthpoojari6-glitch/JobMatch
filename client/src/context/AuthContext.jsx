@@ -1,6 +1,6 @@
 /* oxlint-disable react/only-export-components */
 import { createContext, useContext, useState, useEffect } from 'react';
-import API from '../api/axios';
+import API, { setAuthToken } from '../api/axios';
 
 const AuthContext = createContext(null);
 
@@ -21,12 +21,14 @@ export function AuthProvider({ children }) {
       const storedToken = localStorage.getItem('token');
       if (!storedToken || storedToken === 'undefined' || storedToken === 'null') {
         localStorage.removeItem('token');
+        setAuthToken(null);
         setUser(null);
         setToken(null);
         setLoading(false);
         return;
       }
 
+      setAuthToken(storedToken);
       try {
         const res = await API.get('/auth/me');
         setUser(res.data.data);
@@ -34,6 +36,7 @@ export function AuthProvider({ children }) {
       } catch {
         // Token invalid or expired — clear everything
         localStorage.removeItem('token');
+        setAuthToken(null);
         setUser(null);
         setToken(null);
       } finally {
@@ -47,6 +50,7 @@ export function AuthProvider({ children }) {
   const login = (userData, jwt) => {
     if (jwt && typeof jwt === 'string' && jwt !== 'undefined' && jwt !== 'null') {
       localStorage.setItem('token', jwt);
+      setAuthToken(jwt);
       setToken(jwt);
     }
     setUser(userData);
@@ -58,6 +62,7 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     localStorage.removeItem('token');
+    setAuthToken(null);
     setToken(null);
     setUser(null);
   };

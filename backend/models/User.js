@@ -743,6 +743,24 @@ const userSchema = new mongoose.Schema(
       avgRating: { type: Number, default: 0, min: 0, max: 5 },
       reviewCount: { type: Number, default: 0, min: 0 },
     },
+    loyaltyPoints: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    pointsHistory: [
+      {
+        eventKey: { type: String, trim: true, default: '' },
+        reason: { type: String, trim: true, maxlength: 140, default: '' },
+        points: { type: Number, required: true },
+        createdAt: { type: Date, default: Date.now },
+      },
+    ],
+    awardedLoyaltyKeys: {
+      type: [String],
+      default: [],
+      select: false,
+    },
     blockedUsers: [
       {
         type: mongoose.Schema.Types.ObjectId,

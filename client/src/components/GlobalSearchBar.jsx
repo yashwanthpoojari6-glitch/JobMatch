@@ -15,7 +15,10 @@ import {
   Star,
   GraduationCap,
   Wrench,
+  Building2,
   ArrowUpRight,
+  AlertCircle,
+  RotateCcw,
 } from 'lucide-react';
 
 /**
@@ -41,10 +44,13 @@ export default function GlobalSearchBar({
 
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState('');
+  const [retryTick, setRetryTick] = useState(0);
   const [results, setResults] = useState({
     query: '',
     workers: [],
     students: [],
+    employers: [],
     jobs: [],
     total: 0,
   });
@@ -82,21 +88,32 @@ export default function GlobalSearchBar({
     const reqId = ++requestIdRef.current;
     const timer = setTimeout(async () => {
       setLoading(true);
+      setSearchError('');
       try {
         const res = await API.get('/users/global-search', { params: { q: trimmed } });
         if (requestIdRef.current !== reqId) return;
-        if (res.data?.success) {
-          setResults({
-            query: res.data.query || trimmed,
-            workers: res.data.workers || [],
-            students: res.data.students || [],
-            jobs: res.data.jobs || [],
-            total: Number(res.data.total || 0),
-          });
-        }
-      } catch {
+        const payload = res.data || {};
+        const nextWorkers = Array.isArray(payload.workers) ? payload.workers : [];
+        const nextStudents = Array.isArray(payload.students) ? payload.students : [];
+        const nextEmployers = Array.isArray(payload.employers) ? payload.employers : [];
+        const nextJobs = Array.isArray(payload.jobs) ? payload.jobs : [];
+        const computedTotal =
+          nextWorkers.length + nextStudents.length + nextEmployers.length + nextJobs.length;
+        setResults({
+          query: payload.query || trimmed,
+          workers: nextWorkers,
+          students: nextStudents,
+          employers: nextEmployers,
+          jobs: nextJobs,
+          total: typeof payload.total === 'number' ? payload.total : computedTotal,
+        });
+      } catch (err) {
         if (requestIdRef.current === reqId) {
-          setResults({ query: trimmed, workers: [], students: [], jobs: [], total: 0 });
+          setSearchError(
+            err?.response?.data?.message ||
+              t('globalSearch.errorTitle', 'Unable to run search right now.')
+          );
+          setResults({ query: trimmed, workers: [], students: [], employers: [], jobs: [], total: 0 });
         }
       } finally {
         if (requestIdRef.current === reqId) {
@@ -106,7 +123,7 @@ export default function GlobalSearchBar({
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, retryTick, t]);
 
   const trimmedQuery = String(query || '').trim();
   const showDropdown = open && trimmedQuery.length > 0;
@@ -114,7 +131,8 @@ export default function GlobalSearchBar({
   const handleClear = () => {
     requestIdRef.current += 1;
     setQueryValue('');
-    setResults({ query: '', workers: [], students: [], jobs: [], total: 0 });
+    setSearchError('');
+    setResults({ query: '', workers: [], students: [], employers: [], jobs: [], total: 0 });
     setLoading(false);
     setOpen(false);
   };
@@ -158,10 +176,12 @@ export default function GlobalSearchBar({
             setQueryValue(nextVal);
             if (nextVal.trim()) {
               setLoading(true);
+              setSearchError('');
               setOpen(true);
             } else {
               setLoading(false);
-              setResults({ query: '', workers: [], students: [], jobs: [], total: 0 });
+              setSearchError('');
+              setResults({ query: '', workers: [], students: [], employers: [], jobs: [], total: 0 });
               setOpen(false);
             }
           }}
@@ -192,6 +212,27 @@ export default function GlobalSearchBar({
               <div className="flex items-center justify-center gap-2 px-4 py-6 text-xs font-medium text-slate-500">
                 <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
                 <span>{t('globalSearch.searching', 'Searching JobMatch…')}</span>
+              </div>
+            ) : searchError ? (
+              <div className="px-4 py-5 text-center space-y-2">
+                <div className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-700">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+                  <span>{searchError}</span>
+                </div>
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoading(true);
+                      setSearchError('');
+                      setRetryTick((prev) => prev + 1);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-emerald-50 hover:border-emerald-200 px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:text-emerald-700 transition"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>{t('globalSearch.retryBtn', 'Retry Search')}</span>
+                  </button>
+                </div>
               </div>
             ) : results.total === 0 ? (
               <div className="px-4 py-6 text-center space-y-1">
@@ -343,6 +384,50 @@ export default function GlobalSearchBar({
                             <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 shrink-0">
                               <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-500" />
                               {Number(s.performanceStats.avgRating || 0).toFixed(1)}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {/* Employers */}
+                {results.employers?.length > 0 && (
+                  <div className="p-2">
+                    <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                      <Building2 className="h-3 w-3 text-emerald-600" />
+                      <span>{t('globalSearch.employersGroup', 'Employers')}</span>
+                    </div>
+                    <div className="space-y-0.5">
+                      {results.employers.map((emp) => (
+                        <button
+                          key={emp._id}
+                          type="button"
+                          onClick={() => handleOpenProfile(emp._id)}
+                          className="w-full flex items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left hover:bg-slate-50 transition group"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <UserAvatar src={emp.avatarUrl} name={emp.companyName || emp.name} size="sm" />
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-xs font-bold text-slate-900 truncate group-hover:text-emerald-700">
+                                  {emp.companyName || emp.name}
+                                </span>
+                                {emp.isLocked && <Lock className="h-3 w-3 text-slate-400 shrink-0" />}
+                              </div>
+                              <p className="text-[11px] text-slate-500 truncate">
+                                {emp.isLocked
+                                  ? t('privacy.privateAccountPill', 'Private Account')
+                                  : [emp.companyName && emp.name !== emp.companyName ? emp.name : '', emp.city]
+                                      .filter(Boolean)
+                                      .join(' • ')}
+                              </p>
+                            </div>
+                          </div>
+                          {!emp.isLocked && (emp.performanceStats?.reviewCount || 0) > 0 && (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 shrink-0">
+                              <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-500" />
+                              {Number(emp.performanceStats.avgRating || 0).toFixed(1)}
                             </span>
                           )}
                         </button>

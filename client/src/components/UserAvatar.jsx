@@ -7,6 +7,7 @@ const SIZE_CLASSES = {
   md: 'h-10 w-10 text-sm',
   lg: 'h-12 w-12 text-base',
   xl: 'h-16 w-16 text-xl',
+  '2xl': 'h-20 w-20 sm:h-24 sm:w-24 text-2xl',
 };
 
 const SHAPE_CLASSES = {

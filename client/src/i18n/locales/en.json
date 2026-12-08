@@ -109,7 +109,8 @@
     },
     "loadingNotice": {
       "connectingServer": "Connecting to server... (may take a few seconds on first load)"
-    }
+    },
+    "copied": "Copied!"
   },
   "nav": {
     "findJobs": "Nearby Shifts",
@@ -883,7 +884,23 @@
     "idProofFallback": "ID Proof",
     "submittedIdDoc": "Submitted ID Document",
     "workPhotoLimitHint": "JPG, PNG, WEBP • Max 3 MB",
-    "completedWorkAlt": "Completed work"
+    "completedWorkAlt": "Completed work",
+    "editProfileBtn": "Edit Profile",
+    "viewPublicProfileBtn": "Public View",
+    "saveHintBottom": "Changes apply across search, shifts & public profile.",
+    "quickDetailsTitle": "Quick Details",
+    "tabs": {
+      "overviewSkills": "Overview & Skills",
+      "workActivity": "Work & Activity",
+      "reviews": "Reviews"
+    },
+    "editorTabs": {
+      "basicInfo": "Basic Info",
+      "workSkills": "Work & Skills",
+      "academicSkills": "Academic & Skills",
+      "companyHiring": "Company & Hiring",
+      "safetyPrivacy": "Safety & Privacy"
+    }
   },
   "trustProof": {
     "verifiedWorker": "Verified Worker",
@@ -1518,7 +1535,8 @@
     "sharePassBtn": "Share Pass",
     "tradeWorkFallback": "Trade Work",
     "closeLightbox": "Close lightbox",
-    "skilledWorkerLabel": "Skilled Worker"
+    "skilledWorkerLabel": "Skilled Worker",
+    "workSamplesTitle": "Work Samples"
   },
   "studentEco": {
     "resumeTitle": "Resume / CV (PDF)",
@@ -2142,7 +2160,41 @@
     "jobsGroup": "Jobs & Shifts",
     "workersGroup": "Workers & Trades",
     "studentsGroup": "Students & Talent",
+    "employersGroup": "Employers",
     "urgentBadge": "Urgent",
+    "errorTitle": "Unable to run search right now.",
+    "retryBtn": "Retry Search",
     "filterDashboardBtn": "Filter dashboard for \"{{query}}\""
+  },
+  "loyalty": {
+    "tiers": {
+      "starter": "Starter",
+      "silver": "Silver Trusted",
+      "gold": "Gold Pro",
+      "platinum": "Platinum Elite"
+    },
+    "cardTitle": "JobMatch Loyalty",
+    "statLabel": "Loyalty Points",
+    "ptsShort": "pts",
+    "ptsToNext": "{{points}} pts to {{tier}}",
+    "topTierUnlocked": "Platinum Elite — Top Tier Unlocked!",
+    "tierPerksTitle": "Active Tier Perks",
+    "perks": {
+      "discoveryBoost": "Priority Discovery Boost",
+      "trustedBadge": "Trusted Badge on Applications",
+      "employerVisibility": "Higher Employer Visibility"
+    },
+    "howToEarnBtn": "How to Earn & Recent Points",
+    "earningRulesTitle": "Ways to Earn Points",
+    "rules": {
+      "profileSetup": "Complete profile setup (one-time)",
+      "shiftCompleteWorker": "Complete a confirmed shift (Worker/Student)",
+      "review5Star": "Receive a 5★ Performance Review (+15 for 4★)",
+      "shiftCompleteEmployer": "Complete a shift hire (Employer)",
+      "employerStreak": "Employer on-time payment streak bonus",
+      "safeCheckout": "Safe Check-Out on an active shift"
+    },
+    "recentActivityTitle": "Recent Points Activity",
+    "noRecentPoints": "Complete your profile or finish your first shift to start earning loyalty points."
   }
 }

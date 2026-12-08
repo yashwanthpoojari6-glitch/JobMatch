@@ -369,16 +369,20 @@ export default function GlobalFeedSection({ onStartChat }) {
 
     setPosting(true);
     try {
-      const formData = new FormData();
-      formData.append('content', trimmed);
-      formData.append('categoryTag', categoryTag);
+      let res;
       if (mediaFile) {
+        const formData = new FormData();
+        formData.append('content', trimmed);
+        formData.append('categoryTag', categoryTag);
         formData.append('media', mediaFile);
+        // Let the shared API interceptor attach Authorization and let Axios set the multipart boundary
+        res = await API.post('/feed', formData);
+      } else {
+        res = await API.post('/feed', {
+          content: trimmed,
+          categoryTag,
+        });
       }
-
-      const res = await API.post('/feed', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
 
       if (res.data?.success && res.data.post) {
         if (roleFilter === 'all' || roleFilter === res.data.post.authorRole) {

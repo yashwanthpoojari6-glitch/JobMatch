@@ -5,6 +5,7 @@ const { protect, authorize } = require('../middleware/authMiddleware');
 const { hasActiveSafetyReport } = require('../utils/safetyHelpers');
 const { canViewPrivateUser } = require('../utils/privacyHelpers');
 const { createAndEmitNotification } = require('../utils/notificationHelpers');
+const { awardLoyaltyPoints } = require('../utils/loyaltyHelpers');
 const PerformanceReview = require('../models/PerformanceReview');
 const PaymentDispute = require('../models/PaymentDispute');
 const Application = require('../models/Application');
@@ -153,6 +154,16 @@ router.post('/', protect, authorize('worker', 'student', 'employer'), async (req
     });
 
     const stats = await recomputePerformanceStats(revieweeId);
+
+    if (numRating >= 4) {
+      const reviewPts = numRating === 5 ? 30 : 15;
+      await awardLoyaltyPoints({
+        userId: revieweeId,
+        points: reviewPts,
+        reason: `Received ${numRating}★ performance rating`,
+        eventKey: `review_${numRating}star:${review._id}`,
+      });
+    }
 
     const io = req.app.get('io');
     const reviewerDisplayName =

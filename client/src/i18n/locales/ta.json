@@ -109,7 +109,8 @@
     },
     "loadingNotice": {
       "connectingServer": "சேவையகத்துடன் இணைகிறது... (முதல் முறை திறக்க சில வினாடிகள் ஆகலாம்)"
-    }
+    },
+    "copied": "நகலெடுக்கப்பட்டது!"
   },
   "nav": {
     "findJobs": "அருகிலுள்ள ஷிப்ட்கள்",
@@ -883,7 +884,23 @@
     "idProofFallback": "அடையாளச் சான்று",
     "submittedIdDoc": "சமர்ப்பிக்கப்பட்ட அடையாள ஆவணம்",
     "workPhotoLimitHint": "JPG, PNG, WEBP • அதிகபட்சம் 3 MB",
-    "completedWorkAlt": "முடிந்த வேலை"
+    "completedWorkAlt": "முடிந்த வேலை",
+    "editProfileBtn": "சுயவிவரத்தைத் திருத்து",
+    "viewPublicProfileBtn": "பொதுப் பார்வை",
+    "saveHintBottom": "மாற்றங்கள் தேடல், ஷிப்டுகள் மற்றும் பொது சுயவிவரத்தில் பொருந்தும்.",
+    "quickDetailsTitle": "விரைவு விவரங்கள்",
+    "tabs": {
+      "overviewSkills": "கண்ணோட்டம் & திறன்கள்",
+      "workActivity": "வேலை & செயல்பாடு",
+      "reviews": "மதிப்புரைகள்"
+    },
+    "editorTabs": {
+      "basicInfo": "அடிப்படை தகவல்",
+      "workSkills": "வேலை & திறன்கள்",
+      "academicSkills": "கல்வி & திறன்கள்",
+      "companyHiring": "நிறுவனம் & பணியமர்த்தல்",
+      "safetyPrivacy": "பாதுகாப்பு & தனியுரிமை"
+    }
   },
   "trustProof": {
     "verifiedWorker": "சரிபார்க்கப்பட்ட தொழிலாளி",
@@ -1518,7 +1535,8 @@
     "sharePassBtn": "பாஸைப் பகிர்",
     "tradeWorkFallback": "தொழில் பணி",
     "closeLightbox": "முன்னோட்டத்தை மூடு",
-    "skilledWorkerLabel": "திறன்மிகு தொழிலாளர்"
+    "skilledWorkerLabel": "திறன்மிகு தொழிலாளர்",
+    "workSamplesTitle": "வேலை மாதிரிகள்"
   },
   "studentEco": {
     "resumeTitle": "தன்விவரக்குறிப்பு / CV (PDF)",
@@ -2142,7 +2160,41 @@
     "jobsGroup": "வேலைகள் & ஷிப்டுகள்",
     "workersGroup": "தொழிலாளர்கள் & கலைஞர்கள்",
     "studentsGroup": "மாணவர்கள் & திறமையாளர்கள்",
+    "employersGroup": "நிறுவனங்கள் & வேலைவழங்குபவர்கள்",
     "urgentBadge": "அவசரம்",
+    "errorTitle": "இப்போது தேடலை இயக்க முடியவில்லை.",
+    "retryBtn": "மீண்டும் முயற்சிக்கவும்",
     "filterDashboardBtn": "\"{{query}}\" க்காக டாஷ்போர்டை வடிகட்டுக"
+  },
+  "loyalty": {
+    "tiers": {
+      "starter": "ஸ்டார்ட்டர்",
+      "silver": "சில்வர் டிரஸ்டட்",
+      "gold": "கோல்ட் ப்ரோ",
+      "platinum": "பிளாட்டினம் எலைட்"
+    },
+    "cardTitle": "JobMatch விசுவாசப் புள்ளிகள்",
+    "statLabel": "விசுவாசப் புள்ளிகள்",
+    "ptsShort": "புள்ளிகள்",
+    "ptsToNext": "{{tier}} நிலைக்கு {{points}} புள்ளிகள்",
+    "topTierUnlocked": "பிளாட்டினம் எலைட் — உயர்ந்த நிலை திறக்கப்பட்டது!",
+    "tierPerksTitle": "செயலில் உள்ள நிலை சலுகைகள்",
+    "perks": {
+      "discoveryBoost": "முன்னுரிமைத் தேடல் உயர்வு",
+      "trustedBadge": "விண்ணப்பங்களில் நம்பகத்தன்மை பேட்ஜ்",
+      "employerVisibility": "நிறுவனங்களுக்கு அதிக தெரிவுநிலை"
+    },
+    "howToEarnBtn": "புள்ளிகள் பெறுவது எப்படி & சமீபத்திய புள்ளிகள்",
+    "earningRulesTitle": "புள்ளிகள் பெறும் வழிகள்",
+    "rules": {
+      "profileSetup": "சுயவிவர அமைப்பை முடிக்கவும் (ஒருமுறை)",
+      "shiftCompleteWorker": "உறுதிசெய்யப்பட்ட ஷிப்டை முடிக்கவும் (தொழிலாளர்/மாணவர்)",
+      "review5Star": "5★ செயல்திறன் மதிப்பாய்வு பெறவும் (4★ க்கு +15)",
+      "shiftCompleteEmployer": "ஷிப்ட் பணியமர்த்தலை முடிக்கவும் (நிறுவனம்)",
+      "employerStreak": "நிறுவன சரியான நேர கட்டண போனஸ்",
+      "safeCheckout": "செயலில் உள்ள ஷிப்டில் பாதுகாப்பான செக்-அவுட்"
+    },
+    "recentActivityTitle": "சமீபத்திய புள்ளிகள் செயல்பாடு",
+    "noRecentPoints": "விசுவாசப் புள்ளிகளைப் பெற உங்கள் சுயவிவரத்தை முடிக்கவும் அல்லது முதல் ஷிப்டை முடிக்கவும்."
   }
 }

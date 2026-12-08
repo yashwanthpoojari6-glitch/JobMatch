@@ -1,5 +1,6 @@
 const User = require('../models/User');
 const { USER_GENDERS, WORK_MODES } = require('./tradeCategories');
+const { getLoyaltyTierInfo } = require('./loyaltyHelpers');
 
 // =============================================================================
 // Shared helpers for minimal registration + "My Profile" updates
@@ -286,6 +287,13 @@ const serializeUser = (user) => {
           avgRating: Number(user.performanceStats?.avgRating || 0),
           reviewCount: Number(user.performanceStats?.reviewCount || 0),
         },
+    loyaltyPoints: isAdmin ? 0 : Number(user.loyaltyPoints || 0),
+    loyaltyTier: isAdmin ? 'starter' : getLoyaltyTierInfo(user.loyaltyPoints).tierKey,
+    pointsHistory: isAdmin
+      ? []
+      : Array.isArray(user.pointsHistory)
+        ? user.pointsHistory.slice(0, 20)
+        : [],
     savedJobs: user.savedJobs || [],
     createdAt: user.createdAt,
   };

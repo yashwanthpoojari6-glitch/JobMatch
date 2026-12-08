@@ -4,6 +4,7 @@ const { protect, authorize } = require('../middleware/authMiddleware');
 const User = require('../models/User');
 const { applyBasicFields, normalizePhone, INDIAN_MOBILE_REGEX, serializeUser } = require('../utils/profileHelpers');
 const { EMPLOYER_HOUSEHOLD_TYPES } = require('../utils/tradeCategories');
+const { isProfileCompleteForLoyalty, awardLoyaltyPoints } = require('../utils/loyaltyHelpers');
 
 const COMPANY_SIZES = ['', '1-10', '11-50', '51-200', '201-1000', '1000+'];
 
@@ -75,6 +76,19 @@ router.put('/profile', protect, authorize('employer'), async (req, res) => {
 
     user.markModified('employerProfile');
     await user.save();
+
+    if (isProfileCompleteForLoyalty(user)) {
+      const award = await awardLoyaltyPoints({
+        userId: user._id,
+        points: 50,
+        reason: 'Completed Employer Profile setup',
+        eventKey: 'profile_complete',
+      });
+      if (award) {
+        user.loyaltyPoints = award.loyaltyPoints;
+        user.pointsHistory = award.pointsHistory;
+      }
+    }
 
     res.status(200).json({
       success: true,

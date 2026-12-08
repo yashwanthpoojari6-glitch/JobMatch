@@ -19,6 +19,7 @@ const {
   getEffectiveRateCard,
   getEffectiveWorkSamples,
 } = require('../utils/workerHelpers');
+const { getLoyaltyTierInfo } = require('../utils/loyaltyHelpers');
 const {
   sanitizeAdminIdentity,
   isTargetPrivate,
@@ -31,6 +32,323 @@ const {
   uploadBufferToCloudinary,
   deleteFromCloudinaryByUrl,
 } = require('../utils/cloudinary');
+
+function escapeSearchRegex(str) {
+  return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// =============================================================================
+// @desc    Unified Global Search across Workers, Students, Employers, Jobs & Shifts
+// @route   GET /api/users/global-search?q=...
+// @access  Private
+// =============================================================================
+router.get('/global-search', protect, async (req, res) => {
+  try {
+    const rawQ = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+    if (!rawQ) {
+      return res.status(200).json({
+        success: true,
+        query: '',
+        workers: [],
+        students: [],
+        employers: [],
+        jobs: [],
+        total: 0,
+      });
+    }
+
+    const rx = new RegExp(escapeSearchRegex(rawQ), 'i');
+
+    const [rawWorkers, rawStudents, rawEmployers, rawJobs, rawShifts] = await Promise.all([
+      User.find({
+        role: 'worker',
+        status: { $ne: 'suspended' },
+        $or: [
+          { name: rx },
+          { fullName: rx },
+          { primaryTrade: rx },
+          { tradeCategory: rx },
+          { categoryGroup: rx },
+          { skills: rx },
+          { city: rx },
+          { pincode: rx },
+          { locationLabel: rx },
+          { 'workerProfile.localTrades': rx },
+          { 'workerProfile.skills': rx },
+          { 'workerProfile.primaryTrade': rx },
+        ],
+      })
+        .select(
+          '_id name fullName role gender avatarUrl city pincode locationLabel primaryTrade tradeCategory categoryGroup skills dailyRate isPrivate isPrivateAccount followers performanceStats hasEShramCard workerProfile.localTrades workerProfile.skills workerProfile.primaryTrade workerProfile.dailyRate workerProfile.isVerifiedWorker workerProfile.availableToday isAvailableNow'
+        )
+        .limit(6)
+        .lean(),
+
+      User.find({
+        role: 'student',
+        status: { $ne: 'suspended' },
+        $or: [
+          { name: rx },
+          { fullName: rx },
+          { city: rx },
+          { locationLabel: rx },
+          { skills: rx },
+          { 'studentProfile.skills': rx },
+          { 'studentProfile.college': rx },
+          { 'studentProfile.headline': rx },
+          { 'studentProfile.specialization': rx },
+        ],
+      })
+        .select(
+          '_id name fullName role gender avatarUrl city locationLabel isPrivate isPrivateAccount followers performanceStats studentProfile.college studentProfile.headline studentProfile.skills studentProfile.availability studentProfile.arenaScore'
+        )
+        .limit(6)
+        .lean(),
+
+      User.find({
+        role: 'employer',
+        status: { $ne: 'suspended' },
+        $or: [
+          { name: rx },
+          { fullName: rx },
+          { companyName: rx },
+          { 'employerProfile.companyName': rx },
+          { city: rx },
+          { locationLabel: rx },
+        ],
+      })
+        .select(
+          '_id name fullName role gender avatarUrl city locationLabel isPrivate isPrivateAccount followers performanceStats employerSafetyStats employerProfile.companyName employerProfile.employerHouseholdType'
+        )
+        .limit(6)
+        .lean(),
+
+      JobPost.find({
+        status: 'open',
+        $or: [
+          { title: rx },
+          { requiredSkill: rx },
+          { tradeCategory: rx },
+          { categoryGroup: rx },
+          { workMode: rx },
+          { workFormat: rx },
+          { location: rx },
+          { city: rx },
+          { pincode: rx },
+          { description: rx },
+        ],
+      })
+        .populate('employer', 'name role employerProfile.companyName')
+        .sort({ isUrgent: -1, createdAt: -1 })
+        .limit(6)
+        .lean(),
+
+      UrgentShift.find({
+        status: 'open',
+        $or: [
+          { title: rx },
+          { tradeCategory: rx },
+          { categoryGroup: rx },
+          { workMode: rx },
+          { workFormat: rx },
+          { location: rx },
+          { city: rx },
+          { pincode: rx },
+        ],
+      })
+        .populate('employerId', 'name role employerProfile.companyName')
+        .sort({ createdAt: -1 })
+        .limit(4)
+        .lean(),
+    ]);
+
+    const workers = rawWorkers.slice(0, 5).map((w) => {
+      const isPriv = isTargetPrivate(w);
+      const canView = canViewPrivateUser(req.user, w);
+      const wp = w.workerProfile || {};
+      const trade = w.primaryTrade || wp.primaryTrade || w.tradeCategory || wp.localTrades?.[0] || '';
+      const displayName = w.name || w.fullName || 'Worker';
+      if (!canView) {
+        return {
+          _id: w._id,
+          name: displayName,
+          role: 'worker',
+          avatarUrl: w.avatarUrl || '',
+          primaryTrade: trade,
+          isPrivate: isPriv,
+          isPrivateAccount: true,
+          isLocked: true,
+          city: '',
+          dailyRate: 0,
+          isVerifiedWorker: false,
+          hasEShramCard: false,
+          performanceStats: { avgRating: 0, reviewCount: 0 },
+        };
+      }
+      return {
+        _id: w._id,
+        name: displayName,
+        role: 'worker',
+        gender: getPublicGender(w),
+        avatarUrl: w.avatarUrl || '',
+        isPrivate: isPriv,
+        isPrivateAccount: isPriv,
+        isLocked: false,
+        primaryTrade: trade,
+        skills: Array.isArray(wp.localTrades) && wp.localTrades.length ? wp.localTrades : wp.skills || w.skills || [],
+        city: w.locationLabel || w.city || '',
+        dailyRate: Number(w.dailyRate || wp.dailyRate || 0),
+        isVerifiedWorker: Boolean(wp.isVerifiedWorker),
+        availableToday: Boolean(w.isAvailableNow || wp.availableToday),
+        hasEShramCard: Boolean(w.hasEShramCard),
+        performanceStats: {
+          avgRating: Number(w.performanceStats?.avgRating || 0),
+          reviewCount: Number(w.performanceStats?.reviewCount || 0),
+        },
+      };
+    });
+
+    const students = rawStudents.slice(0, 5).map((s) => {
+      const isPriv = isTargetPrivate(s);
+      const canView = canViewPrivateUser(req.user, s);
+      const sp = s.studentProfile || {};
+      const displayName = s.name || s.fullName || 'Student';
+      if (!canView) {
+        return {
+          _id: s._id,
+          name: displayName,
+          role: 'student',
+          avatarUrl: s.avatarUrl || '',
+          isPrivate: isPriv,
+          isPrivateAccount: true,
+          isLocked: true,
+          college: '',
+          headline: '',
+          skills: [],
+          city: '',
+          performanceStats: { avgRating: 0, reviewCount: 0 },
+        };
+      }
+      return {
+        _id: s._id,
+        name: displayName,
+        role: 'student',
+        gender: getPublicGender(s),
+        avatarUrl: s.avatarUrl || '',
+        isPrivate: isPriv,
+        isPrivateAccount: isPriv,
+        isLocked: false,
+        college: sp.college || '',
+        headline: sp.headline || '',
+        skills: Array.isArray(sp.skills) ? sp.skills.slice(0, 4) : [],
+        availability: sp.availability || '',
+        city: s.locationLabel || s.city || '',
+        performanceStats: {
+          avgRating: Number(s.performanceStats?.avgRating || 0),
+          reviewCount: Number(s.performanceStats?.reviewCount || 0),
+        },
+      };
+    });
+
+    const employers = rawEmployers.slice(0, 5).map((emp) => {
+      const isPriv = isTargetPrivate(emp);
+      const canView = canViewPrivateUser(req.user, emp);
+      const company = emp.employerProfile?.companyName || emp.companyName || '';
+      const displayName = emp.name || emp.fullName || company || 'Employer';
+      if (!canView) {
+        return {
+          _id: emp._id,
+          name: displayName,
+          companyName: company,
+          role: 'employer',
+          avatarUrl: emp.avatarUrl || '',
+          isPrivate: isPriv,
+          isPrivateAccount: true,
+          isLocked: true,
+          city: '',
+          performanceStats: { avgRating: 0, reviewCount: 0 },
+        };
+      }
+      return {
+        _id: emp._id,
+        name: displayName,
+        companyName: company,
+        role: 'employer',
+        gender: getPublicGender(emp),
+        avatarUrl: emp.avatarUrl || '',
+        isPrivate: isPriv,
+        isPrivateAccount: isPriv,
+        isLocked: false,
+        city: emp.locationLabel || emp.city || '',
+        performanceStats: {
+          avgRating: Number(emp.performanceStats?.avgRating || 0),
+          reviewCount: Number(emp.performanceStats?.reviewCount || 0),
+        },
+      };
+    });
+
+    const formattedJobs = rawJobs.map((j) => {
+      const masked = maskJobAddressForViewer(j, req.user, false);
+      const emp = j.employer || {};
+      const employerName =
+        emp.role === 'admin'
+          ? 'Admin'
+          : emp.employerProfile?.companyName || emp.name || 'Employer';
+      return {
+        _id: j._id,
+        kind: 'job',
+        title: j.title || j.requiredSkill || 'Job Opportunity',
+        requiredSkill: j.requiredSkill || '',
+        payAmount: Number(j.dailyWage || 0),
+        payUnit: j.payUnit || 'per_day',
+        workMode: j.workMode || 'on_site',
+        workFormat: j.workFormat || 'one_time',
+        isUrgent: Boolean(j.isUrgent),
+        city: j.city || '',
+        employerName,
+        isAddressUnlocked: masked.isAddressUnlocked,
+      };
+    });
+
+    const formattedShifts = rawShifts.map((s) => {
+      const emp = s.employerId || {};
+      const employerName =
+        emp.role === 'admin'
+          ? 'Admin'
+          : emp.employerProfile?.companyName || emp.name || 'Employer';
+      return {
+        _id: s._id,
+        kind: 'shift',
+        title: s.title || s.tradeCategory || 'Urgent Shift',
+        requiredSkill: s.tradeCategory || '',
+        payAmount: Number(s.payAmount || 0),
+        payUnit: s.payType === 'monthly' ? 'per_month' : s.payType === 'hourly' ? 'per_hour' : 'per_day',
+        workMode: s.workMode || 'on_site',
+        workFormat: s.workFormat || 'one_time',
+        isUrgent: true,
+        city: s.city || '',
+        employerName,
+        isAddressUnlocked: false,
+      };
+    });
+
+    const jobs = [...formattedJobs, ...formattedShifts].slice(0, 6);
+    const total = workers.length + students.length + employers.length + jobs.length;
+
+    return res.status(200).json({
+      success: true,
+      query: rawQ,
+      workers,
+      students,
+      employers,
+      jobs,
+      total,
+    });
+  } catch (err) {
+    console.error('global-search error:', err);
+    return res.status(500).json({ success: false, message: 'Server error running search.' });
+  }
+});
 
 // =============================================================================
 // @desc    Upload or replace the authenticated user's profile picture (avatar)
@@ -701,247 +1019,6 @@ router.delete('/:targetId/follow', protect, async (req, res) => {
   }
 });
 
-function escapeSearchRegex(str) {
-  return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-// =============================================================================
-// @desc    Unified Global Search across Workers, Students, Jobs & Urgent Shifts
-// @route   GET /api/users/global-search?q=...
-// @access  Private
-// =============================================================================
-router.get('/global-search', protect, async (req, res) => {
-  try {
-    const rawQ = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
-    if (!rawQ) {
-      return res.status(200).json({
-        success: true,
-        query: '',
-        workers: [],
-        students: [],
-        jobs: [],
-        total: 0,
-      });
-    }
-
-    const rx = new RegExp(escapeSearchRegex(rawQ), 'i');
-
-    const [rawWorkers, rawStudents, rawJobs, rawShifts] = await Promise.all([
-      User.find({
-        role: 'worker',
-        status: 'active',
-        $or: [
-          { name: rx },
-          { primaryTrade: rx },
-          { tradeCategory: rx },
-          { categoryGroup: rx },
-          { city: rx },
-          { pincode: rx },
-          { locationLabel: rx },
-          { 'workerProfile.localTrades': rx },
-          { 'workerProfile.skills': rx },
-          { 'workerProfile.primaryTrade': rx },
-        ],
-      })
-        .select(
-          '_id name role gender avatarUrl city pincode locationLabel primaryTrade tradeCategory categoryGroup dailyRate isPrivate isPrivateAccount followers performanceStats hasEShramCard workerProfile.localTrades workerProfile.skills workerProfile.primaryTrade workerProfile.dailyRate workerProfile.isVerifiedWorker workerProfile.availableToday isAvailableNow'
-        )
-        .limit(6)
-        .lean(),
-
-      User.find({
-        role: 'student',
-        status: 'active',
-        $or: [
-          { name: rx },
-          { city: rx },
-          { locationLabel: rx },
-          { 'studentProfile.skills': rx },
-          { 'studentProfile.college': rx },
-          { 'studentProfile.headline': rx },
-          { 'studentProfile.specialization': rx },
-        ],
-      })
-        .select(
-          '_id name role gender avatarUrl city locationLabel isPrivate isPrivateAccount followers performanceStats studentProfile.college studentProfile.headline studentProfile.skills studentProfile.availability studentProfile.arenaScore'
-        )
-        .limit(6)
-        .lean(),
-
-      JobPost.find({
-        status: 'open',
-        $or: [
-          { title: rx },
-          { requiredSkill: rx },
-          { categoryGroup: rx },
-          { workMode: rx },
-          { workFormat: rx },
-          { city: rx },
-          { pincode: rx },
-          { description: rx },
-        ],
-      })
-        .populate('employer', 'name role employerProfile.companyName')
-        .sort({ isUrgent: -1, createdAt: -1 })
-        .limit(6)
-        .lean(),
-
-      UrgentShift.find({
-        status: 'open',
-        $or: [
-          { title: rx },
-          { tradeCategory: rx },
-          { categoryGroup: rx },
-          { workMode: rx },
-          { workFormat: rx },
-          { city: rx },
-          { pincode: rx },
-        ],
-      })
-        .populate('employerId', 'name role employerProfile.companyName')
-        .sort({ createdAt: -1 })
-        .limit(4)
-        .lean(),
-    ]);
-
-    const workers = rawWorkers.slice(0, 5).map((w) => {
-      const canView = canViewPrivateUser(req.user, w);
-      const wp = w.workerProfile || {};
-      const trade = w.primaryTrade || wp.primaryTrade || w.tradeCategory || wp.localTrades?.[0] || '';
-      if (!canView) {
-        return {
-          _id: w._id,
-          name: w.name,
-          role: 'worker',
-          avatarUrl: w.avatarUrl || '',
-          isLocked: true,
-          primaryTrade: '',
-          city: '',
-          dailyRate: 0,
-          isVerifiedWorker: false,
-          hasEShramCard: false,
-          performanceStats: { avgRating: 0, reviewCount: 0 },
-        };
-      }
-      return {
-        _id: w._id,
-        name: w.name,
-        role: 'worker',
-        gender: getPublicGender(w),
-        avatarUrl: w.avatarUrl || '',
-        isLocked: false,
-        primaryTrade: trade,
-        skills: Array.isArray(wp.localTrades) && wp.localTrades.length ? wp.localTrades : wp.skills || [],
-        city: w.locationLabel || w.city || '',
-        dailyRate: Number(w.dailyRate || wp.dailyRate || 0),
-        isVerifiedWorker: Boolean(wp.isVerifiedWorker),
-        availableToday: Boolean(w.isAvailableNow || wp.availableToday),
-        hasEShramCard: Boolean(w.hasEShramCard),
-        performanceStats: {
-          avgRating: Number(w.performanceStats?.avgRating || 0),
-          reviewCount: Number(w.performanceStats?.reviewCount || 0),
-        },
-      };
-    });
-
-    const students = rawStudents.slice(0, 5).map((s) => {
-      const canView = canViewPrivateUser(req.user, s);
-      const sp = s.studentProfile || {};
-      if (!canView) {
-        return {
-          _id: s._id,
-          name: s.name,
-          role: 'student',
-          avatarUrl: s.avatarUrl || '',
-          isLocked: true,
-          college: '',
-          headline: '',
-          skills: [],
-          city: '',
-          performanceStats: { avgRating: 0, reviewCount: 0 },
-        };
-      }
-      return {
-        _id: s._id,
-        name: s.name,
-        role: 'student',
-        gender: getPublicGender(s),
-        avatarUrl: s.avatarUrl || '',
-        isLocked: false,
-        college: sp.college || '',
-        headline: sp.headline || '',
-        skills: Array.isArray(sp.skills) ? sp.skills.slice(0, 4) : [],
-        availability: sp.availability || '',
-        city: s.locationLabel || s.city || '',
-        performanceStats: {
-          avgRating: Number(s.performanceStats?.avgRating || 0),
-          reviewCount: Number(s.performanceStats?.reviewCount || 0),
-        },
-      };
-    });
-
-    const formattedJobs = rawJobs.map((j) => {
-      const masked = maskJobAddressForViewer(j, req.user, false);
-      const emp = j.employer || {};
-      const employerName =
-        emp.role === 'admin'
-          ? 'Admin'
-          : emp.employerProfile?.companyName || emp.name || 'Employer';
-      return {
-        _id: j._id,
-        kind: 'job',
-        title: j.title || j.requiredSkill || 'Job Opportunity',
-        requiredSkill: j.requiredSkill || '',
-        payAmount: Number(j.dailyWage || 0),
-        payUnit: j.payUnit || 'per_day',
-        workMode: j.workMode || 'on_site',
-        workFormat: j.workFormat || 'one_time',
-        isUrgent: Boolean(j.isUrgent),
-        city: j.city || '',
-        employerName,
-        isAddressUnlocked: masked.isAddressUnlocked,
-      };
-    });
-
-    const formattedShifts = rawShifts.map((s) => {
-      const emp = s.employerId || {};
-      const employerName =
-        emp.role === 'admin'
-          ? 'Admin'
-          : emp.employerProfile?.companyName || emp.name || 'Employer';
-      return {
-        _id: s._id,
-        kind: 'shift',
-        title: s.title || s.tradeCategory || 'Urgent Shift',
-        requiredSkill: s.tradeCategory || '',
-        payAmount: Number(s.payAmount || 0),
-        payUnit: s.payType === 'monthly' ? 'per_month' : s.payType === 'hourly' ? 'per_hour' : 'per_day',
-        workMode: s.workMode || 'on_site',
-        workFormat: s.workFormat || 'one_time',
-        isUrgent: true,
-        city: s.city || '',
-        employerName,
-        isAddressUnlocked: false,
-      };
-    });
-
-    const jobs = [...formattedJobs, ...formattedShifts].slice(0, 6);
-    const total = workers.length + students.length + jobs.length;
-
-    return res.status(200).json({
-      success: true,
-      query: rawQ,
-      workers,
-      students,
-      jobs,
-      total,
-    });
-  } catch (err) {
-    console.error('global-search error:', err);
-    return res.status(500).json({ success: false, message: 'Server error running search.' });
-  }
-});
-
 // =============================================================================
 // @desc    Unified Profile + Scorecard view with strict Instagram privacy lock
 // @route   GET /api/users/:userId/profile
@@ -990,6 +1067,9 @@ router.get('/:userId/profile', protect, async (req, res) => {
           hasEShramCard: false,
           unpaidDisputeStrikes: 0,
           performanceStats: { avgRating: 0, reviewCount: 0 },
+          loyaltyPoints: 0,
+          loyaltyTier: 'starter',
+          pointsHistory: [],
           isPrivate: true,
           isPrivateAccount: true,
           followersCount,
@@ -1115,6 +1195,13 @@ router.get('/:userId/profile', protect, async (req, res) => {
                 avgRating: Number(target.performanceStats?.avgRating || 0),
                 reviewCount: Number(target.performanceStats?.reviewCount || 0),
               },
+        loyaltyPoints: target.role === 'admin' ? 0 : Number(target.loyaltyPoints || 0),
+        loyaltyTier:
+          target.role === 'admin' ? 'starter' : getLoyaltyTierInfo(target.loyaltyPoints).tierKey,
+        pointsHistory:
+          target.role !== 'admin' && (isSelf || isAdminViewer) && Array.isArray(target.pointsHistory)
+            ? target.pointsHistory.slice(0, 20)
+            : [],
         studentProfile: target.role === 'student' ? target.studentProfile || null : null,
         resumeUrl:
           target.role === 'student'

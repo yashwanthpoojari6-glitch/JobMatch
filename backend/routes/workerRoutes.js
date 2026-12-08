@@ -29,6 +29,7 @@ const {
 } = require('../utils/privacyHelpers');
 const { createAndEmitNotification } = require('../utils/notificationHelpers');
 const { hasActiveSafetyReport } = require('../utils/safetyHelpers');
+const { isProfileCompleteForLoyalty, awardLoyaltyPoints } = require('../utils/loyaltyHelpers');
 const {
   CATEGORY_GROUP_IDS,
   WORK_FORMATS,
@@ -197,6 +198,19 @@ router.put('/profile', protect, authorize('worker'), async (req, res) => {
 
     user.markModified('workerProfile');
     await user.save();
+
+    if (isProfileCompleteForLoyalty(user)) {
+      const award = await awardLoyaltyPoints({
+        userId: user._id,
+        points: 50,
+        reason: 'Completed Worker Profile setup',
+        eventKey: 'profile_complete',
+      });
+      if (award) {
+        user.loyaltyPoints = award.loyaltyPoints;
+        user.pointsHistory = award.pointsHistory;
+      }
+    }
 
     res.status(200).json({
       success: true,
@@ -384,6 +398,19 @@ router.patch('/rate-card', protect, authorize('worker'), async (req, res) => {
 
     user.markModified('workerProfile');
     await user.save();
+
+    if (isProfileCompleteForLoyalty(user)) {
+      const award = await awardLoyaltyPoints({
+        userId: user._id,
+        points: 50,
+        reason: 'Completed Worker Profile setup',
+        eventKey: 'profile_complete',
+      });
+      if (award) {
+        user.loyaltyPoints = award.loyaltyPoints;
+        user.pointsHistory = award.pointsHistory;
+      }
+    }
 
     res.status(200).json({
       success: true,
@@ -715,7 +742,7 @@ router.get('/nearby', protect, async (req, res) => {
     const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 40));
     const rawWorkers = await User.find(filter)
       .select(
-        'name role gender phone email bio avatarUrl city pincode isAvailableNow isPrivate isPrivateAccount dmPrivacy followers followRequests followRequestsReceived location locationLabel preferences workerProfile performanceStats hasEShramCard createdAt'
+        'name role gender phone email bio avatarUrl city pincode isAvailableNow isPrivate isPrivateAccount dmPrivacy followers followRequests followRequestsReceived location locationLabel preferences workerProfile performanceStats loyaltyPoints hasEShramCard createdAt'
       )
       .limit(limitNum)
       .lean();
@@ -781,6 +808,7 @@ router.get('/nearby', protect, async (req, res) => {
           },
           performanceScore: null,
           performanceTier: 'Private',
+          loyaltyPoints: 0,
           createdAt: w.createdAt,
         };
       }
@@ -831,6 +859,7 @@ router.get('/nearby', protect, async (req, res) => {
         workSamples: getEffectiveWorkSamples(wp),
         performanceScore: sc ? sc.overallScore : 0,
         performanceTier: sc ? sc.tier : 'Rising',
+        loyaltyPoints: Number(w.loyaltyPoints || 0),
         performanceStats: {
           avgRating: Number(w.performanceStats?.avgRating || 0),
           reviewCount: Number(w.performanceStats?.reviewCount || 0),
@@ -1041,6 +1070,7 @@ router.get('/available-today', protect, authorize('employer', 'admin'), async (r
         canEmail,
         performanceScore: sc ? sc.overallScore : 0,
         performanceTier: sc ? sc.tier : 'Rising',
+        loyaltyPoints: Number(w.loyaltyPoints || 0),
         performanceStats: {
           avgRating: Number(w.performanceStats?.avgRating || 0),
           reviewCount: Number(w.performanceStats?.reviewCount || 0),

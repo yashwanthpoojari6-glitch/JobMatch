@@ -2,6 +2,7 @@ const https = require('https');
 const User = require('../models/User');
 const WeeklyWinner = require('../models/WeeklyWinner');
 const { applyBasicFields, serializeUser } = require('../utils/profileHelpers');
+const { isProfileCompleteForLoyalty, awardLoyaltyPoints } = require('../utils/loyaltyHelpers');
 const {
   stripProtectedPerformanceFields,
   computePerformanceScorecard,
@@ -711,6 +712,19 @@ const updateStudentProfile = async (req, res) => {
 
     user.markModified('studentProfile');
     await user.save();
+
+    if (isProfileCompleteForLoyalty(user)) {
+      const award = await awardLoyaltyPoints({
+        userId: user._id,
+        points: 50,
+        reason: 'Completed Student Profile setup',
+        eventKey: 'profile_complete',
+      });
+      if (award) {
+        user.loyaltyPoints = award.loyaltyPoints;
+        user.pointsHistory = award.pointsHistory;
+      }
+    }
 
     res.status(200).json({
       success: true,

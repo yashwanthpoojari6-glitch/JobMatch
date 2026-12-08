@@ -10,6 +10,7 @@ const {
   hasActiveSafetyReport,
 } = require('../utils/safetyHelpers');
 const { getPublicGender } = require('../utils/tradeCategories');
+const { awardLoyaltyPoints } = require('../utils/loyaltyHelpers');
 
 const VALID_PAY_UNITS = new Set(['per_day', 'per_hour', 'per_shift', 'per_month', 'fixed']);
 const PAY_UNIT_SHORT = {
@@ -704,10 +705,22 @@ const completeShiftApplication = async (req, res) => {
     application.completedAt = new Date();
     await application.save();
 
-    // Atomically increment completedShiftsCount on both worker and employer
+    // Atomically increment completedShiftsCount on both worker and employer and award loyalty points
     await Promise.all([
       User.updateOne({ _id: application.worker }, { $inc: { 'workerProfile.completedShiftsCount': 1 } }),
       User.updateOne({ _id: application.employer }, { $inc: { 'employerProfile.completedShiftsCount': 1 } }),
+      awardLoyaltyPoints({
+        userId: application.worker,
+        points: 40,
+        reason: `Completed shift: ${job.title || job.requiredSkill || 'Job'}`,
+        eventKey: `shift_complete:${application._id}`,
+      }),
+      awardLoyaltyPoints({
+        userId: application.employer,
+        points: 25,
+        reason: `Completed hiring shift: ${job.title || job.requiredSkill || 'Job'}`,
+        eventKey: `shift_complete:${application._id}`,
+      }),
     ]);
 
     res.status(200).json({

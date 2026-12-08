@@ -17,6 +17,8 @@ function sanitizeAdminIdentity(user) {
     plain.hasEShramCard = false;
     plain.unpaidDisputeStrikes = 0;
     plain.performanceStats = { avgRating: 0, reviewCount: 0 };
+    plain.loyaltyPoints = 0;
+    plain.pointsHistory = [];
     delete plain.emergencyContact;
   }
   return plain;
@@ -118,6 +120,8 @@ function stripPrivateFields(viewer, target) {
     hasEShramCard: false,
     unpaidDisputeStrikes: 0,
     performanceStats: { avgRating: 0, reviewCount: 0 },
+    loyaltyPoints: 0,
+    pointsHistory: [],
     isPrivate: true,
     isPrivateAccount: true,
     isLocked: true,

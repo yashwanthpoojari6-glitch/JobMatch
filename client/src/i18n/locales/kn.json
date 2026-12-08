@@ -109,7 +109,8 @@
     },
     "loadingNotice": {
       "connectingServer": "ಸರ್ವರ್‌ಗೆ ಸಂಪರ್ಕಿಸಲಾಗುತ್ತಿದೆ... (ಮೊದಲ ಬಾರಿಗೆ ಕೆಲವು ಸೆಕೆಂಡ್‌ಗಳು ತೆಗೆದುಕೊಳ್ಳಬಹುದು)"
-    }
+    },
+    "copied": "ನಕಲಿಸಲಾಗಿದೆ!"
   },
   "nav": {
     "findJobs": "ಹತ್ತಿರದ ಶಿಫ್ಟ್‌ಗಳು",
@@ -883,7 +884,23 @@
     "idProofFallback": "ಗುರುತಿನ ಚೀಟಿ",
     "submittedIdDoc": "ಸಲ್ಲಿಸಿದ ಗುರುತಿನ ದಾಖಲೆ",
     "workPhotoLimitHint": "JPG, PNG, WEBP • ಗರಿಷ್ಠ 3 MB",
-    "completedWorkAlt": "ಪೂರ್ಣಗೊಂಡ ಕೆಲಸ"
+    "completedWorkAlt": "ಪೂರ್ಣಗೊಂಡ ಕೆಲಸ",
+    "editProfileBtn": "ಪ್ರೊಫೈಲ್ ಸಂಪಾದಿಸಿ",
+    "viewPublicProfileBtn": "ಸಾರ್ವಜನಿಕ ನೋಟ",
+    "saveHintBottom": "ಬದಲಾವಣೆಗಳು ಹುಡುಕಾಟ, ಶಿಫ್ಟ್‌ಗಳು ಮತ್ತು ಸಾರ್ವಜನಿಕ ಪ್ರೊಫೈಲ್‌ಗೆ ಅನ್ವಯವಾಗುತ್ತವೆ.",
+    "quickDetailsTitle": "ತ್ವರಿತ ವಿವರಗಳು",
+    "tabs": {
+      "overviewSkills": "ಅವಲೋಕನ ಮತ್ತು ಕೌಶಲ್ಯಗಳು",
+      "workActivity": "ಕೆಲಸ ಮತ್ತು ಚಟುವಟಿಕೆ",
+      "reviews": "ವಿಮರ್ಶೆಗಳು"
+    },
+    "editorTabs": {
+      "basicInfo": "ಮೂಲ ಮಾಹಿತಿ",
+      "workSkills": "ಕೆಲಸ ಮತ್ತು ಕೌಶಲ್ಯಗಳು",
+      "academicSkills": "ಶೈಕ್ಷಣಿಕ ಮತ್ತು ಕೌಶಲ್ಯಗಳು",
+      "companyHiring": "ಕಂಪನಿ ಮತ್ತು ನೇಮಕಾತಿ",
+      "safetyPrivacy": "ಸುರಕ್ಷತೆ ಮತ್ತು ಗೌಪ್ಯತೆ"
+    }
   },
   "trustProof": {
     "verifiedWorker": "ಪರಿಶೀಲಿಸಿದ ಕೆಲಸಗಾರ",
@@ -1518,7 +1535,8 @@
     "sharePassBtn": "ಪಾಸ್ ಹಂಚಿಕೊಳ್ಳಿ",
     "tradeWorkFallback": "ವೃತ್ತಿ ಕೆಲಸ",
     "closeLightbox": "ಪೂರ್ವವೀಕ್ಷಣೆ ಮುಚ್ಚಿ",
-    "skilledWorkerLabel": "ನುರಿತ ಕಾರ್ಮಿಕ"
+    "skilledWorkerLabel": "ನುರಿತ ಕಾರ್ಮಿಕ",
+    "workSamplesTitle": "ಕೆಲಸದ ಮಾದರಿಗಳು"
   },
   "studentEco": {
     "resumeTitle": "ರೆಸ್ಯೂಮ್ / CV (PDF)",
@@ -2142,7 +2160,41 @@
     "jobsGroup": "ಉದ್ಯೋಗಗಳು ಮತ್ತು ಶಿಫ್ಟ್‌ಗಳು",
     "workersGroup": "ಕಾರ್ಮಿಕರು ಮತ್ತು ವೃತ್ತಿಪರರು",
     "studentsGroup": "ವಿದ್ಯಾರ್ಥಿಗಳು ಮತ್ತು ಪ್ರತಿಭೆ",
+    "employersGroup": "ಉದ್ಯೋಗದಾತರು",
     "urgentBadge": "ತುರ್ತು",
+    "errorTitle": "ಈಗ ಹುಡುಕಾಟ ನಡೆಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+    "retryBtn": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
     "filterDashboardBtn": "\"{{query}}\" ಗಾಗಿ ಡ್ಯಾಶ್‌ಬೋರ್ಡ್ ಫಿಲ್ಟರ್ ಮಾಡಿ"
+  },
+  "loyalty": {
+    "tiers": {
+      "starter": "ಸ್ಟಾರ್ಟರ್",
+      "silver": "ಸಿಲ್ವರ್ ಟ್ರಸ್ಟೆಡ್",
+      "gold": "ಗೋಲ್ಡ್ ಪ್ರೊ",
+      "platinum": "ಪ್ಲಾಟಿನಂ ಎಲೀಟ್"
+    },
+    "cardTitle": "JobMatch ಲಾಯಲ್ಟಿ",
+    "statLabel": "ಲಾಯಲ್ಟಿ ಅಂಕಗಳು",
+    "ptsShort": "ಅಂಕಗಳು",
+    "ptsToNext": "{{tier}} ತಲುಪಲು {{points}} ಅಂಕಗಳು",
+    "topTierUnlocked": "ಪ್ಲಾಟಿನಂ ಎಲೀಟ್ — ಅತ್ಯುನ್ನತ ಹಂತ ಅನ್‌ಲಾಕ್ ಆಗಿದೆ!",
+    "tierPerksTitle": "ಸಕ್ರಿಯ ಹಂತದ ಪ್ರಯೋಜನಗಳು",
+    "perks": {
+      "discoveryBoost": "ಆದ್ಯತೆಯ ಹುಡುಕಾಟ ಬೂಸ್ಟ್",
+      "trustedBadge": "ಅರ್ಜಿಗಳ ಮೇಲೆ ನಂಬಿಕಸ್ಥ ಬ್ಯಾಡ್ಜ್",
+      "employerVisibility": "ಉದ್ಯೋಗದಾತರಿಗೆ ಹೆಚ್ಚಿನ ಗೋಚರತೆ"
+    },
+    "howToEarnBtn": "ಅಂಕಗಳನ್ನು ಗಳಿಸುವುದು ಹೇಗೆ ಮತ್ತು ಇತ್ತೀಚಿನ ಅಂಕಗಳು",
+    "earningRulesTitle": "ಅಂಕಗಳನ್ನು ಗಳಿಸುವ ವಿಧಾನಗಳು",
+    "rules": {
+      "profileSetup": "ಪ್ರೊಫೈಲ್ ಸೆಟಪ್ ಪೂರ್ಣಗೊಳಿಸಿ (ಒಮ್ಮೆ)",
+      "shiftCompleteWorker": "ದೃಢೀಕೃತ ಶಿಫ್ಟ್ ಪೂರ್ಣಗೊಳಿಸಿ (ಕಾರ್ಮಿಕ/ವಿದ್ಯಾರ್ಥಿ)",
+      "review5Star": "5★ ಕಾರ್ಯಕ್ಷಮತೆ ವಿಮರ್ಶೆ ಪಡೆಯಿರಿ (4★ ಗೆ +15)",
+      "shiftCompleteEmployer": "ಶಿಫ್ಟ್ ನೇಮಕಾತಿ ಪೂರ್ಣಗೊಳಿಸಿ (ಉದ್ಯೋಗದಾತ)",
+      "employerStreak": "ಉದ್ಯೋಗದಾತರ ಸಮಯಕ್ಕೆ ಸರಿಯಾದ ಪಾವತಿ ಬೋನಸ್",
+      "safeCheckout": "ಸಕ್ರಿಯ ಶಿಫ್ಟ್‌ನಲ್ಲಿ ಸುರಕ್ಷಿತ ಚೆಕ್-ಔಟ್"
+    },
+    "recentActivityTitle": "ಇತ್ತೀಚಿನ ಅಂಕಗಳ ಚಟುವಟಿಕೆ",
+    "noRecentPoints": "ಲಾಯಲ್ಟಿ ಅಂಕಗಳನ್ನು ಗಳಿಸಲು ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ಪೂರ್ಣಗೊಳಿಸಿ ಅಥವಾ ಮೊದಲ ಶಿಫ್ಟ್ ಮುಗಿಸಿ."
   }
 }

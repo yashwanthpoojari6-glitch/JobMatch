@@ -8,6 +8,35 @@ const API = axios.create({
   },
 });
 
+let inMemoryToken =
+  typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+if (inMemoryToken === 'undefined' || inMemoryToken === 'null') {
+  inMemoryToken = null;
+}
+
+export function setAuthToken(jwt) {
+  const clean =
+    typeof jwt === 'string' && jwt.trim() && jwt !== 'undefined' && jwt !== 'null'
+      ? jwt.trim()
+      : null;
+  inMemoryToken = clean;
+  if (clean) {
+    API.defaults.headers.common.Authorization = `Bearer ${clean}`;
+  } else {
+    delete API.defaults.headers.common.Authorization;
+  }
+}
+
+export function getAuthToken() {
+  if (typeof window !== 'undefined') {
+    const stored = localStorage.getItem('token');
+    if (stored && stored !== 'undefined' && stored !== 'null') {
+      return stored;
+    }
+  }
+  return inMemoryToken;
+}
+
 const COLD_START_DELAY_MS = 3500;
 let inFlightRequests = 0;
 let coldStartTimer = null;
@@ -43,14 +72,31 @@ function trackRequestEnd() {
   }
 }
 
-// Attach JWT token to every outgoing request
+// Attach JWT token to every outgoing request and allow FormData boundaries
 API.interceptors.request.use(
   (config) => {
     trackRequestStart();
-    const token = localStorage.getItem('token');
-    if (token && token !== 'undefined' && token !== 'null') {
-      config.headers.Authorization = `Bearer ${token}`;
+    const token = getAuthToken();
+    if (token) {
+      if (typeof config.headers?.set === 'function') {
+        config.headers.set('Authorization', `Bearer ${token}`);
+      } else {
+        config.headers = {
+          ...(config.headers || {}),
+          Authorization: `Bearer ${token}`,
+        };
+      }
     }
+
+    if (typeof FormData !== 'undefined' && config.data instanceof FormData) {
+      if (typeof config.headers?.delete === 'function') {
+        config.headers.delete('Content-Type');
+      }
+      if (config.headers && 'Content-Type' in config.headers) {
+        delete config.headers['Content-Type'];
+      }
+    }
+
     return config;
   },
   (error) => {
