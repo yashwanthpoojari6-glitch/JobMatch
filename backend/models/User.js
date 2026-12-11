@@ -323,6 +323,8 @@ const achievementSchema = new mongoose.Schema(
     issuer: { type: String, trim: true, default: '' },
     year: { type: String, trim: true, default: '' },
     credentialUrl: { type: String, trim: true, default: '' },
+    credentialFileUrl: { type: String, trim: true, default: '' },
+    credentialFileName: { type: String, trim: true, default: '' },
   }
 );
 

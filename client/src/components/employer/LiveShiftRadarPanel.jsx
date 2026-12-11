@@ -17,6 +17,7 @@ import {
 } from '../../constants/tradeCategories';
 import { useTranslatedTrade } from '../../i18n/tradeTranslator';
 import WorkerCard from './WorkerCard';
+import ShiftHandshakePinCard from './ShiftHandshakePinCard';
 import EmptyState from '../EmptyState';
 import PerformanceRatingModal from '../PerformanceRatingModal';
 import { WorkerCardGridSkeleton } from '../Skeletons';
@@ -42,6 +43,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
   const { user } = useAuth();
   const socketCtx = useSocket();
   const lastWorkerRadarUpdate = socketCtx?.lastWorkerRadarUpdate;
+  const socket = socketCtx?.socket || null;
   const acceptedShiftAlerts = socketCtx?.acceptedShiftAlerts || [];
   const joinEmployerRadarCity = socketCtx?.joinEmployerRadarCity;
 
@@ -51,6 +53,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
   const [workFormatFilter, setWorkFormatFilter] = useState('all');
   const [daytimeOnlyFilter, setDaytimeOnlyFilter] = useState(false);
   const [genderFilter, setGenderFilter] = useState('all');
+  const [bestMatchSort, setBestMatchSort] = useState(false);
   const [city, setCity] = useState(user?.city || user?.locationLabel || '');
   const [pincode, setPincode] = useState(user?.pincode || '');
   const [coords, setCoords] = useState(() => {
@@ -106,6 +109,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
       if (workFormatFilter !== 'all') params.workFormat = workFormatFilter;
       if (daytimeOnlyFilter) params.preferredShiftTime = 'daytime_only';
       if (genderFilter !== 'all') params.gender = genderFilter;
+      if (bestMatchSort) params.sort = 'best_match';
       if (coords && coords.length === 2) {
         params.lng = coords[0];
         params.lat = coords[1];
@@ -126,7 +130,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
     } finally {
       setLoadingWorkers(false);
     }
-  }, [radiusKm, tradeCategory, categoryGroupFilter, workFormatFilter, daytimeOnlyFilter, genderFilter, coords, city, pincode]);
+  }, [radiusKm, tradeCategory, categoryGroupFilter, workFormatFilter, daytimeOnlyFilter, genderFilter, bestMatchSort, coords, city, pincode]);
 
   const radarUpdateStamp = lastWorkerRadarUpdate?.receivedAt || 0;
   const acceptedCountStamp = acceptedShiftAlerts.length;
@@ -142,6 +146,7 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
         if (workFormatFilter !== 'all') params.workFormat = workFormatFilter;
         if (daytimeOnlyFilter) params.preferredShiftTime = 'daytime_only';
         if (genderFilter !== 'all') params.gender = genderFilter;
+        if (bestMatchSort) params.sort = 'best_match';
         if (coords && coords.length === 2) {
           params.lng = coords[0];
           params.lat = coords[1];
@@ -168,7 +173,25 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
     return () => {
       cancelled = true;
     };
-  }, [radiusKm, tradeCategory, categoryGroupFilter, workFormatFilter, daytimeOnlyFilter, genderFilter, coords, city, pincode, radarUpdateStamp, acceptedCountStamp]);
+  }, [radiusKm, tradeCategory, categoryGroupFilter, workFormatFilter, daytimeOnlyFilter, genderFilter, bestMatchSort, coords, city, pincode, radarUpdateStamp, acceptedCountStamp]);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+    const handleHandshakeEvent = (evt) => {
+      if (!evt?.shiftId || !evt?.handshake) return;
+      setMyShifts((prev) =>
+        prev.map((s) =>
+          String(s._id) === String(evt.shiftId)
+            ? { ...s, shiftHandshake: evt.handshake }
+            : s
+        )
+      );
+    };
+    socket.on('shift_handshake_updated', handleHandshakeEvent);
+    return () => {
+      socket.off('shift_handshake_updated', handleHandshakeEvent);
+    };
+  }, [socket]);
 
   const handleUseMyGps = () => {
     if (!navigator.geolocation) {
@@ -403,6 +426,18 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
             </select>
             <button
               type="button"
+              onClick={() => setBestMatchSort((prev) => !prev)}
+              className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition whitespace-nowrap ${
+                bestMatchSort
+                  ? 'border-emerald-700 bg-emerald-600 text-white shadow-2xs'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
+              }`}
+            >
+              <Sparkles className={`h-3 w-3 ${bestMatchSort ? 'text-white' : 'text-emerald-600'}`} />
+              <span>{t('matchScore.bestMatchSort', 'Best Match')}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setDaytimeOnlyFilter((prev) => !prev)}
               className={`rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition whitespace-nowrap ${
                 daytimeOnlyFilter
@@ -521,6 +556,9 @@ export default function LiveShiftRadarPanel({ onStartChat, onNotify }) {
                         </button>
                       </div>
                     </div>
+                  )}
+                  {acceptedWorker && (
+                    <ShiftHandshakePinCard handshake={s.shiftHandshake} status={s.status} />
                   )}
                   {acceptedWorker &&
                     (givenReviewsByShift[String(s._id)] ? (

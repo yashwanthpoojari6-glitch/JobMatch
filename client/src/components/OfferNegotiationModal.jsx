@@ -18,6 +18,8 @@ import {
   Users,
 } from 'lucide-react';
 import VoiceRecorder from './VoiceRecorder';
+import VoiceMicButton from './VoiceMicButton';
+import { appendSpokenText } from '../hooks/useVoiceInput';
 
 const MAX_RESUME_BYTES = 5 * 1024 * 1024;
 const PAY_UNITS = ['per_day', 'per_hour', 'per_shift', 'per_month', 'fixed'];
@@ -531,9 +533,17 @@ function OfferNegotiationModalInner({
 
               {/* Additional Custom Terms */}
               <div className="space-y-1">
-                <label className="block text-xs font-bold text-slate-700">
-                  {t('offer.customTermsLabel', 'Additional Terms / Conditions (Optional)')}
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-bold text-slate-700">
+                    {t('offer.customTermsLabel', 'Additional Terms / Conditions (Optional)')}
+                  </label>
+                  <VoiceMicButton
+                    append
+                    onTranscript={(spoken) =>
+                      setCustomTerms((prev) => appendSpokenText(prev, spoken, 400))
+                    }
+                  />
+                </div>
                 <textarea
                   rows={2}
                   maxLength={400}
@@ -738,11 +748,19 @@ function OfferNegotiationModalInner({
           {/* Optional Intro / Written Note during Apply */}
           {mode === 'apply' && (
             <div className="space-y-1">
-              <label className="block text-xs font-bold text-slate-700">
-                {enableResume
-                  ? t('studentEco.coverNoteLabel', 'Short Intro / Note for Employer (Optional)')
-                  : t('workerEco.writtenNoteLabel', 'Written Note (Optional)')}
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-bold text-slate-700">
+                  {enableResume
+                    ? t('studentEco.coverNoteLabel', 'Short Intro / Note for Employer (Optional)')
+                    : t('workerEco.writtenNoteLabel', 'Written Note (Optional)')}
+                </label>
+                <VoiceMicButton
+                  append
+                  onTranscript={(spoken) =>
+                    setCoverNote((prev) => appendSpokenText(prev, spoken, 1000))
+                  }
+                />
+              </div>
               <textarea
                 rows={2}
                 maxLength={1000}

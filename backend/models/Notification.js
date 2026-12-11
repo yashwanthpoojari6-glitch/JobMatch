@@ -33,6 +33,7 @@ const notificationSchema = new mongoose.Schema(
         'shift_cancelled',
         'payment_dispute',
         'performance_review',
+        'pipeline_update',
       ],
       required: true,
     },

@@ -30,6 +30,11 @@ import GlobalFeedSection from '../components/GlobalFeedSection';
 import ChatSection from '../components/ChatSection';
 import NotificationsSection from '../components/NotificationsSection';
 import FollowButton from '../components/FollowButton';
+import ApplicationPipelineStepper from '../components/ApplicationPipelineStepper';
+import CertificateModal from '../components/CertificateModal';
+import FileDropzone from '../components/FileDropzone';
+import AnalyticsPanel from '../components/AnalyticsPanel';
+import { resolveMediaUrl } from '../utils/mediaUrl';
 import { getPublicDisplayName } from '../utils/displayName';
 import { toTitleCase } from '../utils/textFormat';
 import {
@@ -81,6 +86,7 @@ import {
   Handshake,
   XCircle,
   Laptop,
+  BarChart3,
 } from 'lucide-react';
 
 const GithubIcon = ({ className = 'h-4 w-4' }) => (
@@ -124,6 +130,7 @@ export default function StudentDashboard() {
     const validTabs = new Set(['overview', 'portfolio', 'arena', 'jobs', 'applications', 'feed', 'notifications', 'messages', 'profile']);
     return tabParam && validTabs.has(tabParam) ? tabParam : 'overview';
   });
+  const [overviewView, setOverviewView] = useState('summary');
   const [chatRecipientId, setChatRecipientId] = useState(() => searchParams.get('chatWith'));
   const handleStartChat = (targetUserId) => {
     if (!targetUserId) return;
@@ -202,6 +209,7 @@ export default function StudentDashboard() {
     year: '',
     credentialUrl: '',
   });
+  const [achievementFile, setAchievementFile] = useState(null);
 
   const [submitting, setSubmitting] = useState(false);
 
@@ -277,6 +285,7 @@ export default function StudentDashboard() {
   const [jobsLoading, setJobsLoading] = useState(false);
   const [wfhOnly, setWfhOnly] = useState(false);
   const [careerRestartOnly, setCareerRestartOnly] = useState(false);
+  const [bestMatchSort, setBestMatchSort] = useState(false);
   const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
   const [myApplications, setMyApplications] = useState([]);
   const [loadingMyApps, setLoadingMyApps] = useState(false);
@@ -291,6 +300,7 @@ export default function StudentDashboard() {
   const [givenReviewsByApp, setGivenReviewsByApp] = useState({});
   const [disputeTarget, setDisputeTarget] = useState(null);
   const [perfRatingTarget, setPerfRatingTarget] = useState(null);
+  const [certificateAppId, setCertificateAppId] = useState(null);
   const activeDisputesCount = countActiveDisputes(Object.values(disputesByApp));
   const notifBadgeCount =
     Math.max(unreadNotificationsCount, pendingFollowRequestsCount) + activeDisputesCount;
@@ -423,6 +433,7 @@ export default function StudentDashboard() {
         const params = { radiusKm: 50 };
         if (wfhOnly) params.workMode = 'wfh_all';
         if (careerRestartOnly) params.careerRestartFriendly = 'true';
+        if (bestMatchSort) params.sort = 'best_match';
         const res = await API.get('/jobs/nearby', { params });
         if (!cancelled && res.data?.success) {
           setJobs(res.data.data || []);
@@ -441,7 +452,7 @@ export default function StudentDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [activeTab, wfhOnly, careerRestartOnly]);
+  }, [activeTab, wfhOnly, careerRestartOnly, bestMatchSort]);
 
   const fetchMyApplications = async () => {
     setLoadingMyApps(true);
@@ -483,6 +494,31 @@ export default function StudentDashboard() {
       cancelled = true;
     };
   }, []);
+
+  const socket = socketCtx?.socket || null;
+  useEffect(() => {
+    if (!socket) return undefined;
+    const handlePipelineUpdate = (evt) => {
+      if (!evt?.applicationId) return;
+      setMyApplications((prev) =>
+        prev.map((a) =>
+          String(a._id) === String(evt.applicationId)
+            ? {
+                ...a,
+                pipelineStage: evt.pipelineStage || a.pipelineStage,
+                status: evt.status || a.status,
+                interviewDetails: evt.interviewDetails || a.interviewDetails,
+                certificate: evt.certificate || a.certificate,
+              }
+            : a
+        )
+      );
+    };
+    socket.on('application_pipeline_updated', handlePipelineUpdate);
+    return () => {
+      socket.off('application_pipeline_updated', handlePipelineUpdate);
+    };
+  }, [socket]);
 
   // Current student rank in leaderboard
   const myRank = leaderboard.find((s) => s._id === user?._id)?.rank || '-';
@@ -660,7 +696,17 @@ export default function StudentDashboard() {
     if (!achievementForm.title.trim()) return;
     setSubmitting(true);
     try {
-      const res = await API.post('/students/achievements', achievementForm);
+      let payload = achievementForm;
+      if (achievementFile) {
+        const fd = new FormData();
+        fd.append('title', achievementForm.title);
+        fd.append('issuer', achievementForm.issuer || '');
+        fd.append('year', achievementForm.year || '');
+        fd.append('credentialUrl', achievementForm.credentialUrl || '');
+        fd.append('credentialFile', achievementFile);
+        payload = fd;
+      }
+      const res = await API.post('/students/achievements', payload);
       if (res.data?.success) {
         setProfile((prev) => ({
           ...prev,
@@ -668,6 +714,7 @@ export default function StudentDashboard() {
           arenaScore: res.data.data.arenaScore,
         }));
         setAchievementForm({ title: '', issuer: '', year: '', credentialUrl: '' });
+        setAchievementFile(null);
         setAddAchievementModal(false);
         setBanner({ type: 'success', message: 'Achievement added! (+30 Arena XP)' });
         fetchLeaderboard();
@@ -1490,15 +1537,48 @@ export default function StudentDashboard() {
           </div>
         )}
 
-        {/* OVERVIEW TAB (12-Column Executive Bento) */}
+        {/* OVERVIEW TAB (12-Column Executive Bento / Earnings Analytics) */}
         {activeTab === 'overview' && (
-          <StudentOverview
-            profile={profile}
-            myRank={myRank}
-            leaderboard={leaderboard}
-            jobs={jobs}
-            onSwitchTab={setActiveTab}
-          />
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1 w-fit max-w-full shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setOverviewView('summary')}
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  overviewView === 'summary'
+                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
+                <span>{t('common.overview', 'Overview')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setOverviewView('analytics')}
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  overviewView === 'analytics'
+                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                <BarChart3 className="h-3.5 w-3.5 shrink-0" />
+                <span>{t('analytics.earningsTab', 'Earnings & Analytics')}</span>
+              </button>
+            </div>
+
+            {overviewView === 'analytics' ? (
+              <AnalyticsPanel role="student" />
+            ) : (
+              <StudentOverview
+                profile={profile}
+                myRank={myRank}
+                leaderboard={leaderboard}
+                jobs={jobs}
+                onSwitchTab={setActiveTab}
+              />
+            )}
+          </div>
         )}
 
         {/* ================================================================ */}
@@ -2689,16 +2769,29 @@ export default function StudentDashboard() {
                             <p className="text-[11px] text-stone-500">
                               {ach.issuer} {ach.year && `• ${ach.year}`}
                             </p>
-                            {ach.credentialUrl && (
-                              <a
-                                href={ach.credentialUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 hover:underline"
-                              >
-                                View Credential <ExternalLink className="h-2.5 w-2.5" />
-                              </a>
-                            )}
+                            <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                              {ach.credentialUrl && (
+                                <a
+                                  href={ach.credentialUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 hover:underline"
+                                >
+                                  View Credential <ExternalLink className="h-2.5 w-2.5" />
+                                </a>
+                              )}
+                              {ach.credentialFileUrl && (
+                                <a
+                                  href={resolveMediaUrl(ach.credentialFileUrl)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100 transition"
+                                >
+                                  <FileText className="h-2.5 w-2.5" />
+                                  <span>{t('fileUpload.viewUploadedFile', 'View Certificate File')}</span>
+                                </a>
+                              )}
+                            </div>
                           </div>
                         </div>
 
@@ -3236,6 +3329,19 @@ export default function StudentDashboard() {
             <div className="flex max-w-full items-center gap-2 overflow-x-auto pb-1 min-w-0">
               <button
                 type="button"
+                onClick={() => setBestMatchSort((prev) => !prev)}
+                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${
+                  bestMatchSort
+                    ? 'border-emerald-700 bg-emerald-600 text-white shadow-2xs'
+                    : 'border-stone-200 bg-white text-stone-600 hover:bg-emerald-50 hover:text-emerald-700'
+                }`}
+              >
+                <Sparkles className={`h-3.5 w-3.5 ${bestMatchSort ? 'text-white' : 'text-emerald-600'}`} />
+                <span>{t('matchScore.bestMatchSort', 'Best Match')}</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setWfhOnly((prev) => !prev)}
                 className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${
                   wfhOnly
@@ -3380,6 +3486,12 @@ export default function StudentDashboard() {
                           </div>
                         ) : null}
                         <OfferSummaryBlock application={app} viewerRole="applicant" />
+                        <ApplicationPipelineStepper
+                          pipelineStage={app.pipelineStage}
+                          status={app.status}
+                          interviewDetails={app.interviewDetails}
+                          className="mt-2.5"
+                        />
                         {app.pairWork?.isPairApplication && (
                           <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[11px] font-bold text-teal-800">
                             <Users className="h-3 w-3 text-teal-600" />
@@ -3453,6 +3565,7 @@ export default function StudentDashboard() {
                             }
                             emergencyContact={user?.emergencyContact}
                             session={safetySessionsByApp[String(app._id)] || null}
+                            handshake={app.shiftHandshake || null}
                             onSessionChange={upsertSafetySession}
                             onOpenSos={(tgt) => setSosModalTarget(tgt)}
                             onError={(msg) => setBanner({ type: 'error', message: msg })}
@@ -3564,6 +3677,18 @@ export default function StudentDashboard() {
                             {t('common.applied', 'Applied')}: {new Date(app.createdAt).toLocaleDateString('en-IN')}
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
+                            {(app.status === 'completed' ||
+                              app.pipelineStage === 'completed' ||
+                              Boolean(app.shiftHandshake?.endPinVerifiedAt)) && (
+                              <button
+                                type="button"
+                                onClick={() => setCertificateAppId(app._id)}
+                                className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 text-[11px] font-bold text-emerald-800 transition"
+                              >
+                                <Award className="h-3.5 w-3.5 text-emerald-600" />
+                                <span>{t('certificate.viewCertBtn', 'View Certificate')}</span>
+                              </button>
+                            )}
                             {app.status === 'accepted' && (
                               <button
                                 type="button"
@@ -4176,10 +4301,26 @@ export default function StudentDashboard() {
                   </div>
                 </div>
 
+                <div>
+                  <FileDropzone
+                    compact
+                    file={achievementFile}
+                    accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                    maxSizeMB={5}
+                    uploading={submitting}
+                    label={t('fileUpload.uploadCertificate', 'Upload Certificate File (Optional)')}
+                    onFileSelect={setAchievementFile}
+                    onRemove={() => setAchievementFile(null)}
+                  />
+                </div>
+
                 <div className="pt-3 flex gap-3">
                   <button
                     type="button"
-                    onClick={() => setAddAchievementModal(false)}
+                    onClick={() => {
+                      setAchievementFile(null);
+                      setAddAchievementModal(false);
+                    }}
                     className="flex-1 rounded-xl border border-stone-200 py-2.5 text-xs font-semibold text-stone-600 hover:bg-stone-50"
                   >
                     Cancel
@@ -4379,6 +4520,11 @@ export default function StudentDashboard() {
           userId={user?._id}
           onClose={() => setScorecardModalOpen(false)}
           onNavigateAction={() => setActiveTab('portfolio')}
+        />
+        <CertificateModal
+          isOpen={Boolean(certificateAppId)}
+          applicationId={certificateAppId}
+          onClose={() => setCertificateAppId(null)}
         />
       </div>
     </SidebarLayout>

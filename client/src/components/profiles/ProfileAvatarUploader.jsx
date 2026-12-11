@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import API from '../../api/axios';
 import UserAvatar from '../UserAvatar';
+import FileDropzone from '../FileDropzone';
 import { Camera, Trash2, Loader2 } from 'lucide-react';
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -25,9 +26,7 @@ export default function ProfileAvatarUploader({
     fileInputRef.current?.click();
   };
 
-  const handleFileChange = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
+  const uploadAvatarFile = async (file) => {
     if (!file) return;
 
     if (!ALLOWED_TYPES.has(file.type)) {
@@ -43,9 +42,7 @@ export default function ProfileAvatarUploader({
     try {
       const formData = new FormData();
       formData.append('avatar', file);
-      const res = await API.post('/users/avatar', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      const res = await API.post('/users/avatar', formData);
       if (res.data?.success) {
         if (updateUser) {
           updateUser(res.data.user || { avatarUrl: res.data.avatarUrl });
@@ -57,6 +54,12 @@ export default function ProfileAvatarUploader({
     } finally {
       setUploading(false);
     }
+  };
+
+  const handleFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) await uploadAvatarFile(file);
   };
 
   const handleRemove = async () => {
@@ -116,7 +119,7 @@ export default function ProfileAvatarUploader({
   }
 
   return (
-    <div className="glass-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="glass-card p-4 sm:p-5 space-y-3.5">
       <input
         ref={fileInputRef}
         type="file"
@@ -125,60 +128,60 @@ export default function ProfileAvatarUploader({
         onChange={handleFileChange}
       />
 
-      <div className="flex items-center gap-4">
-        <div className="relative shrink-0">
-          <UserAvatar src={user?.avatarUrl} name={user?.name} size="xl" />
-          <button
-            type="button"
-            onClick={triggerPicker}
-            disabled={uploading || removing}
-            aria-label={hasPhoto ? t('profilePhoto.changePhoto', 'Change Photo') : t('profilePhoto.uploadPhoto', 'Upload Photo')}
-            className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white border-2 border-white shadow-sm transition disabled:opacity-60"
-          >
-            {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
-          </button>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="relative shrink-0">
+            <UserAvatar src={user?.avatarUrl} name={user?.name} size="xl" />
+            <button
+              type="button"
+              onClick={triggerPicker}
+              disabled={uploading || removing}
+              aria-label={hasPhoto ? t('profilePhoto.changePhoto', 'Change Photo') : t('profilePhoto.uploadPhoto', 'Upload Photo')}
+              className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white border-2 border-white shadow-sm transition disabled:opacity-60"
+            >
+              {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
+            </button>
+          </div>
+
+          <div className="min-w-0">
+            <div className="text-sm font-bold text-slate-900">
+              {t('profilePhoto.profilePhoto', 'Profile Photo')}
+            </div>
+            <div className="text-xs font-medium text-slate-600 truncate">
+              {user?.name || 'JobMatch User'}
+            </div>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              {t('profilePhoto.photoHint', 'JPG, PNG, or WebP • Max 3 MB')}
+            </p>
+          </div>
         </div>
 
-        <div className="min-w-0">
-          <div className="text-sm font-bold text-slate-900">
-            {t('profilePhoto.profilePhoto', 'Profile Photo')}
-          </div>
-          <div className="text-xs font-medium text-slate-600 truncate">
-            {user?.name || 'JobMatch User'}
-          </div>
-          <p className="text-[11px] text-slate-400 mt-0.5">
-            {t('profilePhoto.photoHint', 'JPG, PNG, or WebP • Max 3 MB')}
-          </p>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {hasPhoto && (
+            <button
+              type="button"
+              onClick={handleRemove}
+              disabled={removing || uploading}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3 py-2 text-xs font-semibold text-rose-700 transition disabled:opacity-60"
+            >
+              {removing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+              <span>{t('profilePhoto.removePhoto', 'Remove')}</span>
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        <button
-          type="button"
-          onClick={triggerPicker}
-          disabled={uploading || removing}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] px-3.5 py-2 text-xs font-bold text-white shadow-2xs transition disabled:opacity-60"
-        >
-          {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
-          <span>
-            {hasPhoto
-              ? t('profilePhoto.changePhoto', 'Change Photo')
-              : t('profilePhoto.uploadPhoto', 'Upload Photo')}
-          </span>
-        </button>
-
-        {hasPhoto && (
-          <button
-            type="button"
-            onClick={handleRemove}
-            disabled={removing || uploading}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3 py-2 text-xs font-semibold text-rose-700 transition disabled:opacity-60"
-          >
-            {removing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-            <span>{t('profilePhoto.removePhoto', 'Remove')}</span>
-          </button>
-        )}
-      </div>
+      <FileDropzone
+        compact
+        accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+        maxSizeMB={3}
+        uploading={uploading}
+        disabled={removing}
+        onFileSelect={(file) => {
+          if (file) uploadAvatarFile(file);
+        }}
+        hint={t('profilePhoto.photoHint', 'JPG, PNG, or WebP • Max 3 MB')}
+      />
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import API from '../api/axios';
 import UserAvatar from './UserAvatar';
+import VoiceMicButton from './VoiceMicButton';
 import { useTranslatedTrade } from '../i18n/tradeTranslator';
 import {
   Search,
@@ -161,6 +162,15 @@ export default function GlobalSearchBar({
     onSelectJob?.(item, filterTerm);
   };
 
+  const handleVoiceTranscript = (spoken) => {
+    setQueryValue(spoken);
+    if (String(spoken || '').trim()) {
+      setLoading(true);
+      setSearchError('');
+      setOpen(true);
+    }
+  };
+
   return (
     <div ref={containerRef} className={`relative ${containerClassName}`}>
       <div className="relative group">
@@ -190,19 +200,28 @@ export default function GlobalSearchBar({
           aria-label={t('globalSearch.ariaLabel', 'Global search across workers, students, and shifts')}
           className={
             inputClassName ||
-            'w-56 xl:w-72 focus:xl:w-80 rounded-lg bg-slate-50/90 border border-slate-200/90 py-1.5 pl-8 pr-7 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-emerald-600 focus:ring-3 focus:ring-emerald-500/15 transition-all duration-200'
+            `w-56 xl:w-72 focus:xl:w-80 rounded-lg bg-slate-50/90 border border-slate-200/90 py-1.5 pl-8 ${
+              trimmedQuery.length > 0 ? 'pr-16' : 'pr-10'
+            } text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-emerald-600 focus:ring-3 focus:ring-emerald-500/15 transition-all duration-200`
           }
         />
-        {trimmedQuery.length > 0 && (
-          <button
-            type="button"
-            onClick={handleClear}
-            aria-label={t('globalSearch.clearAria', 'Clear search')}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        )}
+        <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+          <VoiceMicButton
+            variant="icon"
+            append={false}
+            onTranscript={handleVoiceTranscript}
+          />
+          {trimmedQuery.length > 0 && (
+            <button
+              type="button"
+              onClick={handleClear}
+              aria-label={t('globalSearch.clearAria', 'Clear search')}
+              className="rounded-md p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 transition"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
       {showDropdown && (

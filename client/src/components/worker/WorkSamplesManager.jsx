@@ -5,13 +5,13 @@ import { resolveMediaUrl, handleMediaImgError } from '../../utils/mediaUrl';
 import { WORKER_TRADE_CATEGORIES } from '../../constants/workerTradeCategories';
 import { useTranslatedTrade } from '../../i18n/tradeTranslator';
 import EmptyState from '../EmptyState';
+import FileDropzone from '../FileDropzone';
 import {
   Camera,
   Film,
   Trash2,
   Loader2,
   ShieldCheck,
-  Plus,
   X,
 } from 'lucide-react';
 
@@ -33,7 +33,7 @@ export default function WorkSamplesManager({ user, updateUser, onNotify }) {
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
   const [lightboxItem, setLightboxItem] = useState(null);
-  const fileInputRef = useRef(null);
+  const dropzoneWrapRef = useRef(null);
 
   useEffect(() => {
     return () => {
@@ -41,11 +41,11 @@ export default function WorkSamplesManager({ user, updateUser, onNotify }) {
     };
   }, [previewUrl]);
 
-  const handleFileChange = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 20 * 1024 * 1024) {
-      onNotify?.('error', t('workerEco.fileTooLarge', 'File exceeds the 20 MB maximum limit.'));
+  const handleDropzoneSelect = (file) => {
+    if (!file) {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      setSelectedFile(null);
+      setPreviewUrl('');
       return;
     }
     if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -73,9 +73,7 @@ export default function WorkSamplesManager({ user, updateUser, onNotify }) {
       formData.append('tradeTag', tradeTag);
       formData.append('caption', caption.trim());
 
-      const res = await API.post('/workers/work-samples', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      const res = await API.post('/workers/work-samples', formData);
       if (res.data?.success) {
         if (res.data.user && updateUser) updateUser(res.data.user);
         clearSelection();
@@ -155,53 +153,49 @@ export default function WorkSamplesManager({ user, updateUser, onNotify }) {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 transition">
-            <Plus className="h-3.5 w-3.5 text-[#16A34A]" />
-            <span>{selectedFile ? selectedFile.name : t('workerEco.chooseMedia', 'Choose Photo or Short Video (max 20 MB)')}</span>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-          </label>
-
-          <div className="flex items-center gap-2">
-            {selectedFile && (
-              <button
-                type="button"
-                onClick={clearSelection}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-              >
-                {t('common.clear', 'Clear')}
-              </button>
-            )}
-            <button
-              type="submit"
-              disabled={uploading || !selectedFile || workSamples.length >= 12}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] px-4 py-2 text-xs font-bold text-white shadow-xs transition disabled:opacity-50"
-            >
-              {uploading ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Camera className="h-3.5 w-3.5" />
-              )}
-              {t('workerEco.uploadSample', 'Upload Sample')}
-            </button>
-          </div>
+        <div ref={dropzoneWrapRef}>
+          <FileDropzone
+            file={selectedFile}
+            previewUrl={selectedFile?.type?.startsWith('video/') ? '' : previewUrl}
+            accept=".jpg,.jpeg,.png,.webp,.mp4,.webm,.mov,image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
+            maxSizeMB={20}
+            uploading={uploading}
+            disabled={workSamples.length >= 12}
+            onFileSelect={handleDropzoneSelect}
+            onRemove={clearSelection}
+            hint={t('workerEco.chooseMedia', 'Choose Photo or Short Video (max 20 MB)')}
+          />
         </div>
 
-        {previewUrl && selectedFile && (
+        {previewUrl && selectedFile?.type?.startsWith('video/') && (
           <div className="overflow-hidden rounded-xl border border-emerald-200 bg-white max-w-xs">
-            {selectedFile.type.startsWith('video/') ? (
-              <video src={previewUrl} controls className="max-h-44 w-full object-cover" />
-            ) : (
-              <img src={previewUrl} alt="Preview" className="max-h-44 w-full object-cover" />
-            )}
+            <video src={previewUrl} controls className="max-h-44 w-full object-cover" />
           </div>
         )}
+
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {selectedFile && (
+            <button
+              type="button"
+              onClick={clearSelection}
+              className="min-h-[36px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+            >
+              {t('common.clear', 'Clear')}
+            </button>
+          )}
+          <button
+            type="submit"
+            disabled={uploading || !selectedFile || workSamples.length >= 12}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] px-4 py-2 text-xs font-bold text-white shadow-xs transition disabled:opacity-50"
+          >
+            {uploading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Camera className="h-3.5 w-3.5" />
+            )}
+            {t('workerEco.uploadSample', 'Upload Sample')}
+          </button>
+        </div>
       </form>
 
       {/* Portfolio Grid */}
@@ -211,7 +205,7 @@ export default function WorkSamplesManager({ user, updateUser, onNotify }) {
           title={t('workerEco.emptyTitle', 'Showcase your best work')}
           description={t('workerEco.emptyDesc', 'Upload photos or short clips of completed jobs to earn Employer Verified badges.')}
           actionLabel={t('workerEco.emptyCta', 'Upload First Photo or Video')}
-          onAction={() => fileInputRef.current?.click()}
+          onAction={() => dropzoneWrapRef.current?.querySelector('input[type="file"]')?.click()}
           className="rounded-xl border border-dashed border-slate-200 bg-white"
         />
       ) : (

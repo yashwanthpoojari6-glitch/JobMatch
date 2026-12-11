@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ShieldAlert, CheckCircle2, Eye, Loader2, RefreshCw, MapPin, Phone } from 'lucide-react';
 import API from '../../api/axios';
 import EmptyState from '../EmptyState';
+import AttendanceProofBadge from '../AttendanceProofBadge';
 import { getPublicDisplayName } from '../../utils/displayName';
 
 export default function AdminSafetyReportsPanel({
@@ -216,6 +217,7 @@ export default function AdminSafetyReportsPanel({
                     {sos.sosNote && (
                       <p className="text-rose-800 font-semibold pt-0.5">{sos.sosNote}</p>
                     )}
+                    <AttendanceProofBadge attendanceProof={sos.attendanceProof} className="mt-1" />
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">

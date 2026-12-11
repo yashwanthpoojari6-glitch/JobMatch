@@ -19,7 +19,10 @@ const {
   toggleEndorseStudent,
 } = require('../controllers/studentController');
 const { protect, authorize } = require('../middleware/authMiddleware');
-const { handleResumeUpload } = require('../middleware/uploadMiddleware');
+const {
+  handleResumeUpload,
+  handleDocumentOrImageUpload,
+} = require('../middleware/uploadMiddleware');
 const { uploadLimiter } = require('../middleware/rateLimiters');
 const User = require('../models/User');
 const { serializeUser } = require('../utils/profileHelpers');
@@ -165,7 +168,14 @@ router.post('/projects', protect, authorize('student'), addProject);
 router.delete('/projects/:projectId', protect, authorize('student'), deleteProject);
 
 // POST   /api/students/achievements        — Student adds an achievement / certification
-router.post('/achievements', protect, authorize('student'), addAchievement);
+router.post(
+  '/achievements',
+  protect,
+  authorize('student'),
+  uploadLimiter,
+  handleDocumentOrImageUpload('credentialFile'),
+  addAchievement
+);
 
 // DELETE /api/students/achievements/:id    — Student deletes an achievement
 router.delete('/achievements/:achievementId', protect, authorize('student'), deleteAchievement);

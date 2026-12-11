@@ -12,6 +12,13 @@ const ShiftSafetySession = require('../models/ShiftSafetySession');
 const { createAndEmitNotification } = require('../utils/notificationHelpers');
 const { recomputeEmployerSafetyStats } = require('../utils/safetyHelpers');
 const { awardLoyaltyPoints } = require('../utils/loyaltyHelpers');
+const {
+  ensureHandshakePins,
+  generateFourDigitPin,
+  serializeShiftHandshake,
+  MAX_PIN_ATTEMPTS,
+} = require('../utils/handshakeHelpers');
+const { ensureApplicationCertificate } = require('../utils/certificateHelpers');
 
 const VALID_REPORT_REASONS = new Set([
   'harassment',
@@ -452,131 +459,388 @@ router.get(
   }
 );
 
+async function loadOwnedConfirmedRecord(userId, applicationId, shiftId, io = null) {
+  if (applicationId && mongoose.Types.ObjectId.isValid(applicationId)) {
+    const app = await Application.findOne({
+      _id: applicationId,
+      worker: userId,
+      status: { $in: ['accepted', 'completed'] },
+    }).populate('job', 'title requiredSkill city pincode exactAddress');
+    if (!app || !app.job) return null;
+
+    const ensured = ensureHandshakePins(app.shiftHandshake);
+    if (ensured.changed) {
+      app.shiftHandshake = ensured.handshake;
+      app.markModified('shiftHandshake');
+      await app.save();
+      if (io && app.employer) {
+        io.to(`user:${String(app.employer)}`).emit('shift_handshake_updated', {
+          type: 'pins_ready',
+          applicationId: String(app._id),
+          shiftId: null,
+          jobTitle: app.job.title || app.job.requiredSkill || 'Shift',
+          handshake: serializeShiftHandshake(app.shiftHandshake, 'employer', app.status),
+        });
+      }
+    }
+
+    const locality = [app.job.city, app.job.pincode].filter(Boolean).join(', ');
+    const locationSnapshot = [locality, app.job.exactAddress].filter(Boolean).join(' — ');
+    return {
+      doc: app,
+      kind: 'application',
+      employerId: app.employer,
+      jobTitle: app.job.title || app.job.requiredSkill || 'Shift',
+      locationSnapshot: locationSnapshot.slice(0, 400),
+      applicationId: app._id,
+      shiftId: null,
+    };
+  }
+
+  if (shiftId && mongoose.Types.ObjectId.isValid(shiftId)) {
+    const shift = await UrgentShift.findOne({
+      _id: shiftId,
+      acceptedBy: userId,
+      status: { $in: ['accepted', 'completed'] },
+    });
+    if (!shift) return null;
+
+    const ensured = ensureHandshakePins(shift.shiftHandshake);
+    if (ensured.changed) {
+      shift.shiftHandshake = ensured.handshake;
+      shift.markModified('shiftHandshake');
+      await shift.save();
+      if (io && shift.employerId) {
+        io.to(`user:${String(shift.employerId)}`).emit('shift_handshake_updated', {
+          type: 'pins_ready',
+          applicationId: null,
+          shiftId: String(shift._id),
+          jobTitle: shift.title || shift.tradeCategory || 'Urgent Shift',
+          handshake: serializeShiftHandshake(shift.shiftHandshake, 'employer', shift.status),
+        });
+      }
+    }
+
+    const locality = [shift.city, shift.pincode].filter(Boolean).join(', ');
+    const locationSnapshot = [locality, shift.exactAddress].filter(Boolean).join(' — ');
+    return {
+      doc: shift,
+      kind: 'shift',
+      employerId: shift.employerId,
+      jobTitle: shift.title || shift.tradeCategory || 'Urgent Shift',
+      locationSnapshot: locationSnapshot.slice(0, 400),
+      applicationId: null,
+      shiftId: shift._id,
+    };
+  }
+
+  return null;
+}
+
 // =============================================================================
-// @desc    Worker/Student checks in to an active confirmed shift
-// @route   POST /api/safety/check-in
+// @desc    Worker/Student verifies Start PIN & checks in to active confirmed shift
+// @route   POST /api/safety/verify-start-pin  &  POST /api/safety/check-in
 // @access  Private — Worker or Student
 // =============================================================================
-router.post(
-  '/check-in',
-  protect,
-  authorize('worker', 'student'),
-  async (req, res) => {
-    try {
-      const { applicationId = null, shiftId = null } = req.body;
-      const engagement = await resolveConfirmedEngagement(
-        req.user._id,
-        applicationId,
-        shiftId
-      );
-      if (!engagement) {
-        return res.status(403).json({
+async function handleStartPinCheckIn(req, res) {
+  try {
+    const { applicationId = null, shiftId = null, pin = '' } = req.body;
+    const cleanPin = String(pin || '').trim();
+    if (!/^\d{4}$/.test(cleanPin)) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_PIN_FORMAT',
+        message: 'Please enter the 4-digit Start PIN shared by your employer.',
+      });
+    }
+
+    const io = req.app.get('io');
+    const record = await loadOwnedConfirmedRecord(
+      req.user._id,
+      applicationId,
+      shiftId,
+      io
+    );
+    if (!record) {
+      return res.status(403).json({
+        success: false,
+        message: 'Check-in requires an accepted job application or claimed urgent shift.',
+      });
+    }
+
+    const { doc } = record;
+    const existingQuery = {
+      workerId: req.user._id,
+      status: { $in: ['checked_in', 'sos_active'] },
+    };
+    if (record.applicationId) existingQuery.applicationId = record.applicationId;
+    else if (record.shiftId) existingQuery.shiftId = record.shiftId;
+
+    const existing = await ShiftSafetySession.findOne(existingQuery);
+    if (existing && doc.shiftHandshake?.startPinVerifiedAt) {
+      return res.status(200).json({
+        success: true,
+        message: 'Shift safety check-in already active.',
+        data: existing,
+        handshake: serializeShiftHandshake(doc.shiftHandshake, 'worker', doc.status),
+      });
+    }
+
+    if (cleanPin !== String(doc.shiftHandshake?.startPin || '')) {
+      const nextAttempts = Number(doc.shiftHandshake?.failedPinAttempts || 0) + 1;
+      if (nextAttempts >= MAX_PIN_ATTEMPTS) {
+        doc.shiftHandshake.startPin = generateFourDigitPin(doc.shiftHandshake.endPin);
+        doc.shiftHandshake.failedPinAttempts = 0;
+        doc.markModified('shiftHandshake');
+        await doc.save();
+
+        if (io && record.employerId) {
+          io.to(`user:${String(record.employerId)}`).emit('shift_handshake_updated', {
+            type: 'pin_regenerated',
+            phase: 'start',
+            pinRegenerated: true,
+            applicationId: record.applicationId ? String(record.applicationId) : null,
+            shiftId: record.shiftId ? String(record.shiftId) : null,
+            jobTitle: record.jobTitle,
+            workerName: req.user.name || 'Worker',
+            handshake: serializeShiftHandshake(doc.shiftHandshake, 'employer', doc.status),
+          });
+        }
+
+        return res.status(400).json({
           success: false,
-          message: 'Check-in requires an accepted job application or claimed urgent shift.',
+          code: 'PIN_REGENERATED',
+          attemptsRemaining: 0,
+          message:
+            'Too many wrong attempts. A fresh Start PIN has been sent to your employer — please ask them for the new 4-digit code.',
         });
       }
 
-      const existingQuery = {
-        workerId: req.user._id,
-        status: { $in: ['checked_in', 'sos_active'] },
-      };
-      if (engagement.applicationId) existingQuery.applicationId = engagement.applicationId;
-      else if (engagement.shiftId) existingQuery.shiftId = engagement.shiftId;
+      doc.shiftHandshake.failedPinAttempts = nextAttempts;
+      doc.markModified('shiftHandshake');
+      await doc.save();
 
-      const existing = await ShiftSafetySession.findOne(existingQuery).lean();
-      if (existing) {
-        return res.status(200).json({
-          success: true,
-          message: 'Shift safety check-in already active.',
-          data: existing,
-        });
-      }
+      return res.status(400).json({
+        success: false,
+        code: 'WRONG_PIN',
+        attemptsRemaining: MAX_PIN_ATTEMPTS - nextAttempts,
+        message: 'Incorrect Start PIN. Please check the 4-digit PIN with your employer.',
+      });
+    }
 
-      const session = await ShiftSafetySession.create({
+    const now = new Date();
+    doc.shiftHandshake.startPinVerifiedAt = now;
+    doc.shiftHandshake.failedPinAttempts = 0;
+    doc.markModified('shiftHandshake');
+    await doc.save();
+
+    let session = existing;
+    if (!session) {
+      session = await ShiftSafetySession.create({
         workerId: req.user._id,
-        employerId: engagement.employerId,
-        applicationId: engagement.applicationId,
-        shiftId: engagement.shiftId,
-        jobTitle: engagement.jobTitle,
-        locationSnapshot: engagement.locationSnapshot,
+        employerId: record.employerId,
+        applicationId: record.applicationId,
+        shiftId: record.shiftId,
+        jobTitle: record.jobTitle,
+        locationSnapshot: record.locationSnapshot,
         status: 'checked_in',
-        checkedInAt: new Date(),
+        checkedInAt: now,
       });
-
-      res.status(201).json({
-        success: true,
-        message: 'Checked in! Safety timer started.',
-        data: session,
-      });
-    } catch (error) {
-      console.error('POST /api/safety/check-in error:', error);
-      res.status(500).json({ success: false, message: 'Server error checking in.' });
+    } else if (!session.checkedInAt) {
+      session.checkedInAt = now;
+      await session.save();
     }
+
+    if (io && record.employerId) {
+      io.to(`user:${String(record.employerId)}`).emit('shift_handshake_updated', {
+        type: 'checked_in',
+        applicationId: record.applicationId ? String(record.applicationId) : null,
+        shiftId: record.shiftId ? String(record.shiftId) : null,
+        jobTitle: record.jobTitle,
+        workerName: req.user.name || 'Worker',
+        checkedInAt: now.toISOString(),
+        handshake: serializeShiftHandshake(doc.shiftHandshake, 'employer', doc.status),
+      });
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: 'Start PIN verified! Safety timer started.',
+      data: session,
+      handshake: serializeShiftHandshake(doc.shiftHandshake, 'worker', doc.status),
+    });
+  } catch (error) {
+    console.error('POST /api/safety/verify-start-pin error:', error);
+    return res.status(500).json({ success: false, message: 'Server error verifying Start PIN.' });
   }
-);
+}
+
+router.post('/check-in', protect, authorize('worker', 'student'), handleStartPinCheckIn);
+router.post('/verify-start-pin', protect, authorize('worker', 'student'), handleStartPinCheckIn);
 
 // =============================================================================
-// @desc    Worker/Student checks out safely after finishing shift
-// @route   POST /api/safety/check-out
+// @desc    Worker/Student verifies End PIN & checks out safely after finishing shift
+// @route   POST /api/safety/verify-end-pin  &  POST /api/safety/check-out
 // @access  Private — Worker or Student
 // =============================================================================
-router.post(
-  '/check-out',
-  protect,
-  authorize('worker', 'student'),
-  async (req, res) => {
-    try {
-      const { sessionId = null, applicationId = null, shiftId = null } = req.body;
-      let session = null;
-
-      if (sessionId && mongoose.Types.ObjectId.isValid(sessionId)) {
-        session = await ShiftSafetySession.findOne({
-          _id: sessionId,
-          workerId: req.user._id,
-        });
-      } else if (applicationId && mongoose.Types.ObjectId.isValid(applicationId)) {
-        session = await ShiftSafetySession.findOne({
-          workerId: req.user._id,
-          applicationId,
-          status: { $in: ['checked_in', 'sos_active'] },
-        }).sort({ createdAt: -1 });
-      } else if (shiftId && mongoose.Types.ObjectId.isValid(shiftId)) {
-        session = await ShiftSafetySession.findOne({
-          workerId: req.user._id,
-          shiftId,
-          status: { $in: ['checked_in', 'sos_active'] },
-        }).sort({ createdAt: -1 });
-      }
-
-      if (!session) {
-        return res.status(404).json({
-          success: false,
-          message: 'Active safety check-in session not found.',
-        });
-      }
-
-      session.status = 'checked_out_safe';
-      session.checkedOutAt = new Date();
-      await session.save();
-
-      await awardLoyaltyPoints({
-        userId: req.user._id,
-        points: 15,
-        reason: 'Safe Check-Out completed on active shift',
-        eventKey: `safe_checkout:${session._id}`,
+async function handleEndPinCheckOut(req, res) {
+  try {
+    const { sessionId = null, applicationId = null, shiftId = null, pin = '' } = req.body;
+    const cleanPin = String(pin || '').trim();
+    if (!/^\d{4}$/.test(cleanPin)) {
+      return res.status(400).json({
+        success: false,
+        code: 'INVALID_PIN_FORMAT',
+        message: 'Please enter the 4-digit End PIN shared by your employer.',
       });
-
-      res.status(200).json({
-        success: true,
-        message: 'Checked out safely.',
-        data: session,
-      });
-    } catch (error) {
-      console.error('POST /api/safety/check-out error:', error);
-      res.status(500).json({ success: false, message: 'Server error checking out.' });
     }
+
+    let session = null;
+    if (sessionId && mongoose.Types.ObjectId.isValid(sessionId)) {
+      session = await ShiftSafetySession.findOne({
+        _id: sessionId,
+        workerId: req.user._id,
+      });
+    } else if (applicationId && mongoose.Types.ObjectId.isValid(applicationId)) {
+      session = await ShiftSafetySession.findOne({
+        workerId: req.user._id,
+        applicationId,
+        status: { $in: ['checked_in', 'sos_active'] },
+      }).sort({ createdAt: -1 });
+    } else if (shiftId && mongoose.Types.ObjectId.isValid(shiftId)) {
+      session = await ShiftSafetySession.findOne({
+        workerId: req.user._id,
+        shiftId,
+        status: { $in: ['checked_in', 'sos_active'] },
+      }).sort({ createdAt: -1 });
+    }
+
+    if (!session) {
+      return res.status(404).json({
+        success: false,
+        message: 'Active safety check-in session not found.',
+      });
+    }
+
+    const io = req.app.get('io');
+    const record = await loadOwnedConfirmedRecord(
+      req.user._id,
+      applicationId || session.applicationId,
+      shiftId || session.shiftId,
+      io
+    );
+    if (!record) {
+      return res.status(403).json({
+        success: false,
+        message: 'Confirmed shift record not found.',
+      });
+    }
+
+    const { doc } = record;
+    if (cleanPin !== String(doc.shiftHandshake?.endPin || '')) {
+      const nextAttempts = Number(doc.shiftHandshake?.failedPinAttempts || 0) + 1;
+      if (nextAttempts >= MAX_PIN_ATTEMPTS) {
+        doc.shiftHandshake.endPin = generateFourDigitPin(doc.shiftHandshake.startPin);
+        doc.shiftHandshake.failedPinAttempts = 0;
+        doc.markModified('shiftHandshake');
+        await doc.save();
+
+        if (io && record.employerId) {
+          io.to(`user:${String(record.employerId)}`).emit('shift_handshake_updated', {
+            type: 'pin_regenerated',
+            phase: 'end',
+            pinRegenerated: true,
+            applicationId: record.applicationId ? String(record.applicationId) : null,
+            shiftId: record.shiftId ? String(record.shiftId) : null,
+            jobTitle: record.jobTitle,
+            workerName: req.user.name || 'Worker',
+            handshake: serializeShiftHandshake(doc.shiftHandshake, 'employer', doc.status),
+          });
+        }
+
+        return res.status(400).json({
+          success: false,
+          code: 'PIN_REGENERATED',
+          attemptsRemaining: 0,
+          message:
+            'Too many wrong attempts. A fresh End PIN has been sent to your employer — please ask them for the new 4-digit code.',
+        });
+      }
+
+      doc.shiftHandshake.failedPinAttempts = nextAttempts;
+      doc.markModified('shiftHandshake');
+      await doc.save();
+
+      return res.status(400).json({
+        success: false,
+        code: 'WRONG_PIN',
+        attemptsRemaining: MAX_PIN_ATTEMPTS - nextAttempts,
+        message: 'Incorrect End PIN. Please check the 4-digit PIN with your employer.',
+      });
+    }
+
+    const now = new Date();
+    if (!doc.shiftHandshake.startPinVerifiedAt) {
+      doc.shiftHandshake.startPinVerifiedAt = session.checkedInAt || now;
+    }
+    doc.shiftHandshake.endPinVerifiedAt = now;
+    doc.shiftHandshake.failedPinAttempts = 0;
+    doc.markModified('shiftHandshake');
+    if (record.kind === 'application') {
+      doc.pipelineStage = 'completed';
+      const employerDoc = record.employerId
+        ? await User.findById(record.employerId)
+            .select('name role employerProfile.companyName')
+            .lean()
+        : null;
+      const certRes = ensureApplicationCertificate(
+        doc,
+        doc.job,
+        employerDoc
+      );
+      if (certRes.changed) {
+        doc.certificate = certRes.certificate;
+      }
+    }
+    await doc.save();
+
+    session.status = 'checked_out_safe';
+    session.checkedOutAt = now;
+    await session.save();
+
+    await awardLoyaltyPoints({
+      userId: req.user._id,
+      points: 15,
+      reason: 'Safe Check-Out completed on active shift',
+      eventKey: `safe_checkout:${session._id}`,
+    });
+
+    if (io && record.employerId) {
+      io.to(`user:${String(record.employerId)}`).emit('shift_handshake_updated', {
+        type: 'checked_out',
+        applicationId: record.applicationId ? String(record.applicationId) : null,
+        shiftId: record.shiftId ? String(record.shiftId) : null,
+        jobTitle: record.jobTitle,
+        workerName: req.user.name || 'Worker',
+        checkedOutAt: now.toISOString(),
+        handshake: serializeShiftHandshake(doc.shiftHandshake, 'employer', doc.status),
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'End PIN verified! Checked out safely.',
+      data: session,
+      handshake: serializeShiftHandshake(doc.shiftHandshake, 'worker', doc.status),
+    });
+  } catch (error) {
+    console.error('POST /api/safety/verify-end-pin error:', error);
+    return res.status(500).json({ success: false, message: 'Server error verifying End PIN.' });
   }
-);
+}
+
+router.post('/check-out', protect, authorize('worker', 'student'), handleEndPinCheckOut);
+router.post('/verify-end-pin', protect, authorize('worker', 'student'), handleEndPinCheckOut);
 
 // =============================================================================
 // @desc    Worker/Student triggers 1-Tap Emergency SOS Alert
@@ -767,13 +1031,34 @@ router.get('/sos-alerts', protect, authorize('admin'), async (req, res) => {
       return tB - tA;
     });
 
-    const sanitized = sessions.map((s) => ({
-      ...s,
-      employerId:
-        s.employerId?.role === 'admin'
-          ? { _id: s.employerId._id, name: 'Admin', role: 'admin' }
-          : s.employerId,
-    }));
+    const appIds = Array.from(
+      new Set(sessions.map((s) => s.applicationId && String(s.applicationId)).filter(Boolean))
+    );
+    const shiftIds = Array.from(
+      new Set(sessions.map((s) => s.shiftId && String(s.shiftId)).filter(Boolean))
+    );
+    const [appDocs, shiftDocs] = await Promise.all([
+      appIds.length ? Application.find({ _id: { $in: appIds } }).select('shiftHandshake').lean() : [],
+      shiftIds.length ? UrgentShift.find({ _id: { $in: shiftIds } }).select('shiftHandshake').lean() : [],
+    ]);
+    const appHsMap = new Map(appDocs.map((a) => [String(a._id), a.shiftHandshake]));
+    const shiftHsMap = new Map(shiftDocs.map((sh) => [String(sh._id), sh.shiftHandshake]));
+
+    const sanitized = sessions.map((s) => {
+      const hs = s.applicationId
+        ? appHsMap.get(String(s.applicationId))
+        : s.shiftId
+          ? shiftHsMap.get(String(s.shiftId))
+          : null;
+      return {
+        ...s,
+        attendanceProof: hs ? serializeShiftHandshake(hs, 'admin') : null,
+        employerId:
+          s.employerId?.role === 'admin'
+            ? { _id: s.employerId._id, name: 'Admin', role: 'admin' }
+            : s.employerId,
+      };
+    });
 
     res.status(200).json({
       success: true,

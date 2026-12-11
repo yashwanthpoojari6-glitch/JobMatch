@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Application = require('../models/Application');
 const JobPost = require('../models/JobPost');
 const User = require('../models/User');
+const PerformanceReview = require('../models/PerformanceReview');
 const { computePerformanceScorecard } = require('../utils/scorecardEngine');
 const { uploadBufferToCloudinary } = require('../utils/cloudinary');
 const { createAndEmitNotification } = require('../utils/notificationHelpers');
@@ -11,6 +12,28 @@ const {
 } = require('../utils/safetyHelpers');
 const { getPublicGender } = require('../utils/tradeCategories');
 const { awardLoyaltyPoints } = require('../utils/loyaltyHelpers');
+const {
+  createInitialShiftHandshake,
+  ensureHandshakePins,
+  serializeShiftHandshake,
+} = require('../utils/handshakeHelpers');
+const {
+  INTERVIEW_MODES,
+  sanitizeHttpsUrl,
+  resolveCertificateEmployerName,
+  ensureApplicationCertificate,
+  deriveEffectivePipelineStage,
+} = require('../utils/certificateHelpers');
+
+function sanitizeAppForViewer(appDoc, viewerRole = 'worker') {
+  if (!appDoc) return appDoc;
+  const obj = typeof appDoc.toObject === 'function' ? appDoc.toObject() : { ...appDoc };
+  return {
+    ...obj,
+    pipelineStage: deriveEffectivePipelineStage(obj),
+    shiftHandshake: serializeShiftHandshake(obj.shiftHandshake, viewerRole, obj.status),
+  };
+}
 
 const VALID_PAY_UNITS = new Set(['per_day', 'per_hour', 'per_shift', 'per_month', 'fixed']);
 const PAY_UNIT_SHORT = {
@@ -401,7 +424,7 @@ const applyForJob = async (req, res) => {
       message: useCustomOffer
         ? 'Application & custom offer sent to employer.'
         : 'Application submitted successfully.',
-      data: application,
+      data: sanitizeAppForViewer(application, 'worker'),
     });
   } catch (error) {
     if (error.code === 11000) {
@@ -468,8 +491,34 @@ const getEmployerApplications = async (req, res) => {
       appsByWorker[k].push(ca);
     }
 
+    const lazyBackfills = [];
     const enrichedApplications = applications.map((app) => {
-      if (!app.worker) return app;
+      let effectiveHandshake = app.shiftHandshake;
+      if (app.status === 'accepted') {
+        const ensured = ensureHandshakePins(app.shiftHandshake);
+        if (ensured.changed) {
+          effectiveHandshake = ensured.handshake;
+          lazyBackfills.push(
+            Application.updateOne(
+              { _id: app._id },
+              { $set: { shiftHandshake: ensured.handshake } }
+            ).catch(() => null)
+          );
+        }
+      }
+      const serializedHandshake = serializeShiftHandshake(
+        effectiveHandshake,
+        'employer',
+        app.status
+      );
+
+      if (!app.worker) {
+        return {
+          ...app,
+          pipelineStage: deriveEffectivePipelineStage(app),
+          shiftHandshake: serializedHandshake,
+        };
+      }
       const sc = computePerformanceScorecard(
         app.worker,
         appsByWorker[String(app.worker._id)] || []
@@ -479,9 +528,11 @@ const getEmployerApplications = async (req, res) => {
       return {
         ...app,
         status: app.status === 'cancelled_safety' ? 'cancelled' : app.status,
+        pipelineStage: deriveEffectivePipelineStage(app),
         safetyCancelled: undefined,
         safetyCancelReason: undefined,
         safetyCancelledAt: undefined,
+        shiftHandshake: serializedHandshake,
         ...(app.pairWork
           ? { pairWork: { ...app.pairWork, partnerUserId: safePartnerUser } }
           : {}),
@@ -495,6 +546,10 @@ const getEmployerApplications = async (req, res) => {
         },
       };
     });
+
+    if (lazyBackfills.length > 0) {
+      await Promise.all(lazyBackfills);
+    }
 
     res.status(200).json({
       success: true,
@@ -553,6 +608,12 @@ const updateApplicationStatus = async (req, res) => {
     }
 
     application.status = status;
+    if (status === 'accepted') {
+      application.pipelineStage = 'hired';
+      application.shiftHandshake = createInitialShiftHandshake();
+    } else if (status === 'rejected') {
+      application.pipelineStage = 'rejected';
+    }
     await application.save();
 
     // ── Multi-Worker Headcount & Auto-Close Logic ─────────────────────────────
@@ -590,7 +651,7 @@ const updateApplicationStatus = async (req, res) => {
     res.status(200).json({
       success: true,
       message,
-      data: application,
+      data: sanitizeAppForViewer(application, 'employer'),
       autoClosed,
     });
   } catch (error) {
@@ -657,6 +718,8 @@ const getWorkerApplications = async (req, res) => {
         : app.employer;
       return {
         ...app,
+        pipelineStage: deriveEffectivePipelineStage(app),
+        shiftHandshake: serializeShiftHandshake(app.shiftHandshake, 'worker', app.status),
         employer: sanitizedEmployer,
         job: maskedJob,
       };
@@ -702,7 +765,12 @@ const completeShiftApplication = async (req, res) => {
     }
 
     application.status = 'completed';
+    application.pipelineStage = 'completed';
     application.completedAt = new Date();
+    const certRes = ensureApplicationCertificate(application, job, req.user);
+    if (certRes.changed) {
+      application.certificate = certRes.certificate;
+    }
     await application.save();
 
     // Atomically increment completedShiftsCount on both worker and employer and award loyalty points
@@ -723,11 +791,12 @@ const completeShiftApplication = async (req, res) => {
       }),
     ]);
 
+    const safeCompletedApp = sanitizeAppForViewer(application, 'employer');
     res.status(200).json({
       success: true,
       message: 'Shift marked as completed! Both sides can now leave a verified rating.',
-      application,
-      data: application,
+      application: safeCompletedApp,
+      data: safeCompletedApp,
     });
   } catch (error) {
     console.error('completeShiftApplication Error:', error);
@@ -814,7 +883,7 @@ const rateWorkerForShift = async (req, res) => {
     res.status(200).json({
       success: true,
       message: 'Worker rating submitted!',
-      application,
+      application: sanitizeAppForViewer(application, 'employer'),
       workerStats: { averageRating, totalRatings },
     });
   } catch (error) {
@@ -894,7 +963,7 @@ const rateEmployerForShift = async (req, res) => {
     res.status(200).json({
       success: true,
       message: 'Employer rating submitted!',
-      application,
+      application: sanitizeAppForViewer(application, 'worker'),
       employerStats: { timelyPaymentAvg, safeSiteAvg, averageRating, totalRatings },
     });
   } catch (error) {
@@ -973,6 +1042,8 @@ const updateApplicantOffer = async (req, res) => {
       neg.negotiationStatus = 'accepted';
       neg.lastUpdatedBy = 'applicant';
       application.status = 'accepted';
+      application.pipelineStage = 'hired';
+      application.shiftHandshake = createInitialShiftHandshake();
 
       appendOfferHistory(neg, {
         actorRole: 'applicant',
@@ -997,12 +1068,28 @@ const updateApplicantOffer = async (req, res) => {
         referenceId: application._id,
       }).catch((err) => console.error('Offer accepted notification error:', err));
 
+      const io = req.app.get('io');
+      if (io) {
+        io.to(`user:${String(application.employer)}`).emit('shift_handshake_updated', {
+          type: 'pins_ready',
+          applicationId: String(application._id),
+          shiftId: null,
+          jobTitle,
+          workerName: actorName,
+          handshake: serializeShiftHandshake(
+            application.shiftHandshake,
+            'employer',
+            application.status
+          ),
+        });
+      }
+
       return res.status(200).json({
         success: true,
         message: claimed.autoClosed
           ? 'Counter-offer accepted! Shift filled and automatically closed.'
           : 'Counter-offer accepted and terms locked!',
-        data: application,
+        data: sanitizeAppForViewer(application, 'worker'),
         autoClosed: claimed.autoClosed,
       });
     }
@@ -1049,7 +1136,7 @@ const updateApplicantOffer = async (req, res) => {
       return res.status(200).json({
         success: true,
         message: 'Counter-offer declined.',
-        data: application,
+        data: sanitizeAppForViewer(application, 'worker'),
       });
     }
 
@@ -1113,7 +1200,7 @@ const updateApplicantOffer = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: hadOffer ? 'Your offer has been updated.' : 'Custom offer sent to employer.',
-      data: application,
+      data: sanitizeAppForViewer(application, 'worker'),
     });
   } catch (error) {
     if (error.name === 'ValidationError') {
@@ -1197,6 +1284,8 @@ const decideApplicationOffer = async (req, res) => {
       neg.lastUpdatedBy = 'employer';
       neg.declineReason = '';
       application.status = 'accepted';
+      application.pipelineStage = 'hired';
+      application.shiftHandshake = createInitialShiftHandshake();
 
       appendOfferHistory(neg, {
         actorRole: 'employer',
@@ -1226,7 +1315,7 @@ const decideApplicationOffer = async (req, res) => {
         message: claimed.autoClosed
           ? `Offer accepted & terms locked! Headcount filled (${claimed.job.hiredCount}/${claimed.job.workersNeeded || 1}) — job closed.`
           : `Offer accepted & terms locked (${claimed.job.hiredCount}/${claimed.job.workersNeeded || 1} hired).`,
-        data: application,
+        data: sanitizeAppForViewer(application, 'employer'),
         autoClosed: claimed.autoClosed,
       });
     }
@@ -1279,7 +1368,7 @@ const decideApplicationOffer = async (req, res) => {
       return res.status(200).json({
         success: true,
         message: 'Counter-offer sent to applicant.',
-        data: application,
+        data: sanitizeAppForViewer(application, 'employer'),
       });
     }
 
@@ -1294,6 +1383,7 @@ const decideApplicationOffer = async (req, res) => {
     neg.declineReason = reason;
     if (req.body?.rejectApplication === true) {
       application.status = 'rejected';
+      application.pipelineStage = 'rejected';
     }
 
     appendOfferHistory(neg, {
@@ -1321,7 +1411,7 @@ const decideApplicationOffer = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: 'Custom offer declined.',
-      data: application,
+      data: sanitizeAppForViewer(application, 'employer'),
     });
   } catch (error) {
     if (error.name === 'ValidationError') {
@@ -1330,6 +1420,336 @@ const decideApplicationOffer = async (req, res) => {
     }
     console.error('decideApplicationOffer Error:', error);
     res.status(500).json({ success: false, message: 'Server error processing offer decision.' });
+  }
+};
+
+// =============================================================================
+// @desc    Employer updates hiring pipeline stage / schedules interview
+// @route   PATCH /api/applications/:id/pipeline
+// @access  Private — Employer only (application owner)
+// =============================================================================
+const updateApplicationPipeline = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid application ID.' });
+    }
+
+    const allowedStages = [
+      'shortlisted',
+      'interview_scheduled',
+      'offer_sent',
+      'hired',
+      'completed',
+      'rejected',
+    ];
+    const stage = typeof req.body?.stage === 'string' ? req.body.stage.trim() : '';
+    if (!allowedStages.includes(stage)) {
+      return res.status(400).json({
+        success: false,
+        message: `stage must be one of: ${allowedStages.join(', ')}.`,
+      });
+    }
+
+    const application = await Application.findById(id);
+    if (!application) {
+      return res.status(404).json({ success: false, message: 'Application not found.' });
+    }
+    if (String(application.employer) !== String(req.user._id)) {
+      return res.status(403).json({
+        success: false,
+        message: 'You are not authorized to update this application pipeline.',
+      });
+    }
+    if (application.status === 'cancelled_safety') {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot update pipeline for a safety-cancelled shift.',
+      });
+    }
+
+    const job = await JobPost.findById(application.job);
+    if (!job) {
+      return res.status(404).json({ success: false, message: 'Associated job not found.' });
+    }
+
+    const jobTitle = job.title || job.requiredSkill || 'Role';
+    const empName = req.user.employerProfile?.companyName || req.user.name || 'Employer';
+    let notifText = '';
+
+    if (stage === 'shortlisted') {
+      if (application.status === 'rejected' || application.status === 'completed') {
+        return res.status(400).json({
+          success: false,
+          message: `Cannot shortlist an application already marked '${application.status}'.`,
+        });
+      }
+      application.pipelineStage = 'shortlisted';
+      notifText = `${empName} shortlisted your application for "${jobTitle}".`;
+    } else if (stage === 'interview_scheduled') {
+      if (application.status === 'rejected' || application.status === 'completed') {
+        return res.status(400).json({
+          success: false,
+          message: `Cannot schedule an interview for an application already marked '${application.status}'.`,
+        });
+      }
+      const rawDate = req.body?.scheduledAt;
+      const parsedDate = rawDate ? new Date(rawDate) : null;
+      if (!parsedDate || Number.isNaN(parsedDate.getTime())) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please provide a valid interview date and time.',
+        });
+      }
+      const mode = INTERVIEW_MODES.includes(req.body?.mode) ? req.body.mode : 'online';
+      const sanitizedLink = sanitizeHttpsUrl(req.body?.meetingLink || '');
+      if (!sanitizedLink.ok) {
+        return res.status(400).json({ success: false, message: sanitizedLink.error });
+      }
+      const notes =
+        typeof req.body?.notes === 'string' ? req.body.notes.trim().slice(0, 500) : '';
+
+      application.interviewDetails = {
+        scheduledAt: parsedDate,
+        mode,
+        meetingLink: sanitizedLink.value,
+        notes,
+      };
+      application.pipelineStage = 'interview_scheduled';
+      notifText = `${empName} scheduled a ${mode.replace('_', ' ')} interview for "${jobTitle}".`;
+    } else if (stage === 'offer_sent') {
+      if (application.status === 'rejected' || application.status === 'completed') {
+        return res.status(400).json({
+          success: false,
+          message: `Cannot send offer for an application already marked '${application.status}'.`,
+        });
+      }
+      application.pipelineStage = 'offer_sent';
+      notifText = `${empName} moved your application for "${jobTitle}" to the Offer stage!`;
+    } else if (stage === 'hired') {
+      if (application.status === 'rejected' || application.status === 'completed') {
+        return res.status(400).json({
+          success: false,
+          message: `Cannot hire an application already marked '${application.status}'.`,
+        });
+      }
+      if (application.status !== 'accepted') {
+        const claimed = await claimShiftSlotAtomically(
+          job._id,
+          Boolean(application.pairWork?.isPairApplication)
+        );
+        if (!claimed.ok) {
+          return res.status(409).json({
+            success: false,
+            message: 'All worker spots for this shift are already filled or closed.',
+          });
+        }
+        application.status = 'accepted';
+        if (!application.shiftHandshake?.startPin) {
+          application.shiftHandshake = createInitialShiftHandshake();
+        }
+      }
+      application.pipelineStage = 'hired';
+      notifText = `${empName} confirmed your hire for "${jobTitle}"!`;
+    } else if (stage === 'completed') {
+      if (application.status !== 'accepted' && application.status !== 'completed') {
+        return res.status(400).json({
+          success: false,
+          message: 'Only accepted applications can be marked completed.',
+        });
+      }
+      const wasAccepted = application.status === 'accepted';
+      application.status = 'completed';
+      application.pipelineStage = 'completed';
+      if (!application.completedAt) application.completedAt = new Date();
+      const certRes = ensureApplicationCertificate(application, job, req.user);
+      if (certRes.changed) {
+        application.certificate = certRes.certificate;
+      }
+      if (wasAccepted) {
+        await Promise.all([
+          User.updateOne(
+            { _id: application.worker },
+            { $inc: { 'workerProfile.completedShiftsCount': 1 } }
+          ),
+          User.updateOne(
+            { _id: application.employer },
+            { $inc: { 'employerProfile.completedShiftsCount': 1 } }
+          ),
+          awardLoyaltyPoints({
+            userId: application.worker,
+            points: 40,
+            reason: `Completed shift: ${jobTitle}`,
+            eventKey: `shift_complete:${application._id}`,
+          }),
+          awardLoyaltyPoints({
+            userId: application.employer,
+            points: 25,
+            reason: `Completed hiring shift: ${jobTitle}`,
+            eventKey: `shift_complete:${application._id}`,
+          }),
+        ]);
+      }
+      notifText = `${empName} marked "${jobTitle}" completed — your certificate is ready!`;
+    } else if (stage === 'rejected') {
+      if (application.status === 'completed') {
+        return res.status(400).json({
+          success: false,
+          message: 'Completed applications cannot be rejected.',
+        });
+      }
+      application.status = 'rejected';
+      application.pipelineStage = 'rejected';
+      notifText = `Update on your application for "${jobTitle}".`;
+    }
+
+    await application.save();
+
+    const io = req.app.get('io');
+    if (notifText) {
+      await createAndEmitNotification({
+        io,
+        recipientId: application.worker,
+        senderUser: req.user,
+        type: 'pipeline_update',
+        message: notifText.slice(0, 300),
+        referenceId: String(application._id),
+      }).catch(() => null);
+    }
+
+    const workerSafe = sanitizeAppForViewer(application, 'worker');
+    if (io) {
+      io.to(`user:${String(application.worker)}`).emit('application_pipeline_updated', {
+        applicationId: String(application._id),
+        pipelineStage: workerSafe.pipelineStage,
+        status: workerSafe.status,
+        interviewDetails: workerSafe.interviewDetails || null,
+        certificate: workerSafe.certificate || null,
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: `Pipeline updated to '${stage.replace('_', ' ')}'.`,
+      data: sanitizeAppForViewer(application, 'employer'),
+    });
+  } catch (error) {
+    console.error('updateApplicationPipeline Error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error updating application pipeline.',
+    });
+  }
+};
+
+// =============================================================================
+// @desc    Get structured completion certificate metadata for a completed application
+// @route   GET /api/applications/:id/certificate
+// @access  Private — Assigned worker/student, owning employer, or Admin
+// =============================================================================
+const getApplicationCertificate = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid application ID.' });
+    }
+
+    const application = await Application.findById(id)
+      .populate('worker', 'name role city locationLabel')
+      .populate('employer', 'name role employerProfile.companyName')
+      .populate('job', 'title requiredSkill categoryGroup workMode workFormat city locationLabel');
+
+    if (!application) {
+      return res.status(404).json({ success: false, message: 'Application not found.' });
+    }
+
+    const viewerId = String(req.user._id);
+    const workerId = String(application.worker?._id || application.worker);
+    const employerId = String(application.employer?._id || application.employer);
+    const isAllowed =
+      req.user.role === 'admin' || viewerId === workerId || viewerId === employerId;
+
+    if (!isAllowed) {
+      return res.status(403).json({
+        success: false,
+        message: 'Not authorized to view this completion certificate.',
+      });
+    }
+
+    const isCompleted =
+      application.status === 'completed' ||
+      application.pipelineStage === 'completed' ||
+      Boolean(application.shiftHandshake?.endPinVerifiedAt);
+
+    if (!isCompleted) {
+      return res.status(400).json({
+        success: false,
+        message: 'Completion certificate is available once the shift or role is completed.',
+      });
+    }
+
+    const certRes = ensureApplicationCertificate(
+      application,
+      application.job,
+      application.employer
+    );
+    if (certRes.changed) {
+      application.certificate = certRes.certificate;
+      if (application.pipelineStage !== 'completed') {
+        application.pipelineStage = 'completed';
+      }
+      await application.save();
+    }
+
+    const perfReview = await PerformanceReview.findOne({
+      applicationId: application._id,
+      revieweeId: application.worker?._id || application.worker,
+    })
+      .select('rating comment')
+      .lean();
+
+    const ratingVal =
+      typeof perfReview?.rating === 'number'
+        ? perfReview.rating
+        : typeof application.employerRating?.overall === 'number'
+          ? application.employerRating.overall
+          : null;
+
+    const pinVerifiedAttendance = Boolean(
+      application.shiftHandshake?.startPinVerifiedAt &&
+        application.shiftHandshake?.endPinVerifiedAt
+    );
+
+    const safeEmployerName = resolveCertificateEmployerName(application.employer);
+    const jobDoc = application.job || {};
+    const workerDoc = application.worker || {};
+
+    return res.status(200).json({
+      success: true,
+      certificate: {
+        certificateId: application.certificate.certificateId,
+        issuedAt: application.certificate.issuedAt || application.completedAt || application.updatedAt,
+        candidateName: workerDoc.name || 'JobMatch Member',
+        candidateRole: workerDoc.role || 'worker',
+        roleTitle:
+          application.certificate.roleTitle || jobDoc.title || jobDoc.requiredSkill || 'Confirmed Role',
+        category: jobDoc.categoryGroup || 'other',
+        workMode: jobDoc.workMode || 'on_site',
+        workFormat: jobDoc.workFormat || 'one_time',
+        employerName: safeEmployerName,
+        city: jobDoc.city || jobDoc.locationLabel || workerDoc.city || '',
+        pinVerifiedAttendance,
+        startPinVerifiedAt: application.shiftHandshake?.startPinVerifiedAt || null,
+        endPinVerifiedAt: application.shiftHandshake?.endPinVerifiedAt || null,
+        rating: ratingVal,
+      },
+    });
+  } catch (error) {
+    console.error('getApplicationCertificate Error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error loading completion certificate.',
+    });
   }
 };
 
@@ -1343,4 +1763,6 @@ module.exports = {
   completeShiftApplication,
   rateWorkerForShift,
   rateEmployerForShift,
+  updateApplicationPipeline,
+  getApplicationCertificate,
 };

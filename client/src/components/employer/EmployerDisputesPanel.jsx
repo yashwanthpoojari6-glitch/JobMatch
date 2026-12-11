@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import SubmitPaymentProofModal from '../SubmitPaymentProofModal';
 import EmptyState from '../EmptyState';
+import AttendanceProofBadge from '../AttendanceProofBadge';
 import { AlertTriangle, CheckCircle2, Clock, Receipt } from 'lucide-react';
 
 const STATUS_BADGES = {
@@ -83,6 +84,7 @@ export default function EmployerDisputesPanel({ disputes = [], onUpdated, onNoti
                   {d.workerNote && (
                     <p className="text-[11px] text-slate-500 italic">“{d.workerNote}”</p>
                   )}
+                  <AttendanceProofBadge attendanceProof={d.attendanceProof} className="mt-1" />
                 </div>
 
                 {canSubmitProof && (

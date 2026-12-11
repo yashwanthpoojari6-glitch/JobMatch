@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { resolveMediaUrl, handleMediaImgError } from '../utils/mediaUrl';
 import EmptyState from './EmptyState';
+import AttendanceProofBadge from './AttendanceProofBadge';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -95,6 +96,8 @@ export default function MyWageDisputesPanel({ disputes = [] }) {
                 {d.workerNote && (
                   <p className="text-[11px] text-slate-500 italic break-words">“{d.workerNote}”</p>
                 )}
+
+                <AttendanceProofBadge attendanceProof={d.attendanceProof} />
 
                 {hasProof ? (
                   <div className="rounded-lg border border-amber-200/80 bg-white p-2.5 space-y-1 text-[11px] text-slate-700">

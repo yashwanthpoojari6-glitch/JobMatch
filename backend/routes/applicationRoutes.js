@@ -7,6 +7,8 @@ const {
   updateApplicationStatus,
   updateApplicantOffer,
   decideApplicationOffer,
+  updateApplicationPipeline,
+  getApplicationCertificate,
 } = require('../controllers/applicationController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 const { handleApplicationUpload } = require('../middleware/uploadMiddleware');
@@ -29,6 +31,12 @@ router.patch('/:id/offer', protect, authorize('worker', 'student'), updateApplic
 
 // PATCH /api/applications/:id/offer-decision — Employer accepts, counters, or declines an offer
 router.patch('/:id/offer-decision', protect, authorize('employer'), decideApplicationOffer);
+
+// PATCH /api/applications/:id/pipeline       — Employer updates hiring pipeline stage / interview
+router.patch('/:id/pipeline', protect, authorize('employer'), updateApplicationPipeline);
+
+// GET   /api/applications/:id/certificate    — View completion certificate metadata
+router.get('/:id/certificate', protect, getApplicationCertificate);
 
 module.exports = router;
 

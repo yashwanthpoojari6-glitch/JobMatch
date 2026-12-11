@@ -245,6 +245,29 @@ const handleVoiceIntroUpload = wrapSingleMulter(
   'audio',
   'Voice intro audio exceeds the 5 MB maximum file size limit.'
 );
+const DOC_OR_IMAGE_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+]);
+
+function docOrImageFileFilter(req, file, cb) {
+  const mime = String(file.mimetype || '').toLowerCase();
+  if (DOC_OR_IMAGE_MIME_TYPES.has(mime)) {
+    return cb(null, true);
+  }
+  const err = new Error('Only PDF, JPG, PNG, or WEBP files are allowed.');
+  err.statusCode = 400;
+  return cb(err, false);
+}
+
+const docOrImageUpload = multer({
+  storage: memoryStorage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: docOrImageFileFilter,
+});
+
 const handleVoiceNoteUpload = wrapSingleMulter(
   voiceNoteUpload,
   'voiceNote',
@@ -263,6 +286,12 @@ const handleApplicationUpload = wrapFieldsMulter(
   ],
   'Attachment exceeds the 5 MB maximum file size limit.'
 );
+const handleDocumentOrImageUpload = (fieldName = 'file') =>
+  wrapSingleMulter(
+    docOrImageUpload,
+    fieldName,
+    'Uploaded file exceeds the 5 MB maximum file size limit.'
+  );
 
 module.exports = {
   upload,
@@ -283,4 +312,5 @@ module.exports = {
   handleVoiceNoteUpload,
   handleResumeUpload,
   handleApplicationUpload,
+  handleDocumentOrImageUpload,
 };

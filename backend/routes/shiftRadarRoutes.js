@@ -4,6 +4,8 @@ const router = express.Router();
 const { protect, authorize } = require('../middleware/authMiddleware');
 const User = require('../models/User');
 const UrgentShift = require('../models/UrgentShift');
+const JobPost = require('../models/JobPost');
+const { computeJobMatchForUser, computeCandidateMatchForEmployer } = require('../utils/matchScore');
 const { serializeUser } = require('../utils/profileHelpers');
 const {
   haversineDistanceKm,
@@ -29,6 +31,11 @@ const {
   getPublicGender,
 } = require('../utils/tradeCategories');
 const { maskJobAddressForViewer } = require('../utils/safetyHelpers');
+const {
+  createInitialShiftHandshake,
+  ensureHandshakePins,
+  serializeShiftHandshake,
+} = require('../utils/handshakeHelpers');
 
 function hasValidCoordinates(lng, lat) {
   const numLng = Number(lng);
@@ -201,7 +208,10 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
       workFormat,
       preferredShiftTime,
       gender,
+      sort,
+      sortBy,
     } = req.query;
+    const isBestMatchSort = sort === 'best_match' || sortBy === 'best_match';
     const useGeo = hasValidCoordinates(lng, lat);
     const maxRadiusKm = Math.min(50, Math.max(1, parseFloat(radiusKm) || 10));
 
@@ -298,7 +308,16 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
       query = query.sort({ lastAvailableAt: -1, 'workerProfile.availabilityUpdatedAt': -1 });
     }
 
-    const rawWorkers = await query.limit(60).lean();
+    const [rawWorkers, employerOpenJobs] = await Promise.all([
+      query.limit(60).lean(),
+      req.user.role === 'employer'
+        ? JobPost.find({ employer: req.user._id, status: 'open', flagged: false })
+            .select('title requiredSkill categoryGroup workFormat workMode comfortPreference location city')
+            .sort({ createdAt: -1 })
+            .limit(10)
+            .lean()
+        : [],
+    ]);
     const originCoords = useGeo ? [parseFloat(lng), parseFloat(lat)] : null;
 
     const data = rawWorkers.map((w) => {
@@ -337,6 +356,7 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
           voiceIntroDuration: 0,
           localTrades: [],
           performanceStats: { avgRating: 0, reviewCount: 0 },
+          matchMeta: null,
         };
       }
 
@@ -352,7 +372,7 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
 
       const effectiveRc = getEffectiveRateCard(wp, w);
 
-      return {
+      const baseWorker = {
         _id: w._id,
         name: w.name,
         role: w.role || 'worker',
@@ -394,7 +414,19 @@ router.get('/nearby-workers', protect, authorize('employer', 'admin'), async (re
         loyaltyPoints: Number(w.loyaltyPoints || 0),
         hasEShramCard: Boolean(w.hasEShramCard),
       };
+
+      return {
+        ...baseWorker,
+        matchMeta:
+          req.user.role === 'employer'
+            ? computeCandidateMatchForEmployer(baseWorker, req.user, employerOpenJobs)
+            : null,
+      };
     });
+
+    if (isBestMatchSort) {
+      data.sort((a, b) => (b.matchMeta?.score ?? -1) - (a.matchMeta?.score ?? -1));
+    }
 
     return res.status(200).json({
       success: true,
@@ -561,9 +593,10 @@ router.post('/urgent-shift/:shiftId/accept', protect, authorize('worker'), async
       return res.status(400).json({ success: false, message: 'Invalid shift ID.' });
     }
 
+    const initialHandshake = createInitialShiftHandshake();
     const updatedShift = await UrgentShift.findOneAndUpdate(
       { _id: shiftId, status: 'open' },
-      { $set: { status: 'accepted', acceptedBy: req.user._id } },
+      { $set: { status: 'accepted', acceptedBy: req.user._id, shiftHandshake: initialHandshake } },
       { new: true }
     );
 
@@ -597,6 +630,11 @@ router.post('/urgent-shift/:shiftId/accept', protect, authorize('worker'), async
         city: updatedShift.city,
         pincode: updatedShift.pincode,
         acceptedAt: new Date().toISOString(),
+        shiftHandshake: serializeShiftHandshake(
+          updatedShift.shiftHandshake,
+          'employer',
+          updatedShift.status
+        ),
         worker: {
           _id: req.user._id,
           name: req.user.name,
@@ -611,6 +649,11 @@ router.post('/urgent-shift/:shiftId/accept', protect, authorize('worker'), async
     }
 
     const unlockedShift = maskJobAddressForViewer(updatedShift, req.user, true);
+    unlockedShift.shiftHandshake = serializeShiftHandshake(
+      updatedShift.shiftHandshake,
+      'worker',
+      updatedShift.status
+    );
 
     return res.status(200).json({
       success: true,
@@ -642,7 +685,10 @@ router.get('/active-shifts', protect, authorize('worker'), async (req, res) => {
       pairFriendly,
       workMode,
       careerRestartFriendly,
+      sort,
+      sortBy,
     } = req.query;
+    const isBestMatchSort = sort === 'best_match' || sortBy === 'best_match';
 
     const cleanWorkMode =
       workMode === 'wfh_all' || WORK_MODES.includes(workMode) ? workMode : '';
@@ -754,6 +800,24 @@ router.get('/active-shifts', protect, authorize('worker'), async (req, res) => {
         const isRemoteShift = s.workMode === 'remote';
         const distKm = isRemoteShift ? null : haversineDistanceKm(workerCoords, s.location?.coordinates);
         const masked = maskJobAddressForViewer(s, req.user, false);
+        const safeEmployerForMatch = isAdminEmp
+          ? { _id: emp._id, role: 'admin' }
+          : {
+              _id: emp._id,
+              role: emp.role,
+              employerSafetyStats: emp.employerSafetyStats,
+              performanceStats: emp.performanceStats,
+              unpaidDisputeStrikes: emp.unpaidDisputeStrikes,
+              employerProfile: { employerHouseholdType: emp.employerProfile?.employerHouseholdType },
+            };
+        const matchMeta = computeJobMatchForUser(
+          {
+            ...s,
+            employer: safeEmployerForMatch,
+            distance: distKm !== null ? distKm * 1000 : null,
+          },
+          req.user
+        );
         return {
           shiftId: String(s._id),
           title: s.title,
@@ -784,9 +848,14 @@ router.get('/active-shifts', protect, authorize('worker'), async (req, res) => {
               : '',
           employerSafetyStats: isAdminEmp ? null : emp.employerSafetyStats || null,
           contactPhone: isAdminEmp ? '' : (emp.employerProfile?.defaultContactPhone || emp.phone || ''),
+          matchMeta,
           createdAt: s.createdAt,
         };
       });
+
+    if (isBestMatchSort) {
+      normalized.sort((a, b) => (b.matchMeta?.score ?? 0) - (a.matchMeta?.score ?? 0));
+    }
 
     return res.status(200).json({ success: true, shifts: normalized });
   } catch (err) {
@@ -827,6 +896,7 @@ router.get('/my-claimed-shifts', protect, authorize('worker'), async (req, res) 
       }
       return {
         ...masked,
+        shiftHandshake: serializeShiftHandshake(s.shiftHandshake, 'worker', s.status),
         isSafetyCancelledByMe: isCancelledSafely,
       };
     });
@@ -853,7 +923,30 @@ router.get('/my-shifts', protect, authorize('employer', 'admin'), async (req, re
       )
       .lean();
 
-    const data = shifts.map((s) => maskJobAddressForViewer(s, req.user, false));
+    const lazyBackfills = [];
+    const data = shifts.map((s) => {
+      let effectiveHs = s.shiftHandshake;
+      if (s.status === 'accepted') {
+        const ensured = ensureHandshakePins(s.shiftHandshake);
+        if (ensured.changed) {
+          effectiveHs = ensured.handshake;
+          lazyBackfills.push(
+            UrgentShift.updateOne(
+              { _id: s._id },
+              { $set: { shiftHandshake: ensured.handshake } }
+            ).catch(() => null)
+          );
+        }
+      }
+      const masked = maskJobAddressForViewer(s, req.user, false);
+      return {
+        ...masked,
+        shiftHandshake: serializeShiftHandshake(effectiveHs, 'employer', s.status),
+      };
+    });
+    if (lazyBackfills.length > 0) {
+      await Promise.all(lazyBackfills);
+    }
     return res.status(200).json({ success: true, shifts: data });
   } catch (err) {
     console.error('radar my-shifts error:', err);

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import API from '../../api/axios';
 import { resolveMediaUrl } from '../../utils/mediaUrl';
 import EmptyState from '../EmptyState';
+import AttendanceProofBadge from '../AttendanceProofBadge';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -113,6 +114,7 @@ export default function AdminDisputesPanel({ onCountChange, onNotify }) {
                     <p className="text-[11px] text-slate-500">
                       {t('dispute.employerClaimVsProof', 'Worker Claim vs Employer Proof')}
                     </p>
+                    <AttendanceProofBadge attendanceProof={d.attendanceProof} className="mt-1.5" />
                   </div>
                   <span
                     className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${

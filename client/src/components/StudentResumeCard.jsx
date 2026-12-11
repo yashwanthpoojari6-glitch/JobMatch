@@ -2,10 +2,9 @@ import { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import API from '../api/axios';
 import { resolveMediaUrl } from '../utils/mediaUrl';
-import EmptyState from './EmptyState';
+import FileDropzone from './FileDropzone';
 import {
   FileText,
-  Upload,
   ExternalLink,
   RefreshCw,
   Trash2,
@@ -62,9 +61,7 @@ export default function StudentResumeCard({ user, updateUser, onNotify }) {
 
     setUploading(true);
     try {
-      const res = await API.post('/students/resume', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      const res = await API.post('/students/resume', formData);
       if (res.data?.success) {
         if (res.data.user && updateUser) {
           updateUser(res.data.user);
@@ -182,25 +179,20 @@ export default function StudentResumeCard({ user, updateUser, onNotify }) {
       )}
 
       {!resumeUrl ? (
-        <div className="mt-3">
-          {uploading ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 py-10 px-4 text-center">
-              <Loader2 className="h-7 w-7 animate-spin text-emerald-600" />
-              <p className="mt-2.5 text-xs font-semibold text-slate-700">
-                {t('studentEco.uploadingPdf', 'Uploading your PDF resume…')}
-              </p>
-            </div>
-          ) : (
-            <EmptyState
-              icon={FileText}
-              title={t('studentEco.emptyTitle', 'Add your Resume (PDF)')}
-              description={t('studentEco.emptyDesc', 'Upload a 1-page PDF (max 5MB) so employers can review your profile faster.')}
-              actionLabel={t('studentEco.emptyCta', 'Upload PDF Resume')}
-              onAction={() => fileInputRef.current?.click()}
-              compact
-              className="rounded-xl border border-dashed border-slate-200 bg-slate-50/40"
-            />
-          )}
+        <div className="mt-3.5">
+          <FileDropzone
+            accept=".pdf,application/pdf"
+            maxSizeMB={5}
+            uploading={uploading}
+            disabled={removing}
+            onFileSelect={(file) => {
+              if (file) handleUploadFile(file);
+            }}
+            hint={t(
+              'studentEco.emptyDesc',
+              'Upload a 1-page PDF (max 5MB) so employers can review your profile faster.'
+            )}
+          />
         </div>
       ) : (
         <div className="mt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 sm:p-4">
@@ -261,13 +253,6 @@ export default function StudentResumeCard({ user, updateUser, onNotify }) {
             </button>
           </div>
         </div>
-      )}
-
-      {!resumeUrl && !uploading && (
-        <p className="mt-2.5 text-[11px] text-slate-400 flex items-center justify-center gap-1">
-          <Upload className="h-3 w-3" />
-          <span>{t('studentEco.dragDropFooter', 'Supports drag & drop PDF upload • Strictly 5 MB max')}</span>
-        </p>
       )}
     </div>
   );

@@ -4,6 +4,7 @@ const Application = require('../models/Application');
 const { haversineDistanceKm } = require('../utils/workerHelpers');
 const { isPlaceholderLocation } = require('../utils/profileHelpers');
 const { maskJobAddressForViewer } = require('../utils/safetyHelpers');
+const { computeJobMatchForUser } = require('../utils/matchScore');
 const {
   CATEGORY_GROUP_IDS,
   WORK_FORMATS,
@@ -316,6 +317,7 @@ const getNearbyJobs = async (req, res) => {
       skill,
       trade,
       minWage,
+      sort,
       sortBy,
       jobType,
       urgentOnly,
@@ -359,6 +361,7 @@ const getNearbyJobs = async (req, res) => {
     const pageNum = parseInt(req.query.page, 10) || 1;
     const limitNum = parseInt(req.query.limit, 10) || 20;
     const skip = (pageNum - 1) * limitNum;
+    const isBestMatchSort = sort === 'best_match' || sortBy === 'best_match';
 
     const geoQuery = { status: 'open', flagged: false };
     if (jobType && ['local', 'skilled'].includes(jobType)) {
@@ -541,9 +544,11 @@ const getNearbyJobs = async (req, res) => {
     }
 
     // Urgent jobs pinned at top of results
-    if (isRemoteQuery) {
+    if (isRemoteQuery || isBestMatchSort) {
       if (sortBy === 'wage') {
         pipeline.push({ $sort: { isUrgent: -1, dailyWage: -1, createdAt: -1 } });
+      } else if (!isRemoteQuery) {
+        pipeline.push({ $sort: { isUrgent: -1, distance: 1 } });
       } else {
         pipeline.push({ $sort: { isUrgent: -1, createdAt: -1 } });
       }
@@ -586,7 +591,10 @@ const getNearbyJobs = async (req, res) => {
         })
         .filter(Boolean);
       total = filteredRemote.length;
-      rawJobs = filteredRemote.slice(skip, skip + limitNum);
+      rawJobs = isBestMatchSort ? filteredRemote : filteredRemote.slice(skip, skip + limitNum);
+    } else if (isBestMatchSort) {
+      rawJobs = aggResult || [];
+      total = rawJobs.length;
     } else {
       const [result] = aggResult;
       total = result?.metadata?.length > 0 ? result.metadata[0].total : 0;
@@ -658,18 +666,41 @@ const getNearbyJobs = async (req, res) => {
         isAccepted
       );
 
-      return masked;
+      const matchMeta =
+        req.user && ['worker', 'student'].includes(req.user.role)
+          ? computeJobMatchForUser(masked, req.user)
+          : null;
+
+      return {
+        ...masked,
+        matchMeta,
+      };
     });
+
+    let finalData = sanitizedData;
+    if (isBestMatchSort) {
+      finalData = [...sanitizedData].sort((a, b) => {
+        const diff = (b.matchMeta?.score ?? 0) - (a.matchMeta?.score ?? 0);
+        if (diff !== 0) return diff;
+        if (Boolean(b.isUrgent) !== Boolean(a.isUrgent)) return b.isUrgent ? 1 : -1;
+        const dA = typeof a.distance === 'number' ? a.distance : Number.MAX_SAFE_INTEGER;
+        const dB = typeof b.distance === 'number' ? b.distance : Number.MAX_SAFE_INTEGER;
+        if (dA !== dB) return dA - dB;
+        return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+      });
+      total = finalData.length;
+      finalData = finalData.slice(skip, skip + limitNum);
+    }
 
     res.status(200).json({
       success: true,
-      count: sanitizedData.length,
+      count: finalData.length,
       total,
       page: pageNum,
       pages: Math.ceil(total / limitNum),
       maxDistanceKm: maxDistanceMeters / 1000,
       workerCoordinates: [lng, lat],
-      data: sanitizedData,
+      data: finalData,
     });
   } catch (error) {
     console.error('GetNearbyJobs Error:', error);

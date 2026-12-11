@@ -247,7 +247,7 @@ export default function SidebarLayout({
               placeholder={searchPlaceholder}
               onSelectJob={handleGlobalSearchSelectJob}
               onSubmitSearch={handleGlobalSearchSubmit}
-              inputClassName="w-full rounded-lg bg-slate-50 border border-slate-200 py-2 pl-8 pr-7 text-base sm:text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-emerald-600"
+              inputClassName="w-full rounded-lg bg-slate-50 border border-slate-200 py-2 pl-8 pr-16 text-base sm:text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:bg-white focus:border-emerald-600"
             />
 
             <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 text-xs text-slate-700">

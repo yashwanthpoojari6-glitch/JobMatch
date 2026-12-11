@@ -222,6 +222,34 @@ const applicationSchema = new mongoose.Schema(
         default: '',
       },
     },
+    shiftHandshake: {
+      startPin: { type: String, default: '' },
+      endPin: { type: String, default: '' },
+      startPinVerifiedAt: { type: Date, default: null },
+      endPinVerifiedAt: { type: Date, default: null },
+      failedPinAttempts: { type: Number, default: 0, min: 0 },
+    },
+    pipelineStage: {
+      type: String,
+      enum: ['applied', 'shortlisted', 'interview_scheduled', 'offer_sent', 'hired', 'completed', 'rejected'],
+      default: 'applied',
+    },
+    interviewDetails: {
+      scheduledAt: { type: Date, default: null },
+      mode: {
+        type: String,
+        enum: ['online', 'in_person', 'phone'],
+        default: 'online',
+      },
+      meetingLink: { type: String, trim: true, maxlength: 400, default: '' },
+      notes: { type: String, trim: true, maxlength: 500, default: '' },
+    },
+    certificate: {
+      certificateId: { type: String, trim: true, default: '' },
+      issuedAt: { type: Date, default: null },
+      roleTitle: { type: String, trim: true, maxlength: 140, default: '' },
+      employerDisplayName: { type: String, trim: true, maxlength: 140, default: '' },
+    },
     completedAt: {
       type: Date,
       default: null,

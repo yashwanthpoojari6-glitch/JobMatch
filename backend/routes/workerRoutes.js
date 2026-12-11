@@ -42,6 +42,8 @@ const {
 const User = require('../models/User');
 const Application = require('../models/Application');
 const UrgentShift = require('../models/UrgentShift');
+const JobPost = require('../models/JobPost');
+const { computeCandidateMatchForEmployer } = require('../utils/matchScore');
 const { applyBasicFields, serializeUser, cleanStringList } = require('../utils/profileHelpers');
 const {
   stripProtectedPerformanceFields,
@@ -641,7 +643,10 @@ router.get('/nearby', protect, async (req, res) => {
       workFormat,
       preferredShiftTime,
       gender,
+      sort,
+      sortBy,
     } = req.query;
+    const isBestMatchSort = sort === 'best_match' || sortBy === 'best_match';
 
     const filter = {
       role: 'worker',
@@ -748,11 +753,20 @@ router.get('/nearby', protect, async (req, res) => {
       .lean();
 
     const workerIds = rawWorkers.map((w) => w._id);
-    const completedApps = workerIds.length
-      ? await Application.find({ worker: { $in: workerIds }, status: 'completed' })
-          .select('worker status employerRating')
-          .lean()
-      : [];
+    const [completedApps, employerOpenJobs] = await Promise.all([
+      workerIds.length
+        ? Application.find({ worker: { $in: workerIds }, status: 'completed' })
+            .select('worker status employerRating')
+            .lean()
+        : [],
+      req.user.role === 'employer'
+        ? JobPost.find({ employer: req.user._id, status: 'open', flagged: false })
+            .select('title requiredSkill categoryGroup workFormat workMode comfortPreference location city')
+            .sort({ createdAt: -1 })
+            .limit(10)
+            .lean()
+        : [],
+    ]);
     const appsByWorker = {};
     for (const app of completedApps) {
       const k = String(app.worker);
@@ -809,6 +823,7 @@ router.get('/nearby', protect, async (req, res) => {
           performanceScore: null,
           performanceTier: 'Private',
           loyaltyPoints: 0,
+          matchMeta: null,
           createdAt: w.createdAt,
         };
       }
@@ -825,7 +840,7 @@ router.get('/nearby', protect, async (req, res) => {
 
       const effectiveRc = getEffectiveRateCard(wp, w);
 
-      return {
+      const baseWorker = {
         ...w,
         role: w.role || 'worker',
         gender: getPublicGender(w),
@@ -865,17 +880,36 @@ router.get('/nearby', protect, async (req, res) => {
           reviewCount: Number(w.performanceStats?.reviewCount || 0),
         },
       };
+
+      return {
+        ...baseWorker,
+        matchMeta:
+          req.user.role === 'employer'
+            ? computeCandidateMatchForEmployer(baseWorker, req.user, employerOpenJobs)
+            : null,
+      };
     });
 
-    workers.sort((a, b) => {
-      if (b.isAvailableNow !== a.isAvailableNow) return b.isAvailableNow ? 1 : -1;
-      const relB = typeof b.reliabilityScore === 'number' ? b.reliabilityScore : -1;
-      const relA = typeof a.reliabilityScore === 'number' ? a.reliabilityScore : -1;
-      if (relB !== relA) return relB - relA;
-      const tA = new Date(a.workerProfile?.availabilityUpdatedAt || a.createdAt || 0).getTime();
-      const tB = new Date(b.workerProfile?.availabilityUpdatedAt || b.createdAt || 0).getTime();
-      return tB - tA;
-    });
+    if (isBestMatchSort) {
+      workers.sort((a, b) => {
+        const diff = (b.matchMeta?.score ?? -1) - (a.matchMeta?.score ?? -1);
+        if (diff !== 0) return diff;
+        if (b.isAvailableNow !== a.isAvailableNow) return b.isAvailableNow ? 1 : -1;
+        const relB = typeof b.reliabilityScore === 'number' ? b.reliabilityScore : -1;
+        const relA = typeof a.reliabilityScore === 'number' ? a.reliabilityScore : -1;
+        return relB - relA;
+      });
+    } else {
+      workers.sort((a, b) => {
+        if (b.isAvailableNow !== a.isAvailableNow) return b.isAvailableNow ? 1 : -1;
+        const relB = typeof b.reliabilityScore === 'number' ? b.reliabilityScore : -1;
+        const relA = typeof a.reliabilityScore === 'number' ? a.reliabilityScore : -1;
+        if (relB !== relA) return relB - relA;
+        const tA = new Date(a.workerProfile?.availabilityUpdatedAt || a.createdAt || 0).getTime();
+        const tB = new Date(b.workerProfile?.availabilityUpdatedAt || b.createdAt || 0).getTime();
+        return tB - tA;
+      });
+    }
 
     res.status(200).json({
       success: true,
@@ -997,7 +1031,8 @@ router.get('/public/:id', async (req, res) => {
 // =============================================================================
 router.get('/available-today', protect, authorize('employer', 'admin'), async (req, res) => {
   try {
-    const { trade, skill, track, lat, lng, radiusKm, limit } = req.query;
+    const { trade, skill, track, lat, lng, radiusKm, limit, sort, sortBy } = req.query;
+    const isBestMatchSort = sort === 'best_match' || sortBy === 'best_match';
 
     const filter = {
       role: 'worker',
@@ -1043,11 +1078,20 @@ router.get('/available-today', protect, authorize('employer', 'admin'), async (r
 
     // Batch-fetch completed applications for accurate server-verified scorecards
     const workerIds = rawWorkers.map((w) => w._id);
-    const completedApps = workerIds.length
-      ? await Application.find({ worker: { $in: workerIds }, status: 'completed' })
-          .select('worker status employerRating')
-          .lean()
-      : [];
+    const [completedApps, employerOpenJobs] = await Promise.all([
+      workerIds.length
+        ? Application.find({ worker: { $in: workerIds }, status: 'completed' })
+            .select('worker status employerRating')
+            .lean()
+        : [],
+      req.user.role === 'employer'
+        ? JobPost.find({ employer: req.user._id, status: 'open', flagged: false })
+            .select('title requiredSkill categoryGroup workFormat workMode comfortPreference location city')
+            .sort({ createdAt: -1 })
+            .limit(10)
+            .lean()
+        : [],
+    ]);
     const appsByWorker = {};
     for (const app of completedApps) {
       const k = String(app.worker);
@@ -1062,7 +1106,7 @@ router.get('/available-today', protect, authorize('employer', 'admin'), async (r
       const canWhatsApp = !isPrivate && prefs.allowDirectWhatsApp !== false;
       const canEmail = Boolean(w.email) && !isPrivate && prefs.allowDirectEmail !== false;
       const sc = computePerformanceScorecard(w, appsByWorker[String(w._id)] || []);
-      return {
+      const baseWorker = {
         ...w,
         phone: canWhatsApp ? w.phone : null,
         email: canEmail ? w.email : '',
@@ -1076,7 +1120,18 @@ router.get('/available-today', protect, authorize('employer', 'admin'), async (r
           reviewCount: Number(w.performanceStats?.reviewCount || 0),
         },
       };
+      return {
+        ...baseWorker,
+        matchMeta:
+          req.user.role === 'employer'
+            ? computeCandidateMatchForEmployer(baseWorker, req.user, employerOpenJobs)
+            : null,
+      };
     });
+
+    if (isBestMatchSort) {
+      workers.sort((a, b) => (b.matchMeta?.score ?? -1) - (a.matchMeta?.score ?? -1));
+    }
 
     res.status(200).json({
       success: true,

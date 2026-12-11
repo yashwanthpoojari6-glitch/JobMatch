@@ -39,6 +39,9 @@ import SosEmergencyModal from '../components/SosEmergencyModal';
 import SafetyCancelModal from '../components/SafetyCancelModal';
 import PaymentDisputeModal from '../components/PaymentDisputeModal';
 import PerformanceRatingModal from '../components/PerformanceRatingModal';
+import ApplicationPipelineStepper from '../components/ApplicationPipelineStepper';
+import CertificateModal from '../components/CertificateModal';
+import AnalyticsPanel from '../components/AnalyticsPanel';
 import { countActiveDisputes } from '../utils/notificationNav';
 import { buildFamilySafetyShare } from '../utils/safetyShare';
 import CompactAudioPlayer from '../components/CompactAudioPlayer';
@@ -88,6 +91,7 @@ import {
   Award,
   Handshake,
   XCircle,
+  BarChart3,
 } from 'lucide-react';
 import {
   SHIFT_TIMING_OPTIONS,
@@ -104,6 +108,7 @@ const RADIUS_SELECT_OPTIONS = RADIUS_KM_OPTIONS.map((km) => ({
 const SORT_SELECT_OPTIONS = [
   { value: 'distance', label: 'Nearest First' },
   { value: 'wage', label: 'Highest Pay' },
+  { value: 'best_match', label: 'Best Match' },
 ];
 
 export default function WorkerDashboard() {
@@ -123,6 +128,7 @@ export default function WorkerDashboard() {
 
   // ── Nearby jobs state ───────────────────────────────────────────────────────
   const [jobs, setJobs] = useState([]);
+  const [certificateAppId, setCertificateAppId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -205,6 +211,7 @@ export default function WorkerDashboard() {
     const validTabs = new Set(['overview', 'nearby', 'saved', 'applications', 'feed', 'notifications', 'messages', 'profile', 'workpass']);
     return tabParam && validTabs.has(tabParam) ? tabParam : 'overview';
   });
+  const [overviewView, setOverviewView] = useState('summary');
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
@@ -274,6 +281,7 @@ export default function WorkerDashboard() {
     setError('');
     try {
       const params = { radiusKm, sortBy };
+      if (sortBy === 'best_match') params.sort = 'best_match';
       if (trackFilter !== 'all') params.jobType = trackFilter;
       if (skillSearch.trim()) params.skill = skillSearch.trim();
       if (minWage && Number(minWage) > 0) params.minWage = Number(minWage);
@@ -323,6 +331,7 @@ export default function WorkerDashboard() {
     const timer = setTimeout(async () => {
       try {
         const params = { radiusKm, sortBy };
+        if (sortBy === 'best_match') params.sort = 'best_match';
         if (trackFilter !== 'all') params.jobType = trackFilter;
         if (skillSearch.trim()) params.skill = skillSearch.trim();
         if (minWage && Number(minWage) > 0) params.minWage = Number(minWage);
@@ -388,6 +397,31 @@ export default function WorkerDashboard() {
       return () => clearTimeout(timer);
     }
   }, [banner]);
+
+  const socket = socketCtx?.socket || null;
+  useEffect(() => {
+    if (!socket) return undefined;
+    const handlePipelineUpdate = (evt) => {
+      if (!evt?.applicationId) return;
+      setMyApplications((prev) =>
+        prev.map((a) =>
+          String(a._id) === String(evt.applicationId)
+            ? {
+                ...a,
+                pipelineStage: evt.pipelineStage || a.pipelineStage,
+                status: evt.status || a.status,
+                interviewDetails: evt.interviewDetails || a.interviewDetails,
+                certificate: evt.certificate || a.certificate,
+              }
+            : a
+        )
+      );
+    };
+    socket.on('application_pipeline_updated', handlePipelineUpdate);
+    return () => {
+      socket.off('application_pipeline_updated', handlePipelineUpdate);
+    };
+  }, [socket]);
 
   // ── Handle Apply (Direct 1-Tap OR Voice-First Modal payload) ───────────────
   const handleApply = async (payloadOrJobId) => {
@@ -970,17 +1004,50 @@ export default function WorkerDashboard() {
           onNotify={(type, message) => setBanner({ type, message })}
         />
 
-        {/* ── OVERVIEW TAB (12-Column Executive Bento) ──────────────────────────── */}
+        {/* ── OVERVIEW TAB (12-Column Executive Bento / Earnings Analytics) ─────── */}
         {activeTab === 'overview' && (
-          <WorkerOverview
-            user={user}
-            jobs={jobs}
-            savedJobs={savedJobs}
-            appliedJobIds={appliedJobIds}
-            radiusKm={radiusKm}
-            onApply={handleOpenApplyModal}
-            onSwitchTab={setActiveTab}
-          />
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-white p-1 w-fit max-w-full shadow-2xs">
+              <button
+                type="button"
+                onClick={() => setOverviewView('summary')}
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  overviewView === 'summary'
+                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
+                <span>{t('common.overview', 'Overview')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setOverviewView('analytics')}
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  overviewView === 'analytics'
+                    ? 'bg-emerald-600 text-white shadow-2xs'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                <BarChart3 className="h-3.5 w-3.5 shrink-0" />
+                <span>{t('analytics.earningsTab', 'Earnings & Analytics')}</span>
+              </button>
+            </div>
+
+            {overviewView === 'analytics' ? (
+              <AnalyticsPanel role="worker" />
+            ) : (
+              <WorkerOverview
+                user={user}
+                jobs={jobs}
+                savedJobs={savedJobs}
+                appliedJobIds={appliedJobIds}
+                radiusKm={radiusKm}
+                onApply={handleOpenApplyModal}
+                onSwitchTab={setActiveTab}
+              />
+            )}
+          </div>
         )}
 
         {/* ── Complete Your Profile Prompt Banner ───────────────────────────────── */}
@@ -1214,6 +1281,26 @@ export default function WorkerDashboard() {
                   >
                     <Zap className={`h-3.5 w-3.5 ${urgentOnly ? 'fill-white text-white' : 'text-rose-500'}`} />
                     <span>{t('instantHire.urgentOnly', 'Urgent Shifts Only')}</span>
+                  </button>
+
+                  {/* "Best Match" quick sort pill */}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSortBy((prev) => (prev === 'best_match' ? 'distance' : 'best_match'))
+                    }
+                    className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition border ${
+                      sortBy === 'best_match'
+                        ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
+                        : 'bg-white/80 text-stone-600 border-stone-200/80 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200'
+                    }`}
+                  >
+                    <Sparkles
+                      className={`h-3.5 w-3.5 ${
+                        sortBy === 'best_match' ? 'text-white' : 'text-emerald-600'
+                      }`}
+                    />
+                    <span>{t('matchScore.bestMatchSort', 'Best Match')}</span>
                   </button>
                 </div>
 
@@ -1571,6 +1658,7 @@ export default function WorkerDashboard() {
                                 address={shift.exactAddress || [shift.city, shift.pincode].filter(Boolean).join(', ')}
                                 emergencyContact={user?.emergencyContact}
                                 session={safetySessionsByShift[String(shift._id)] || null}
+                                handshake={shift.shiftHandshake || null}
                                 onSessionChange={upsertSafetySession}
                                 onOpenSos={(tgt) => setSosModalTarget(tgt)}
                                 onError={(msg) => setBanner({ type: 'error', message: msg })}
@@ -1805,6 +1893,17 @@ export default function WorkerDashboard() {
                             </div>
                           )}
                           <OfferSummaryBlock application={app} viewerRole="applicant" />
+                          {(Boolean(app.interviewDetails?.scheduledAt) ||
+                            ['shortlisted', 'interview_scheduled', 'offer_sent', 'hired', 'completed'].includes(
+                              app.pipelineStage
+                            )) && (
+                            <ApplicationPipelineStepper
+                              pipelineStage={app.pipelineStage}
+                              status={app.status}
+                              interviewDetails={app.interviewDetails}
+                              className="mt-2.5"
+                            />
+                          )}
                           {app.pairWork?.isPairApplication && (
                             <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[11px] font-bold text-teal-800">
                               <Users className="h-3 w-3 text-teal-600" />
@@ -1878,6 +1977,7 @@ export default function WorkerDashboard() {
                               }
                               emergencyContact={user?.emergencyContact}
                               session={safetySessionsByApp[String(app._id)] || null}
+                              handshake={app.shiftHandshake || null}
                               onSessionChange={upsertSafetySession}
                               onOpenSos={(tgt) => setSosModalTarget(tgt)}
                               onError={(msg) => setBanner({ type: 'error', message: msg })}
@@ -1989,6 +2089,18 @@ export default function WorkerDashboard() {
                             Applied {new Date(app.createdAt).toLocaleDateString('en-IN')}
                           </span>
                           <div className="flex flex-wrap items-center gap-2">
+                          {(isCompleted ||
+                            app.pipelineStage === 'completed' ||
+                            Boolean(app.shiftHandshake?.endPinVerifiedAt)) && (
+                            <button
+                              type="button"
+                              onClick={() => setCertificateAppId(app._id)}
+                              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 text-[11px] font-bold text-emerald-800 transition"
+                            >
+                              <Award className="h-3.5 w-3.5 text-emerald-600" />
+                              <span>{t('certificate.viewCertBtn', 'View Certificate')}</span>
+                            </button>
+                          )}
                           {app.status === 'accepted' && (
                             <button
                               type="button"
@@ -2373,6 +2485,11 @@ export default function WorkerDashboard() {
               setGivenReviewsByShift((prev) => ({ ...prev, [String(review.shiftId)]: review }));
             }
           }}
+        />
+        <CertificateModal
+          isOpen={Boolean(certificateAppId)}
+          applicationId={certificateAppId}
+          onClose={() => setCertificateAppId(null)}
         />
       </div>
     </SidebarLayout>

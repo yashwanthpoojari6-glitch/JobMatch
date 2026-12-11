@@ -41,6 +41,7 @@ import {
   isSpeechSynthesisSupported,
 } from '../utils/speechService';
 import GenderBadge from './GenderBadge';
+import MatchScoreBadge from './MatchScoreBadge';
 
 // ── Shared active-speaking ID bus ─────────────────────────────────────────────
 // A lightweight global so clicking "Listen" on card B resets card A's icon.
@@ -295,6 +296,7 @@ export default function JobCard({
                   {Math.max(0, job.workersNeeded - (job.hiredCount || 0))} / {job.workersNeeded} {t('common.spots')}
                 </span>
               )}
+              <MatchScoreBadge matchMeta={job.matchMeta} />
             </div>
             {job.title && (
               <h3 className="mt-2 text-base font-bold text-gray-900 sm:text-lg">

@@ -9,6 +9,8 @@ import CustomSelect from './CustomSelect';
 import WorkPhotoLightbox from './WorkPhotoLightbox';
 import FollowButton from './FollowButton';
 import EmptyState from './EmptyState';
+import VoiceMicButton from './VoiceMicButton';
+import { appendSpokenText } from '../hooks/useVoiceInput';
 import { FeedPostListSkeleton, ChatListSkeleton } from './Skeletons';
 import { resolveUploadUrl, handleMediaImgError } from '../utils/mediaUrl';
 import { getPublicDisplayName, getPublicAvatar } from '../utils/displayName';
@@ -17,6 +19,7 @@ import {
   Globe,
   Image as ImageIcon,
   Video,
+  UploadCloud,
   Send,
   Heart,
   MessageCircle,
@@ -95,6 +98,8 @@ export default function GlobalFeedSection({ onStartChat }) {
   const [mediaKind, setMediaKind] = useState(''); // 'image' | 'video' | ''
   const [posting, setPosting] = useState(false);
   const [composerError, setComposerError] = useState('');
+  const [isComposerDragging, setIsComposerDragging] = useState(false);
+  const composerDragDepthRef = useRef(0);
 
   // Comments & Lightbox state
   const [openComments, setOpenComments] = useState({});
@@ -332,9 +337,7 @@ export default function GlobalFeedSection({ onStartChat }) {
     setMediaKind('');
   };
 
-  const handleSelectMedia = (e, expectedKind) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
+  const handleSelectMediaFile = (file, expectedKind = null) => {
     setComposerError('');
     if (!file) return;
 
@@ -343,19 +346,68 @@ export default function GlobalFeedSection({ onStartChat }) {
       return;
     }
 
-    if (expectedKind === 'image' && !ALLOWED_IMAGE_MIMES.has(file.type)) {
+    const kind =
+      expectedKind ||
+      (ALLOWED_VIDEO_MIMES.has(file.type)
+        ? 'video'
+        : ALLOWED_IMAGE_MIMES.has(file.type)
+          ? 'image'
+          : '');
+
+    if (kind === 'image' && !ALLOWED_IMAGE_MIMES.has(file.type)) {
       setComposerError('Please choose a valid JPG, PNG, or WebP image.');
       return;
     }
-    if (expectedKind === 'video' && !ALLOWED_VIDEO_MIMES.has(file.type)) {
+    if (kind === 'video' && !ALLOWED_VIDEO_MIMES.has(file.type)) {
       setComposerError('Please choose a valid MP4, WebM, or MOV video.');
+      return;
+    }
+    if (!kind) {
+      setComposerError(
+        t('fileUpload.invalidType', 'Unsupported file format. Please choose a valid image or video.')
+      );
       return;
     }
 
     if (mediaPreviewUrl) URL.revokeObjectURL(mediaPreviewUrl);
     setMediaFile(file);
-    setMediaKind(expectedKind);
+    setMediaKind(kind);
     setMediaPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const handleSelectMedia = (e, expectedKind) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    handleSelectMediaFile(file, expectedKind);
+  };
+
+  const handleComposerDragEnter = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    composerDragDepthRef.current += 1;
+    setIsComposerDragging(true);
+  };
+
+  const handleComposerDragOver = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!isComposerDragging) setIsComposerDragging(true);
+  };
+
+  const handleComposerDragLeave = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    composerDragDepthRef.current = Math.max(0, composerDragDepthRef.current - 1);
+    if (composerDragDepthRef.current === 0) setIsComposerDragging(false);
+  };
+
+  const handleComposerDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    composerDragDepthRef.current = 0;
+    setIsComposerDragging(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleSelectMediaFile(file, null);
   };
 
   const handlePublish = async (e) => {
@@ -822,8 +874,24 @@ export default function GlobalFeedSection({ onStartChat }) {
       {/* Post Composer Card */}
       <form
         onSubmit={handlePublish}
-        className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)] space-y-3.5"
+        onDragEnter={handleComposerDragEnter}
+        onDragOver={handleComposerDragOver}
+        onDragLeave={handleComposerDragLeave}
+        onDrop={handleComposerDrop}
+        className={`relative bg-white border rounded-2xl p-4 sm:p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)] space-y-3.5 transition-colors ${
+          isComposerDragging
+            ? 'border-2 border-dashed border-emerald-500 bg-emerald-50/40'
+            : 'border-slate-200/90'
+        }`}
       >
+        {isComposerDragging && (
+          <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center rounded-2xl bg-emerald-50/90 backdrop-blur-[1px]">
+            <UploadCloud className="h-8 w-8 text-emerald-600" />
+            <p className="mt-1.5 text-sm font-bold text-emerald-800">
+              {t('fileUpload.dropHere', 'Drop file here')}
+            </p>
+          </div>
+        )}
         <div className="flex items-start gap-3">
           <UserAvatar src={user?.avatarUrl} name={user?.name} size="md" />
           <textarea
@@ -908,6 +976,15 @@ export default function GlobalFeedSection({ onStartChat }) {
               <Video className="h-3.5 w-3.5 text-sky-600" />
               <span>{t('feed.addVideo', 'Video')}</span>
             </button>
+
+            <VoiceMicButton
+              append
+              showLabel
+              className="[&_button]:min-h-[40px] sm:[&_button]:min-h-[36px]"
+              onTranscript={(spoken) =>
+                setContent((prev) => appendSpokenText(prev, spoken, 1000))
+              }
+            />
 
             <div className="min-w-[140px] flex-1 sm:flex-initial sm:w-40">
               <CustomSelect

@@ -6,6 +6,7 @@ import FollowButton from '../FollowButton';
 import CompactAudioPlayer from '../CompactAudioPlayer';
 import GenderBadge from '../GenderBadge';
 import { LoyaltyTierPill } from '../LoyaltyCard';
+import MatchScoreBadge from '../MatchScoreBadge';
 import { normalizeIndianPhone, buildWhatsAppUrl } from '../../utils/contactLinks';
 import { resolveUploadUrl, handleMediaImgError } from '../../utils/mediaUrl';
 import { getPublicDisplayName } from '../../utils/displayName';
@@ -186,6 +187,9 @@ export default function WorkerCard({
                 )}
                 {Number(worker.loyaltyPoints || 0) > 0 && (
                   <LoyaltyTierPill points={worker.loyaltyPoints} />
+                )}
+                {!isLocked && worker.matchMeta && (
+                  <MatchScoreBadge matchMeta={worker.matchMeta} />
                 )}
               </div>
               <span className="font-semibold text-slate-600 truncate">{rateParts.join(' • ')}</span>

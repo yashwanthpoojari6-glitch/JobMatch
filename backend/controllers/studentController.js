@@ -1,8 +1,15 @@
 const https = require('https');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
 const User = require('../models/User');
 const WeeklyWinner = require('../models/WeeklyWinner');
 const { applyBasicFields, serializeUser } = require('../utils/profileHelpers');
 const { isProfileCompleteForLoyalty, awardLoyaltyPoints } = require('../utils/loyaltyHelpers');
+const {
+  uploadBufferToCloudinary,
+  deleteFromCloudinaryByUrl,
+} = require('../utils/cloudinary');
 const {
   stripProtectedPerformanceFields,
   computePerformanceScorecard,
@@ -844,6 +851,35 @@ const deleteProject = async (req, res) => {
 // @route   POST /api/students/achievements
 // @access  Private — Student only
 // =============================================================================
+async function saveCertificationFile(file) {
+  if (!file) return { url: '', name: '' };
+  const mime = String(file.mimetype || '').toLowerCase();
+  const isPdf = mime === 'application/pdf';
+  const originalName = (file.originalname || '').trim().slice(0, 140);
+  try {
+    const uploaded = await uploadBufferToCloudinary(file.buffer, {
+      folder: 'jobmatch/certifications',
+      resourceType: isPdf ? 'raw' : 'image',
+      isDocument: isPdf,
+    });
+    return { url: uploaded.secureUrl, name: originalName };
+  } catch (err) {
+    if (err?.statusCode !== 503) throw err;
+    const extMap = {
+      'image/jpeg': '.jpg',
+      'image/png': '.png',
+      'image/webp': '.webp',
+      'application/pdf': '.pdf',
+    };
+    const ext = extMap[mime] || '.pdf';
+    const dir = path.join(__dirname, '..', 'uploads', 'certifications');
+    await fs.promises.mkdir(dir, { recursive: true });
+    const filename = `cert_${Date.now()}_${crypto.randomBytes(6).toString('hex')}${ext}`;
+    await fs.promises.writeFile(path.join(dir, filename), file.buffer);
+    return { url: `/uploads/certifications/${filename}`, name: originalName };
+  }
+}
+
 const addAchievement = async (req, res) => {
   try {
     const { title, issuer, year, credentialUrl } = req.body;
@@ -860,11 +896,15 @@ const addAchievement = async (req, res) => {
     if (!user.studentProfile) user.studentProfile = {};
     if (!user.studentProfile.achievements) user.studentProfile.achievements = [];
 
+    const uploadedFile = req.file ? await saveCertificationFile(req.file) : { url: '', name: '' };
+
     user.studentProfile.achievements.unshift({
       title: title.trim(),
       issuer: (issuer || '').trim(),
       year: (year || '').trim(),
       credentialUrl: (credentialUrl || '').trim(),
+      credentialFileUrl: uploadedFile.url,
+      credentialFileName: uploadedFile.name,
     });
 
     user.studentProfile.arenaScore = recalcArenaScore(user.studentProfile);
@@ -898,6 +938,13 @@ const deleteAchievement = async (req, res) => {
 
     if (!user || user.role !== 'student') {
       return res.status(404).json({ success: false, message: 'Student account not found.' });
+    }
+
+    const existing = (user.studentProfile.achievements || []).find(
+      (a) => a._id.toString() === achievementId
+    );
+    if (existing?.credentialFileUrl) {
+      deleteFromCloudinaryByUrl(existing.credentialFileUrl);
     }
 
     user.studentProfile.achievements = (user.studentProfile.achievements || []).filter(

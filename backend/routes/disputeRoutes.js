@@ -5,7 +5,7 @@ const crypto = require('crypto');
 const mongoose = require('mongoose');
 const router = express.Router();
 const { protect, authorize } = require('../middleware/authMiddleware');
-const { handleSingleUpload } = require('../middleware/uploadMiddleware');
+const { handleDocumentOrImageUpload } = require('../middleware/uploadMiddleware');
 const { uploadLimiter } = require('../middleware/rateLimiters');
 const { uploadBufferToCloudinary } = require('../utils/cloudinary');
 const { createAndEmitNotification } = require('../utils/notificationHelpers');
@@ -13,16 +13,51 @@ const PaymentDispute = require('../models/PaymentDispute');
 const Application = require('../models/Application');
 const UrgentShift = require('../models/UrgentShift');
 const User = require('../models/User');
+const { serializeShiftHandshake } = require('../utils/handshakeHelpers');
+
+async function attachAttendanceProof(disputes) {
+  const list = Array.isArray(disputes) ? disputes : [];
+  const appIds = Array.from(
+    new Set(list.map((d) => d.applicationId && String(d.applicationId)).filter(Boolean))
+  );
+  const shiftIds = Array.from(
+    new Set(list.map((d) => d.shiftId && String(d.shiftId)).filter(Boolean))
+  );
+  if (appIds.length === 0 && shiftIds.length === 0) return list;
+
+  const [apps, shifts] = await Promise.all([
+    appIds.length ? Application.find({ _id: { $in: appIds } }).select('shiftHandshake').lean() : [],
+    shiftIds.length ? UrgentShift.find({ _id: { $in: shiftIds } }).select('shiftHandshake').lean() : [],
+  ]);
+
+  const appMap = new Map(apps.map((a) => [String(a._id), a.shiftHandshake]));
+  const shiftMap = new Map(shifts.map((s) => [String(s._id), s.shiftHandshake]));
+
+  return list.map((d) => {
+    const hs = d.applicationId
+      ? appMap.get(String(d.applicationId))
+      : d.shiftId
+        ? shiftMap.get(String(d.shiftId))
+        : null;
+    return {
+      ...d,
+      attendanceProof: hs ? serializeShiftHandshake(hs, 'admin') : null,
+    };
+  });
+}
 
 const VALID_METHODS = ['upi', 'bank_transfer', 'cash', 'other'];
 const VALID_DECISIONS = ['resolved_paid', 'resolved_unpaid', 'dismissed'];
 
 async function saveProofImage(file) {
   if (!file) return '';
+  const mime = String(file.mimetype || '').toLowerCase();
+  const isPdf = mime === 'application/pdf';
   try {
     const uploaded = await uploadBufferToCloudinary(file.buffer, {
       folder: 'jobmatch/payment-proofs',
-      resourceType: 'image',
+      resourceType: isPdf ? 'raw' : 'image',
+      isDocument: isPdf,
     });
     return uploaded.secureUrl;
   } catch (err) {
@@ -31,8 +66,9 @@ async function saveProofImage(file) {
       'image/jpeg': '.jpg',
       'image/png': '.png',
       'image/webp': '.webp',
+      'application/pdf': '.pdf',
     };
-    const ext = extMap[String(file.mimetype || '').toLowerCase()] || '.jpg';
+    const ext = extMap[mime] || '.jpg';
     const dir = path.join(__dirname, '..', 'uploads', 'payment-proofs');
     await fs.promises.mkdir(dir, { recursive: true });
     const filename = `proof_${Date.now()}_${crypto.randomBytes(6).toString('hex')}${ext}`;
@@ -203,7 +239,9 @@ router.get('/my', protect, authorize('worker', 'student', 'employer'), async (re
       .limit(50)
       .lean();
 
-    const sanitized = disputes.map((d) => {
+    const withAttendance = await attachAttendanceProof(disputes);
+
+    const sanitized = withAttendance.map((d) => {
       const emp = d.employerId;
       const safeEmp =
         emp && emp.role === 'admin'
@@ -241,7 +279,7 @@ router.patch(
   protect,
   authorize('employer'),
   uploadLimiter,
-  handleSingleUpload('proofImage'),
+  handleDocumentOrImageUpload('proofImage'),
   async (req, res) => {
     try {
       const { id } = req.params;
@@ -369,8 +407,10 @@ router.get('/admin/all', protect, authorize('admin'), async (req, res) => {
       .limit(100)
       .lean();
 
+    const withAttendance = await attachAttendanceProof(disputes);
+
     const priority = { proof_submitted: 0, open: 1, resolved_unpaid: 2, resolved_paid: 3, dismissed: 4 };
-    disputes.sort((a, b) => {
+    withAttendance.sort((a, b) => {
       const pa = priority[a.status] ?? 9;
       const pb = priority[b.status] ?? 9;
       if (pa !== pb) return pa - pb;
@@ -379,7 +419,7 @@ router.get('/admin/all', protect, authorize('admin'), async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      disputes,
+      disputes: withAttendance,
     });
   } catch (err) {
     console.error('admin list disputes error:', err);

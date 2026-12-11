@@ -128,6 +128,13 @@ const urgentShiftSchema = new mongoose.Schema({
       ref: 'User',
     },
   ],
+  shiftHandshake: {
+    startPin: { type: String, default: '' },
+    endPin: { type: String, default: '' },
+    startPinVerifiedAt: { type: Date, default: null },
+    endPinVerifiedAt: { type: Date, default: null },
+    failedPinAttempts: { type: Number, default: 0, min: 0 },
+  },
   createdAt: {
     type: Date,
     default: Date.now,

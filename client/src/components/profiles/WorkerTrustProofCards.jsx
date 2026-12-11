@@ -1,13 +1,13 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import API from '../../api/axios';
 import CustomSelect from '../CustomSelect';
 import WorkPhotoLightbox from '../WorkPhotoLightbox';
+import FileDropzone from '../FileDropzone';
 import { resolveUploadUrl, handleMediaImgError } from '../../utils/mediaUrl';
 import {
   Camera,
   Trash2,
-  Upload,
   ShieldCheck,
   Clock,
   AlertCircle,
@@ -34,13 +34,11 @@ export default function WorkerTrustProofCards({ user, updateUser, onNotify }) {
   const [caption, setCaption] = useState('');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
-  const photoInputRef = useRef(null);
 
   // ID Verification upload state
   const [docType, setDocType] = useState(idProof.docType || 'Masked Aadhaar');
   const [docFile, setDocFile] = useState(null);
   const [submittingId, setSubmittingId] = useState(false);
-  const docInputRef = useRef(null);
 
   // Lightbox preview
   const [lightboxPhoto, setLightboxPhoto] = useState(null);
@@ -55,14 +53,11 @@ export default function WorkerTrustProofCards({ user, updateUser, onNotify }) {
       const formData = new FormData();
       formData.append('photo', photoFile);
       formData.append('caption', caption.trim());
-      const res = await API.post('/workers/portfolio-photos', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      const res = await API.post('/workers/portfolio-photos', formData);
       if (res.data?.success) {
         if (res.data.user && updateUser) updateUser(res.data.user);
         setPhotoFile(null);
         setCaption('');
-        if (photoInputRef.current) photoInputRef.current.value = '';
         onNotify?.('success', 'Work photo added to your portfolio!');
       }
     } catch (err) {
@@ -97,13 +92,10 @@ export default function WorkerTrustProofCards({ user, updateUser, onNotify }) {
       const formData = new FormData();
       formData.append('docType', docType);
       formData.append('document', docFile);
-      const res = await API.post('/workers/id-verification', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      const res = await API.post('/workers/id-verification', formData);
       if (res.data?.success) {
         if (res.data.user && updateUser) updateUser(res.data.user);
         setDocFile(null);
-        if (docInputRef.current) docInputRef.current.value = '';
         onNotify?.('success', res.data.message || 'ID proof submitted for admin verification.');
       }
     } catch (err) {
@@ -178,15 +170,18 @@ export default function WorkerTrustProofCards({ user, updateUser, onNotify }) {
 
         {/* Upload Form */}
         <div className="pt-2 border-t border-slate-100 space-y-2.5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <input
-              ref={photoInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              disabled={workPhotos.length >= 4}
-              onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 file:mr-2.5 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-emerald-700 disabled:opacity-50"
-            />
+          <FileDropzone
+            compact
+            file={photoFile}
+            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+            maxSizeMB={3}
+            uploading={uploadingPhoto}
+            disabled={workPhotos.length >= 4}
+            onFileSelect={(f) => setPhotoFile(f)}
+            onRemove={() => setPhotoFile(null)}
+            hint={t('profile.workPhotoLimitHint', 'JPG, PNG, WEBP • Max 3 MB')}
+          />
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
             <input
               type="text"
               maxLength={80}
@@ -194,18 +189,15 @@ export default function WorkerTrustProofCards({ user, updateUser, onNotify }) {
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
               placeholder={t('trustProof.photoCaptionPlaceholder', 'Short caption (e.g. Modular kitchen wiring)')}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none focus:bg-white focus:border-[#16A34A] disabled:opacity-50"
+              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none focus:bg-white focus:border-[#16A34A] disabled:opacity-50"
             />
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] text-slate-400">{t('profile.workPhotoLimitHint', 'JPG, PNG, WEBP • Max 3 MB')}</span>
             <button
               type="button"
               onClick={handleUploadPhoto}
-              disabled={uploadingPhoto || workPhotos.length >= 4}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white px-4 py-2 text-xs font-semibold shadow-xs transition disabled:opacity-50"
+              disabled={uploadingPhoto || !photoFile || workPhotos.length >= 4}
+              className="inline-flex min-h-[36px] shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white px-4 py-2 text-xs font-semibold shadow-xs transition disabled:opacity-50"
             >
-              {uploadingPhoto ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+              {uploadingPhoto ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Camera className="h-3.5 w-3.5" />}
               <span>{t('trustProof.uploadWorkPhoto', 'Upload Photo')}</span>
             </button>
           </div>
@@ -277,15 +269,16 @@ export default function WorkerTrustProofCards({ user, updateUser, onNotify }) {
             />
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
-                {t('profile.uploadDocumentImage', 'Upload Document Image')}
-              </label>
-              <input
-                ref={docInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={(e) => setDocFile(e.target.files?.[0] || null)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 file:mr-2.5 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-2.5 file:py-1 file:text-[11px] file:font-semibold file:text-emerald-700"
+              <FileDropzone
+                compact
+                label={t('profile.uploadDocumentImage', 'Upload Document Image')}
+                file={docFile}
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                maxSizeMB={5}
+                uploading={submittingId}
+                onFileSelect={(f) => setDocFile(f)}
+                onRemove={() => setDocFile(null)}
+                hint={t('profile.workPhotoLimitHint', 'JPG, PNG, WEBP • Max 3 MB')}
               />
             </div>
 
