@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ShieldAlert,
@@ -10,6 +10,7 @@ import {
   MapPin,
 } from 'lucide-react';
 import API from '../api/axios';
+import ModalPortal from './ModalPortal';
 
 function normalizeWhatsappDigits(phoneRaw) {
   if (!phoneRaw) return '';
@@ -69,14 +70,6 @@ function SosEmergencyModalInner({
   );
   const [coords, setCoords] = useState(initialSession?.sosCoords?.lat != null ? initialSession.sosCoords : null);
 
-  useEffect(() => {
-    const handleEsc = (e) => {
-      if (e.key === 'Escape') onClose?.();
-    };
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
-  }, [onClose]);
-
   const handleSendSos = async () => {
     if (submitting) return;
     setSubmitting(true);
@@ -127,14 +120,15 @@ function SosEmergencyModalInner({
   const waUrl = `https://wa.me/${waDigits}?text=${encodeURIComponent(fullWaMsg)}`;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs"
-      onClick={onClose}
-    >
+    <ModalPortal onClose={onClose}>
       <div
-        className="w-full max-w-md max-h-[90dvh] flex flex-col rounded-2xl border border-rose-200 bg-white shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto"
+        onClick={onClose}
       >
+        <div
+          className="relative w-full max-w-md max-h-[90dvh] flex flex-col rounded-2xl border border-rose-200 bg-white shadow-2xl overflow-hidden"
+          onClick={(e) => e.stopPropagation()}
+        >
         <div className="shrink-0 flex items-start justify-between gap-3 bg-rose-600 px-4 sm:px-5 py-3.5 sm:py-4 text-white">
           <div className="flex items-center gap-2.5 min-w-0">
             <ShieldAlert className="h-5 w-5 shrink-0 text-white" />
@@ -262,6 +256,7 @@ function SosEmergencyModalInner({
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }
 

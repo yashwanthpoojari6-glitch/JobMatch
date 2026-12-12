@@ -1,6 +1,7 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import API from '../api/axios';
+import ModalPortal from './ModalPortal';
 import {
   X,
   FileText,
@@ -32,15 +33,6 @@ export default function StudentApplyModal({ job, user, onClose, onSubmitted }) {
   const [customPdfFile, setCustomPdfFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-
-  useEffect(() => {
-    if (!job) return undefined;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape' && !submitting) onClose?.();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [job, submitting, onClose]);
 
   if (!job) return null;
 
@@ -100,14 +92,15 @@ export default function StudentApplyModal({ job, user, onClose, onSubmitted }) {
   };
 
   return (
-    <div
-      onClick={() => !submitting && onClose?.()}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px] overflow-y-auto"
-    >
+    <ModalPortal onClose={() => !submitting && onClose?.()}>
       <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-[calc(100%-1.5rem)] max-w-lg max-h-[88dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl my-auto"
+        onClick={() => !submitting && onClose?.()}
+        className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto"
       >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="relative w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        >
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 sm:px-5 py-4 bg-[#F8FAFC]">
           <div className="min-w-0">
             <h2 className="text-base font-extrabold text-slate-900 truncate">
@@ -141,7 +134,7 @@ export default function StudentApplyModal({ job, user, onClose, onSubmitted }) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
           {errorMsg && (
             <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
               <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
@@ -254,5 +247,6 @@ export default function StudentApplyModal({ job, user, onClose, onSubmitted }) {
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

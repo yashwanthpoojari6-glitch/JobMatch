@@ -78,6 +78,7 @@ export default function UserProfilePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [safetyReportOpen, setSafetyReportOpen] = useState(false);
+  const [reportBanner, setReportBanner] = useState('');
   const [reviewsData, setReviewsData] = useState({ stats: null, reviews: [] });
   const [activeTab, setActiveTab] = useState('overview');
   const [copiedShare, setCopiedShare] = useState(false);
@@ -1042,7 +1043,23 @@ export default function UserProfilePage() {
               reportedUserId={profile._id}
               reportedUserName={displayName}
               onClose={() => setSafetyReportOpen(false)}
+              onSubmitted={(res) => {
+                setReportBanner(
+                  res?.message ||
+                    t('safety.reportSubmittedToast', 'Safety report submitted to Admins.')
+                );
+                setTimeout(() => setReportBanner(''), 4500);
+                if (res?.blocked || res?.blockedUserId) {
+                  setData((prev) => (prev ? { ...prev, canMessage: false } : prev));
+                }
+              }}
             />
+            {reportBanner && (
+              <div className="fixed bottom-6 right-6 z-[60] flex max-w-md items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800 shadow-xl">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>{reportBanner}</span>
+              </div>
+            )}
           </>
         )}
       </div>

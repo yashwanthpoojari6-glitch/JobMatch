@@ -201,14 +201,14 @@ export default function SidebarLayout({
       {/* ── Mobile Backdrop ─────────────────────────────────────────────────── */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] transition-opacity md:hidden"
+          className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[2px] transition-opacity md:hidden"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
       {/* ── Pure White Left Rail (235px Desktop + Slide-Over Mobile Drawer) ──── */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 md:w-[235px] flex-col justify-between bg-white border-r border-slate-200/85 shadow-xl md:shadow-[2px_0_16px_rgba(15,23,42,0.03)] transition-transform duration-200 ease-out
+        className={`fixed inset-y-0 left-0 z-40 md:z-30 flex w-72 md:w-[235px] flex-col justify-between bg-white border-r border-slate-200/85 shadow-xl md:shadow-[2px_0_16px_rgba(15,23,42,0.03)] transition-transform duration-200 ease-out
           ${mobileOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}
       >
         {/* Top: Brand Header */}
@@ -312,13 +312,12 @@ export default function SidebarLayout({
                         </span>
                       ) : tab.badge !== undefined && tab.badge !== null ? (
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 transition-colors ${
-                            tab.badgeVariant === 'danger'
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold shrink-0 transition-colors ${tab.badgeVariant === 'danger'
                               ? 'bg-rose-600 text-white'
                               : isActive
                                 ? 'bg-white border border-slate-200 text-slate-700'
                                 : 'bg-slate-100 text-slate-600'
-                          }`}
+                            }`}
                         >
                           {tab.badge}
                         </span>
@@ -559,7 +558,7 @@ export default function SidebarLayout({
       {prioritizedBottomTabs.length > 0 && (
         <nav
           aria-label="Mobile bottom navigation"
-          className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-white/95 backdrop-blur border-t border-slate-200 px-1.5 py-1 grid gap-1"
+          className="fixed bottom-0 inset-x-0 z-30 md:hidden bg-white/95 backdrop-blur border-t border-slate-200 px-1.5 py-1 grid gap-1"
           style={{ gridTemplateColumns: `repeat(${prioritizedBottomTabs.length}, minmax(0, 1fr))` }}
         >
           {prioritizedBottomTabs.map((tab) => {
@@ -572,9 +571,8 @@ export default function SidebarLayout({
                 key={tab.id}
                 type="button"
                 onClick={() => handleSelectTab(tab.id)}
-                className={`relative flex min-h-[44px] flex-col items-center justify-center rounded-lg px-1 py-1 text-[10.5px] font-semibold transition ${
-                  isActive ? 'text-emerald-600 bg-slate-100/80' : 'text-slate-500 hover:text-slate-800'
-                }`}
+                className={`relative flex min-h-[44px] flex-col items-center justify-center rounded-lg px-1 py-1 text-[10.5px] font-semibold transition ${isActive ? 'text-emerald-600 bg-slate-100/80' : 'text-slate-500 hover:text-slate-800'
+                  }`}
               >
                 <div className="relative">
                   {TabIcon && <TabIcon className="h-4 w-4" />}

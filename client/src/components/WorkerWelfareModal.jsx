@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import ModalPortal from './ModalPortal';
 import {
   ShieldCheck,
   HeartPulse,
@@ -24,23 +25,16 @@ function WorkerWelfareModalContent({ onClose, initialTab = 'eshram' }) {
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState(initialTab || 'eshram');
 
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose?.();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[2px]"
-      onClick={onClose}
-    >
+    <ModalPortal onClose={onClose}>
       <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-[calc(100%-0.5rem)] max-w-2xl max-h-[88dvh] flex flex-col overflow-hidden rounded-2xl border border-slate-200/85 bg-white shadow-2xl"
+        className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto"
+        onClick={onClose}
       >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="relative w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-slate-200/85 bg-white shadow-2xl"
+        >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 bg-emerald-50/70 px-4 py-3.5 sm:px-6">
           <div className="flex items-start gap-2.5 min-w-0">
@@ -329,6 +323,7 @@ function WorkerWelfareModalContent({ onClose, initialTab = 'eshram' }) {
         </div>
       </div>
     </div>
+    </ModalPortal>
   );
 }
 

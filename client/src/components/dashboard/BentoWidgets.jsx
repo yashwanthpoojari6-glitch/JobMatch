@@ -50,22 +50,22 @@ export function KpiCard({
     badgeTone === 'amber'
       ? 'bg-amber-50 text-amber-700 border border-amber-200/80'
       : badgeTone === 'slate'
-      ? 'bg-slate-100 text-slate-600 border border-slate-200/70'
-      : 'bg-emerald-50 text-emerald-700 border border-emerald-200/80';
+        ? 'bg-slate-100 text-slate-600 border border-slate-200/70'
+        : 'bg-emerald-50 text-emerald-700 border border-emerald-200/80';
 
   const topAccentBar =
     badgeTone === 'amber'
       ? 'from-amber-400 via-amber-500 to-orange-400'
       : badgeTone === 'slate'
-      ? 'from-slate-300 via-slate-400 to-slate-300'
-      : 'from-[#10B981] via-[#16A34A] to-[#22C55E]';
+        ? 'from-slate-300 via-slate-400 to-slate-300'
+        : 'from-[#10B981] via-[#16A34A] to-[#22C55E]';
 
   const iconBoxClasses =
     badgeTone === 'amber'
       ? 'bg-amber-50 text-amber-600 border-amber-200/70 group-hover:bg-amber-500 group-hover:text-white'
       : badgeTone === 'slate'
-      ? 'bg-slate-100 text-slate-600 border-slate-200/80 group-hover:bg-slate-800 group-hover:text-white'
-      : 'bg-emerald-50 text-[#16A34A] border-emerald-200/70 group-hover:bg-[#16A34A] group-hover:text-white';
+        ? 'bg-slate-100 text-slate-600 border-slate-200/80 group-hover:bg-slate-800 group-hover:text-white'
+        : 'bg-emerald-50 text-[#16A34A] border-emerald-200/70 group-hover:bg-[#16A34A] group-hover:text-white';
 
   const Tag = onClick ? 'button' : 'div';
 
@@ -73,7 +73,7 @@ export function KpiCard({
     <Tag
       type={onClick ? 'button' : undefined}
       onClick={onClick || undefined}
-      className={`group relative overflow-hidden text-left w-full bg-white border border-slate-200/90 rounded-xl shadow-[0_2px_6px_rgba(15,23,42,0.04),0_1px_2px_rgba(15,23,42,0.03)] transition-all duration-200 ease-out flex flex-col justify-between min-h-[132px]
+      className={`group relative overflow-hidden text-left w-full h-full bg-white border border-slate-200/90 rounded-xl shadow-[0_2px_6px_rgba(15,23,42,0.04),0_1px_2px_rgba(15,23,42,0.03)] transition-all duration-200 ease-out flex flex-col justify-between min-h-[132px]
         hover:-translate-y-1 hover:border-emerald-300/90 hover:shadow-[0_14px_30px_-10px_rgba(15,23,42,0.12),0_4px_12px_-4px_rgba(22,163,74,0.14)]
         ${onClick ? 'cursor-pointer active:translate-y-0 active:scale-[0.985] focus:outline-none focus:ring-2 focus:ring-emerald-500/30' : ''}`}
     >
@@ -181,11 +181,10 @@ export function GeoProximityMapCard({
                   key={f.id}
                   type="button"
                   onClick={() => onFilterChange?.(f.id)}
-                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
-                    active
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${active
                       ? 'bg-[#ECFDF5] text-[#15803D] border border-emerald-200/80'
                       : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800 border border-transparent'
-                  }`}
+                    }`}
                 >
                   {f.label}
                 </button>

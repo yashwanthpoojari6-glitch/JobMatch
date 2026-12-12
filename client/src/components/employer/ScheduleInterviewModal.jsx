@@ -11,6 +11,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import API from '../../api/axios';
+import ModalPortal from '../ModalPortal';
 import VoiceMicButton from '../VoiceMicButton';
 import { appendSpokenText } from '../../hooks/useVoiceInput';
 import { getPublicDisplayName } from '../../utils/displayName';
@@ -111,15 +112,16 @@ function ScheduleInterviewModalInner({ application, onClose, onSubmitted }) {
   };
 
   return (
-    <div
-      onClick={() => !submitting && onClose?.()}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 sm:p-4 backdrop-blur-[2px]"
-    >
-      <form
-        onSubmit={handleSubmit}
-        onClick={(e) => e.stopPropagation()}
-        className="w-[calc(100%-0.5rem)] max-w-md max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+    <ModalPortal onClose={() => !submitting && onClose?.()}>
+      <div
+        onClick={() => !submitting && onClose?.()}
+        className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto"
       >
+        <form
+          onSubmit={handleSubmit}
+          onClick={(e) => e.stopPropagation()}
+          className="relative w-full max-w-md max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        >
         {/* Sticky Header */}
         <div className="shrink-0 flex items-start justify-between gap-3 border-b border-slate-200 bg-[#F8FAFC] px-4 sm:px-5 py-3.5">
           <div className="min-w-0">
@@ -262,5 +264,6 @@ function ScheduleInterviewModalInner({ application, onClose, onSubmitted }) {
         </div>
       </form>
     </div>
+    </ModalPortal>
   );
 }

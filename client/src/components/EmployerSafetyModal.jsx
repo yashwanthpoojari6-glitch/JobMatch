@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ShieldCheck,
@@ -9,6 +9,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import API from '../api/axios';
+import ModalPortal from './ModalPortal';
 
 export default function EmployerSafetyModal(props) {
   const { isOpen, employerId, jobId, shiftId } = props;
@@ -33,14 +34,6 @@ function EmployerSafetyModalInner({
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape' && !submitting) onClose?.();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [submitting, onClose]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -93,38 +86,40 @@ function EmployerSafetyModalInner({
   ];
 
   return (
-    <div
-      onClick={() => !submitting && onClose?.()}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px] overflow-y-auto"
-    >
+    <ModalPortal onClose={() => !submitting && onClose?.()}>
       <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-[calc(100%-0.5rem)] max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl my-auto"
+        onClick={() => !submitting && onClose?.()}
+        className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto"
       >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-200 bg-[#F8FAFC] px-4 sm:px-5 py-4">
-          <div className="min-w-0">
-            <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-              <ShieldCheck className="h-4.5 w-4.5 text-emerald-600 shrink-0" />
-              <span>{t('safety.rateModalTitle', 'Rate Employer Safety')}</span>
-            </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              {t('safety.rateModalSub', {
-                employer: employerName || t('overview.verifiedEmployer', 'Verified Employer'),
-                defaultValue: `Share confidential feedback on workplace safety, respect & timely pay for ${employerName || 'Employer'}.`,
-              })}
-            </p>
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="relative w-full max-w-md max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        >
+          <div className="shrink-0 flex items-start justify-between gap-3 border-b border-slate-200 bg-[#F8FAFC] px-4 sm:px-5 py-4">
+            <div className="min-w-0">
+              <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                <ShieldCheck className="h-4.5 w-4.5 text-emerald-600 shrink-0" />
+                <span>{t('safety.rateModalTitle', 'Rate Employer Safety')}</span>
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                {t('safety.rateModalSub', {
+                  employer: employerName || t('overview.verifiedEmployer', 'Verified Employer'),
+                  defaultValue: `Share confidential feedback on workplace safety, respect & timely pay for ${employerName || 'Employer'}.`,
+                })}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => !submitting && onClose?.()}
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 shrink-0"
+              aria-label={t('common.close', 'Close')}
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => !submitting && onClose?.()}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 shrink-0"
-            aria-label={t('common.close', 'Close')}
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
 
-        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4">
+          <form onSubmit={handleSubmit} className="flex flex-1 min-h-0 flex-col">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
           {errorMsg && (
             <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
               <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
@@ -190,27 +185,29 @@ function EmployerSafetyModalInner({
               className="w-full resize-none rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 py-2 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-600 focus:outline-none"
             />
           </div>
+            </div>
 
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => !submitting && onClose?.()}
-              disabled={submitting}
-              className="min-h-[42px] sm:min-h-0 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition"
-            >
-              {t('common.cancel', 'Cancel')}
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-2 text-xs font-bold text-white shadow-xs transition disabled:opacity-60"
-            >
-              {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}
-              <span>{t('safety.submitSafetyRating', 'Submit Safety Rating')}</span>
-            </button>
-          </div>
-        </form>
+            <div className="shrink-0 flex flex-col-reverse sm:flex-row sm:justify-end gap-2 px-4 sm:px-5 py-3 border-t border-slate-100 bg-white">
+              <button
+                type="button"
+                onClick={() => !submitting && onClose?.()}
+                disabled={submitting}
+                className="min-h-[42px] sm:min-h-[38px] rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 transition"
+              >
+                {t('common.cancel', 'Cancel')}
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="min-h-[42px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-2 text-xs font-bold text-white shadow-xs transition disabled:opacity-60"
+              >
+                {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldCheck className="h-3.5 w-3.5" />}
+                <span>{t('safety.submitSafetyRating', 'Submit Safety Rating')}</span>
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
-    </div>
+    </ModalPortal>
   );
 }

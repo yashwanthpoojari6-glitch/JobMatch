@@ -42,6 +42,7 @@ import PerformanceRatingModal from '../components/PerformanceRatingModal';
 import ApplicationPipelineStepper from '../components/ApplicationPipelineStepper';
 import CertificateModal from '../components/CertificateModal';
 import AnalyticsPanel from '../components/AnalyticsPanel';
+import ModalPortal from '../components/ModalPortal';
 import { countActiveDisputes } from '../utils/notificationNav';
 import { buildFamilySafetyShare } from '../utils/safetyShare';
 import CompactAudioPlayer from '../components/CompactAudioPlayer';
@@ -407,12 +408,12 @@ export default function WorkerDashboard() {
         prev.map((a) =>
           String(a._id) === String(evt.applicationId)
             ? {
-                ...a,
-                pipelineStage: evt.pipelineStage || a.pipelineStage,
-                status: evt.status || a.status,
-                interviewDetails: evt.interviewDetails || a.interviewDetails,
-                certificate: evt.certificate || a.certificate,
-              }
+              ...a,
+              pipelineStage: evt.pipelineStage || a.pipelineStage,
+              status: evt.status || a.status,
+              interviewDetails: evt.interviewDetails || a.interviewDetails,
+              certificate: evt.certificate || a.certificate,
+            }
             : a
         )
       );
@@ -864,7 +865,7 @@ export default function WorkerDashboard() {
         {/* ── Toast Banner ──────────────────────────────────────────────────────── */}
         {banner && (
           <div
-            className={`fixed bottom-6 right-6 z-50 flex max-w-md items-center gap-3 rounded-2xl border px-5 py-4 shadow-xl transition-all ${banner.type === 'success'
+            className={`fixed bottom-6 right-6 z-[60] flex max-w-md items-center gap-3 rounded-2xl border px-5 py-4 shadow-xl transition-all ${banner.type === 'success'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
               : 'border-rose-200 bg-rose-50 text-rose-800'
               }`}
@@ -1011,11 +1012,10 @@ export default function WorkerDashboard() {
               <button
                 type="button"
                 onClick={() => setOverviewView('summary')}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  overviewView === 'summary'
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${overviewView === 'summary'
                     ? 'bg-emerald-600 text-white shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
                 <span>{t('common.overview', 'Overview')}</span>
@@ -1023,11 +1023,10 @@ export default function WorkerDashboard() {
               <button
                 type="button"
                 onClick={() => setOverviewView('analytics')}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  overviewView === 'analytics'
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${overviewView === 'analytics'
                     ? 'bg-emerald-600 text-white shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 <BarChart3 className="h-3.5 w-3.5 shrink-0" />
                 <span>{t('analytics.earningsTab', 'Earnings & Analytics')}</span>
@@ -1289,16 +1288,14 @@ export default function WorkerDashboard() {
                     onClick={() =>
                       setSortBy((prev) => (prev === 'best_match' ? 'distance' : 'best_match'))
                     }
-                    className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition border ${
-                      sortBy === 'best_match'
+                    className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition border ${sortBy === 'best_match'
                         ? 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
                         : 'bg-white/80 text-stone-600 border-stone-200/80 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200'
-                    }`}
+                      }`}
                   >
                     <Sparkles
-                      className={`h-3.5 w-3.5 ${
-                        sortBy === 'best_match' ? 'text-white' : 'text-emerald-600'
-                      }`}
+                      className={`h-3.5 w-3.5 ${sortBy === 'best_match' ? 'text-white' : 'text-emerald-600'
+                        }`}
                     />
                     <span>{t('matchScore.bestMatchSort', 'Best Match')}</span>
                   </button>
@@ -1310,11 +1307,10 @@ export default function WorkerDashboard() {
                     <button
                       type="button"
                       onClick={() => setCategoryGroupFilter('all')}
-                      className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${
-                        categoryGroupFilter === 'all'
+                      className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${categoryGroupFilter === 'all'
                           ? 'border-slate-900 bg-slate-900 text-white'
                           : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
-                      }`}
+                        }`}
                     >
                       {t('inclusive.groups.allCategories', 'All')}
                     </button>
@@ -1323,11 +1319,10 @@ export default function WorkerDashboard() {
                         key={grp.id}
                         type="button"
                         onClick={() => setCategoryGroupFilter(grp.id)}
-                        className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${
-                          categoryGroupFilter === grp.id
+                        className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${categoryGroupFilter === grp.id
                             ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                             : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
-                        }`}
+                          }`}
                       >
                         {t(grp.labelKey, grp.fallbackLabel)}
                       </button>
@@ -1357,11 +1352,10 @@ export default function WorkerDashboard() {
                     onClick={() =>
                       setHouseholdFilter((prev) => (prev === 'family_female' ? 'all' : 'family_female'))
                     }
-                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${
-                      householdFilter === 'family_female'
+                    className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${householdFilter === 'family_female'
                         ? 'border-teal-600 bg-teal-50 text-teal-800'
                         : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
-                    }`}
+                      }`}
                   >
                     <ShieldCheck className="h-3 w-3 text-teal-600" />
                     <span>{t('inclusive.filters.verifiedFamilyOrFemale', 'Verified Family / Female Employer')}</span>
@@ -1370,11 +1364,10 @@ export default function WorkerDashboard() {
                   <button
                     type="button"
                     onClick={() => setMinSafetyRating((prev) => (prev >= 4 ? 0 : 4))}
-                    className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${
-                      minSafetyRating >= 4
+                    className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${minSafetyRating >= 4
                         ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                         : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
-                    }`}
+                      }`}
                   >
                     <span>{t('inclusive.filters.topSafetyRated', 'Top Safety Rated (4★+)')}</span>
                   </button>
@@ -1382,11 +1375,10 @@ export default function WorkerDashboard() {
                   <button
                     type="button"
                     onClick={() => setComfortFilter('all')}
-                    className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${
-                      comfortFilter === 'all'
+                    className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${comfortFilter === 'all'
                         ? 'border-slate-900 bg-slate-900 text-white'
                         : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
-                    }`}
+                      }`}
                   >
                     {t('inclusive.filters.allGenders', 'All Genders')}
                   </button>
@@ -1398,11 +1390,10 @@ export default function WorkerDashboard() {
                         prev === 'female_preferred' ? 'all' : 'female_preferred'
                       )
                     }
-                    className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${
-                      comfortFilter === 'female_preferred'
+                    className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${comfortFilter === 'female_preferred'
                         ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                         : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
-                    }`}
+                      }`}
                   >
                     {t('inclusive.filters.femalePreferred', 'Female Preferred')}
                   </button>
@@ -1410,11 +1401,10 @@ export default function WorkerDashboard() {
                   <button
                     type="button"
                     onClick={() => setPairFriendlyOnly((prev) => !prev)}
-                    className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${
-                      pairFriendlyOnly
+                    className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${pairFriendlyOnly
                         ? 'border-teal-600 bg-teal-50 text-teal-800'
                         : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
-                    }`}
+                      }`}
                   >
                     <Users className="h-3 w-3 text-teal-600" />
                     <span>{t('pairWork.filterPill', 'Pair-Friendly')}</span>
@@ -1423,11 +1413,10 @@ export default function WorkerDashboard() {
                   <button
                     type="button"
                     onClick={() => setWfhOnly((prev) => !prev)}
-                    className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${
-                      wfhOnly
+                    className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${wfhOnly
                         ? 'border-indigo-600 bg-indigo-50 text-indigo-800'
                         : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
-                    }`}
+                      }`}
                   >
                     <Laptop className="h-3 w-3 text-indigo-600" />
                     <span>{t('workMode.wfhFilter', 'Work From Home')}</span>
@@ -1436,11 +1425,10 @@ export default function WorkerDashboard() {
                   <button
                     type="button"
                     onClick={() => setCareerRestartOnly((prev) => !prev)}
-                    className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${
-                      careerRestartOnly
+                    className={`shrink-0 inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${careerRestartOnly
                         ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                         : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
-                    }`}
+                      }`}
                   >
                     <Sparkles className="h-3 w-3 text-emerald-600" />
                     <span>{t('careerRestart.label', 'Career Restart Friendly')}</span>
@@ -1520,21 +1508,21 @@ export default function WorkerDashboard() {
                   onAction={
                     radiusKm < 50 || skillSearch || minWage || urgentOnly || sameDayPayOnly || shiftTimingFilter !== 'all' || categoryGroupFilter !== 'all' || workFormatFilter !== 'all' || householdFilter !== 'all' || minSafetyRating > 0 || comfortFilter !== 'all' || pairFriendlyOnly || wfhOnly || careerRestartOnly
                       ? () => {
-                          setRadiusKm(50);
-                          setSkillSearch('');
-                          setMinWage('');
-                          setUrgentOnly(false);
-                          setSameDayPayOnly(false);
-                          setShiftTimingFilter('all');
-                          setCategoryGroupFilter('all');
-                          setWorkFormatFilter('all');
-                          setHouseholdFilter('all');
-                          setMinSafetyRating(0);
-                          setComfortFilter('all');
-                          setPairFriendlyOnly(false);
-                          setWfhOnly(false);
-                          setCareerRestartOnly(false);
-                        }
+                        setRadiusKm(50);
+                        setSkillSearch('');
+                        setMinWage('');
+                        setUrgentOnly(false);
+                        setSameDayPayOnly(false);
+                        setShiftTimingFilter('all');
+                        setCategoryGroupFilter('all');
+                        setWorkFormatFilter('all');
+                        setHouseholdFilter('all');
+                        setMinSafetyRating(0);
+                        setComfortFilter('all');
+                        setPairFriendlyOnly(false);
+                        setWfhOnly(false);
+                        setCareerRestartOnly(false);
+                      }
                       : undefined
                   }
                   className="rounded-xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.03)]"
@@ -1603,14 +1591,14 @@ export default function WorkerDashboard() {
                       const isCancelledSafely = Boolean(shift.isSafetyCancelledByMe);
                       const share = !isCancelledSafely
                         ? buildFamilySafetyShare({
-                            workerName: user?.name || '',
-                            job: {
-                              ...shift,
-                              dailyWage: shift.payAmount,
-                            },
-                            employer: emp,
-                            t,
-                          })
+                          workerName: user?.name || '',
+                          job: {
+                            ...shift,
+                            dailyWage: shift.payAmount,
+                          },
+                          employer: emp,
+                          t,
+                        })
                         : null;
                       return (
                         <div key={shift._id} className="glass-card p-5 space-y-3 border border-amber-200/80">
@@ -1624,11 +1612,10 @@ export default function WorkerDashboard() {
                               </p>
                             </div>
                             <span
-                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold shrink-0 ${
-                                isCancelledSafely
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold shrink-0 ${isCancelledSafely
                                   ? 'bg-emerald-50 border border-emerald-200 text-[#15803D]'
                                   : 'bg-emerald-50 border border-emerald-200 text-emerald-700'
-                              }`}
+                                }`}
                             >
                               {isCancelledSafely
                                 ? t('safety.cancel.cancelledSafelyBadge', 'Cancelled Safely · Score Protected')
@@ -1831,12 +1818,12 @@ export default function WorkerDashboard() {
                     const empId = app.employer?._id || app.employer;
                     const familyShare = isConfirmed
                       ? buildFamilySafetyShare({
-                          workerName: user?.name || '',
-                          job: app.job || {},
-                          employer: app.employer || {},
-                          agreedTerms: app.negotiation?.agreedTerms || null,
-                          t,
-                        })
+                        workerName: user?.name || '',
+                        job: app.job || {},
+                        employer: app.employer || {},
+                        agreedTerms: app.negotiation?.agreedTerms || null,
+                        t,
+                      })
                       : null;
                     return (
                       <div key={app._id} className="glass-card p-5 flex flex-col justify-between gap-4">
@@ -1851,8 +1838,7 @@ export default function WorkerDashboard() {
                               </p>
                             </div>
                             <span
-                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ${
-                                isCancelledSafely
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ${isCancelledSafely
                                   ? 'bg-emerald-50 border border-emerald-200 text-[#15803D]'
                                   : isCompleted
                                     ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
@@ -1897,13 +1883,13 @@ export default function WorkerDashboard() {
                             ['shortlisted', 'interview_scheduled', 'offer_sent', 'hired', 'completed'].includes(
                               app.pipelineStage
                             )) && (
-                            <ApplicationPipelineStepper
-                              pipelineStage={app.pipelineStage}
-                              status={app.status}
-                              interviewDetails={app.interviewDetails}
-                              className="mt-2.5"
-                            />
-                          )}
+                              <ApplicationPipelineStepper
+                                pipelineStage={app.pipelineStage}
+                                status={app.status}
+                                interviewDetails={app.interviewDetails}
+                                className="mt-2.5"
+                              />
+                            )}
                           {app.pairWork?.isPairApplication && (
                             <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-[11px] font-bold text-teal-800">
                               <Users className="h-3 w-3 text-teal-600" />
@@ -2085,71 +2071,71 @@ export default function WorkerDashboard() {
                             </div>
                           )}
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[11px] text-slate-400">
-                            Applied {new Date(app.createdAt).toLocaleDateString('en-IN')}
-                          </span>
-                          <div className="flex flex-wrap items-center gap-2">
-                          {(isCompleted ||
-                            app.pipelineStage === 'completed' ||
-                            Boolean(app.shiftHandshake?.endPinVerifiedAt)) && (
-                            <button
-                              type="button"
-                              onClick={() => setCertificateAppId(app._id)}
-                              className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 text-[11px] font-bold text-emerald-800 transition"
-                            >
-                              <Award className="h-3.5 w-3.5 text-emerald-600" />
-                              <span>{t('certificate.viewCertBtn', 'View Certificate')}</span>
-                            </button>
-                          )}
-                          {app.status === 'accepted' && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSafetyCancelTarget({
-                                  applicationId: app._id,
-                                  jobTitle: app.job?.title || app.job?.requiredSkill || 'Shift',
-                                  employerName: empName,
-                                })
-                              }
-                              className="min-h-[36px] inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 transition"
-                            >
-                              <span>{t('safety.cancel.triggerBtn', 'Cancel — Unsafe / Uncomfortable')}</span>
-                            </button>
-                          )}
-                          {isCompleted && (
-                            alreadyRated ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                {t('trustProof.alreadyRated', 'Rated')} ({app.workerRating.overall} ★)
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setRatingTargetApp(app)}
-                                className="min-h-[36px] inline-flex items-center gap-1 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white px-3 py-1.5 text-xs font-bold shadow-xs transition"
-                              >
-                                <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300" />
-                                <span>{t('trustProof.rateEmployer', 'Rate Payment & Safety')}</span>
-                              </button>
-                            )
-                          )}
-                          {empId && !isCancelledSafely && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSafetyReportTarget({
-                                  reportedUserId: empId,
-                                  reportedUserName: empName,
-                                  jobId: app.job?._id || app.job,
-                                })
-                              }
-                              className="min-h-[36px] inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 transition"
-                            >
-                              <ShieldAlert className="h-3 w-3 text-rose-600" />
-                              <span>{t('safety.reportBtn', 'Report')}</span>
-                            </button>
-                          )}
-                          </div>
+                            <span className="text-[11px] text-slate-400">
+                              Applied {new Date(app.createdAt).toLocaleDateString('en-IN')}
+                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {(isCompleted ||
+                                app.pipelineStage === 'completed' ||
+                                Boolean(app.shiftHandshake?.endPinVerifiedAt)) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setCertificateAppId(app._id)}
+                                    className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 text-[11px] font-bold text-emerald-800 transition"
+                                  >
+                                    <Award className="h-3.5 w-3.5 text-emerald-600" />
+                                    <span>{t('certificate.viewCertBtn', 'View Certificate')}</span>
+                                  </button>
+                                )}
+                              {app.status === 'accepted' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSafetyCancelTarget({
+                                      applicationId: app._id,
+                                      jobTitle: app.job?.title || app.job?.requiredSkill || 'Shift',
+                                      employerName: empName,
+                                    })
+                                  }
+                                  className="min-h-[36px] inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 px-2.5 py-1.5 text-[11px] font-semibold text-amber-900 transition"
+                                >
+                                  <span>{t('safety.cancel.triggerBtn', 'Cancel — Unsafe / Uncomfortable')}</span>
+                                </button>
+                              )}
+                              {isCompleted && (
+                                alreadyRated ? (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    {t('trustProof.alreadyRated', 'Rated')} ({app.workerRating.overall} ★)
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => setRatingTargetApp(app)}
+                                    className="min-h-[36px] inline-flex items-center gap-1 rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white px-3 py-1.5 text-xs font-bold shadow-xs transition"
+                                  >
+                                    <Star className="h-3.5 w-3.5 fill-amber-300 text-amber-300" />
+                                    <span>{t('trustProof.rateEmployer', 'Rate Payment & Safety')}</span>
+                                  </button>
+                                )
+                              )}
+                              {empId && !isCancelledSafely && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setSafetyReportTarget({
+                                      reportedUserId: empId,
+                                      reportedUserName: empName,
+                                      jobId: app.job?._id || app.job,
+                                    })
+                                  }
+                                  className="min-h-[36px] inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 transition"
+                                >
+                                  <ShieldAlert className="h-3 w-3 text-rose-600" />
+                                  <span>{t('safety.reportBtn', 'Report')}</span>
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </div>
                       </div>
@@ -2222,144 +2208,152 @@ export default function WorkerDashboard() {
 
         {/* ── Skills & Trades Edit Modal ────────────────────────────────────────── */}
         {skillsModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/60 backdrop-blur-xs overflow-y-auto">
-            <div className="relative w-full max-w-2xl rounded-3xl bg-white p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
-              <button
-                onClick={() => setSkillsModalOpen(false)}
-                className="absolute top-5 right-5 text-stone-400 hover:text-stone-700 transition"
-                aria-label={t('common.close', 'Close')}
+          <ModalPortal onClose={() => setSkillsModalOpen(false)}>
+            <div
+              onClick={() => setSkillsModalOpen(false)}
+              className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="relative w-full max-w-2xl rounded-2xl bg-white p-5 sm:p-7 shadow-2xl max-h-[90dvh] overflow-y-auto"
               >
-                <X className="h-5 w-5" />
-              </button>
+                <button
+                  onClick={() => setSkillsModalOpen(false)}
+                  className="absolute top-5 right-5 text-stone-400 hover:text-stone-700 transition"
+                  aria-label={t('common.close', 'Close')}
+                >
+                  <X className="h-5 w-5" />
+                </button>
 
-              <h3 className="text-lg font-bold text-stone-900 pb-2 border-b border-stone-100">
-                {t('worker.updateTrackSkills')}
-              </h3>
+                <h3 className="text-lg font-bold text-stone-900 pb-2 border-b border-stone-100">
+                  {t('worker.updateTrackSkills')}
+                </h3>
 
-              {/* Track Selector inside Modal */}
-              <div className="mt-4 mb-4">
-                <label className="text-xs font-semibold uppercase text-stone-500 tracking-wide block mb-2">
-                  {t('auth.workTrackPreference')}
-                </label>
-                <div className="grid grid-cols-3 gap-2">
+                {/* Track Selector inside Modal */}
+                <div className="mt-4 mb-4">
+                  <label className="text-xs font-semibold uppercase text-stone-500 tracking-wide block mb-2">
+                    {t('auth.workTrackPreference')}
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingWorkerType('local')}
+                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${editingWorkerType === 'local'
+                        ? 'border-amber-600 bg-amber-50 text-amber-900 shadow-2xs'
+                        : 'border-stone-200 text-stone-600 hover:bg-stone-50'
+                        }`}
+                    >
+                      <Hammer className="h-3.5 w-3.5" />
+                      {t('worker.localTrack')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingWorkerType('skilled')}
+                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${editingWorkerType === 'skilled'
+                        ? 'border-indigo-600 bg-indigo-50 text-indigo-900 shadow-2xs'
+                        : 'border-stone-200 text-stone-600 hover:bg-stone-50'
+                        }`}
+                    >
+                      <Laptop className="h-3.5 w-3.5" />
+                      {t('worker.skilledTrack')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingWorkerType('both')}
+                      className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${editingWorkerType === 'both'
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-900 shadow-2xs'
+                        : 'border-stone-200 text-stone-600 hover:bg-stone-50'
+                        }`}
+                    >
+                      <Layers className="h-3.5 w-3.5" />
+                      {t('worker.dualTrack')}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Modal Catalog Tabs */}
+                <div className="flex gap-2 border-b border-stone-200 mb-4">
                   <button
                     type="button"
-                    onClick={() => setEditingWorkerType('local')}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${editingWorkerType === 'local'
-                      ? 'border-amber-600 bg-amber-50 text-amber-900 shadow-2xs'
-                      : 'border-stone-200 text-stone-600 hover:bg-stone-50'
+                    onClick={() => setEditTrackTab('trades')}
+                    className={`flex items-center gap-1.5 pb-2.5 px-3 text-xs font-bold border-b-2 transition ${editTrackTab === 'trades'
+                      ? 'border-amber-600 text-amber-900'
+                      : 'border-transparent text-stone-500 hover:text-stone-800'
                       }`}
                   >
                     <Hammer className="h-3.5 w-3.5" />
-                    {t('worker.localTrack')}
+                    {t('worker.trackLocalBtn')} ({editingTrades.length})
                   </button>
                   <button
                     type="button"
-                    onClick={() => setEditingWorkerType('skilled')}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${editingWorkerType === 'skilled'
-                      ? 'border-indigo-600 bg-indigo-50 text-indigo-900 shadow-2xs'
-                      : 'border-stone-200 text-stone-600 hover:bg-stone-50'
+                    onClick={() => setEditTrackTab('skills')}
+                    className={`flex items-center gap-1.5 pb-2.5 px-3 text-xs font-bold border-b-2 transition ${editTrackTab === 'skills'
+                      ? 'border-indigo-600 text-indigo-900'
+                      : 'border-transparent text-stone-500 hover:text-stone-800'
                       }`}
                   >
                     <Laptop className="h-3.5 w-3.5" />
-                    {t('worker.skilledTrack')}
+                    {t('worker.trackSkilledBtn')} ({editingSkills.length})
+                  </button>
+                </div>
+
+                {editTrackTab === 'trades' ? (
+                  <LocalTradeSelector
+                    selectedTrades={editingTrades}
+                    onChange={setEditingTrades}
+                  />
+                ) : (
+                  <WorkerCourseSelector
+                    selectedCourses={editingSkills}
+                    onChange={setEditingSkills}
+                  />
+                )}
+
+                {/* Workplace / Company Autocomplete inside modal */}
+                <div className="mt-5 rounded-2xl border border-stone-200/90 bg-stone-50/50 p-3.5">
+                  <CompanyAutocompleteSelector
+                    value={editingCompany}
+                    selectedIndustry={editingCompanyIndustry}
+                    onChange={(selected) => {
+                      if (typeof selected === 'string') {
+                        setEditingCompany(selected);
+                        setEditingCompanyIndustry('');
+                      } else if (selected) {
+                        setEditingCompany(selected.name || '');
+                        setEditingCompanyIndustry(selected.industry || '');
+                      } else {
+                        setEditingCompany('');
+                        setEditingCompanyIndustry('');
+                      }
+                    }}
+                    label={t('profile.workplaceOptional', 'Current or Previous Workplace (Optional)')}
+                    placeholder={t('profile.workerCompanyPlaceholder', 'Search company (e.g. TCS, Swiggy, L&T, DMart)...')}
+                    allowFresher={true}
+                    allowLocalBusiness={true}
+                  />
+                </div>
+
+                <div className="mt-5 flex justify-end gap-3 pt-3 border-t border-stone-100">
+                  <button
+                    type="button"
+                    onClick={() => setSkillsModalOpen(false)}
+                    className="rounded-2xl border border-stone-200 bg-stone-100 hover:bg-stone-200 px-5 py-2.5 text-sm font-semibold text-stone-700 transition"
+                  >
+                    {t('common.cancel')}
                   </button>
                   <button
                     type="button"
-                    onClick={() => setEditingWorkerType('both')}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-center gap-1.5 ${editingWorkerType === 'both'
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-900 shadow-2xs'
-                      : 'border-stone-200 text-stone-600 hover:bg-stone-50'
-                      }`}
+                    onClick={handleSaveProfileSkills}
+                    disabled={skillsSaving || (editingTrades.length === 0 && editingSkills.length === 0)}
+                    className="flex items-center gap-2 rounded-2xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 px-5 py-2.5 text-sm font-semibold text-white transition"
                   >
-                    <Layers className="h-3.5 w-3.5" />
-                    {t('worker.dualTrack')}
+                    {skillsSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {t('worker.saveProfile')} ({editingTrades.length + editingSkills.length})
                   </button>
                 </div>
               </div>
-
-              {/* Modal Catalog Tabs */}
-              <div className="flex gap-2 border-b border-stone-200 mb-4">
-                <button
-                  type="button"
-                  onClick={() => setEditTrackTab('trades')}
-                  className={`flex items-center gap-1.5 pb-2.5 px-3 text-xs font-bold border-b-2 transition ${editTrackTab === 'trades'
-                    ? 'border-amber-600 text-amber-900'
-                    : 'border-transparent text-stone-500 hover:text-stone-800'
-                    }`}
-                >
-                  <Hammer className="h-3.5 w-3.5" />
-                  {t('worker.trackLocalBtn')} ({editingTrades.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEditTrackTab('skills')}
-                  className={`flex items-center gap-1.5 pb-2.5 px-3 text-xs font-bold border-b-2 transition ${editTrackTab === 'skills'
-                    ? 'border-indigo-600 text-indigo-900'
-                    : 'border-transparent text-stone-500 hover:text-stone-800'
-                    }`}
-                >
-                  <Laptop className="h-3.5 w-3.5" />
-                  {t('worker.trackSkilledBtn')} ({editingSkills.length})
-                </button>
-              </div>
-
-              {editTrackTab === 'trades' ? (
-                <LocalTradeSelector
-                  selectedTrades={editingTrades}
-                  onChange={setEditingTrades}
-                />
-              ) : (
-                <WorkerCourseSelector
-                  selectedCourses={editingSkills}
-                  onChange={setEditingSkills}
-                />
-              )}
-
-              {/* Workplace / Company Autocomplete inside modal */}
-              <div className="mt-5 rounded-2xl border border-stone-200/90 bg-stone-50/50 p-3.5">
-                <CompanyAutocompleteSelector
-                  value={editingCompany}
-                  selectedIndustry={editingCompanyIndustry}
-                  onChange={(selected) => {
-                    if (typeof selected === 'string') {
-                      setEditingCompany(selected);
-                      setEditingCompanyIndustry('');
-                    } else if (selected) {
-                      setEditingCompany(selected.name || '');
-                      setEditingCompanyIndustry(selected.industry || '');
-                    } else {
-                      setEditingCompany('');
-                      setEditingCompanyIndustry('');
-                    }
-                  }}
-                  label={t('profile.workplaceOptional', 'Current or Previous Workplace (Optional)')}
-                  placeholder={t('profile.workerCompanyPlaceholder', 'Search company (e.g. TCS, Swiggy, L&T, DMart)...')}
-                  allowFresher={true}
-                  allowLocalBusiness={true}
-                />
-              </div>
-
-              <div className="mt-5 flex justify-end gap-3 pt-3 border-t border-stone-100">
-                <button
-                  type="button"
-                  onClick={() => setSkillsModalOpen(false)}
-                  className="rounded-2xl border border-stone-200 bg-stone-100 hover:bg-stone-200 px-5 py-2.5 text-sm font-semibold text-stone-700 transition"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveProfileSkills}
-                  disabled={skillsSaving || (editingTrades.length === 0 && editingSkills.length === 0)}
-                  className="flex items-center gap-2 rounded-2xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 px-5 py-2.5 text-sm font-semibold text-white transition"
-                >
-                  {skillsSaving && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {t('worker.saveProfile')} ({editingTrades.length + editingSkills.length})
-                </button>
-              </div>
             </div>
-          </div>
+          </ModalPortal>
         )}
         {/* Read-Only Tamper-Proof Performance Scorecard Preview */}
         <PerformanceScorecardModal
@@ -2410,6 +2404,14 @@ export default function WorkerDashboard() {
           jobId={safetyReportTarget?.jobId}
           shiftId={safetyReportTarget?.shiftId}
           onClose={() => setSafetyReportTarget(null)}
+          onSubmitted={(res) => {
+            setBanner({
+              type: 'success',
+              message:
+                res?.message ||
+                t('safety.reportSubmittedToast', 'Safety report submitted to Admins.'),
+            });
+          }}
         />
         <SosEmergencyModal
           isOpen={Boolean(sosModalTarget)}

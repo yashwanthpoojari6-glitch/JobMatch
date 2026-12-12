@@ -452,7 +452,7 @@ export default function AnalyticsPanel({ role = 'worker' }) {
           return (
             <div
               key={card.id}
-              className="rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)] min-w-0"
+              className="h-full flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-[0_1px_3px_rgba(15,23,42,0.03)] min-w-0"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-[11px] sm:text-xs font-semibold text-slate-500 leading-snug">

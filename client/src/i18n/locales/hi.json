@@ -1960,7 +1960,8 @@
       "employerCheckedInToast": "{{name}} ने {{job}} के लिए स्टार्ट PIN सत्यापित कर चेक-इन किया!",
       "employerCheckedOutToast": "{{name}} ने एंड PIN सत्यापित किया — {{job}} सुरक्षित समाप्त!",
       "employerPinRefreshedToast": "{{job}} के लिए नया शिफ्ट PIN जनरेट किया गया।"
-    }
+    },
+    "reportSubmittedToast": "सुरक्षा रिपोर्ट एडमिन को भेज दी गई है।"
   },
   "landing": {
     "featureHyperlocalDesc": "लाइव GPS दूरी के साथ होम कुक, दर्जी, केयरगिवर, इलेक्ट्रीशियन, प्लंबर और स्थानीय सेवा कर्मियों के लिए तुरंत मिलान।"

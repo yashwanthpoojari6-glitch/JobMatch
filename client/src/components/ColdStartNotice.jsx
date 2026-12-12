@@ -22,7 +22,7 @@ export default function ColdStartNotice() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed top-3 left-1/2 -translate-x-1/2 z-[70] max-w-[calc(100%-1.5rem)] rounded-full border border-emerald-200 bg-white/95 backdrop-blur-md px-4 py-2 shadow-lg flex items-center gap-2 text-xs font-semibold text-emerald-900"
+      className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] max-w-[calc(100%-1.5rem)] rounded-full border border-emerald-200 bg-white/95 backdrop-blur-md px-4 py-2 shadow-lg flex items-center gap-2 text-xs font-semibold text-emerald-900"
     >
       <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600 shrink-0" />
       <span className="truncate">

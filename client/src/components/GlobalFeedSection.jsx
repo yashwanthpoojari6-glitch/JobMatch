@@ -564,11 +564,10 @@ export default function GlobalFeedSection({ onStartChat }) {
             <button
               type="button"
               onClick={handleToggleRequestsPopover}
-              className={`relative inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
-                requestsOpen
+              className={`relative inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${requestsOpen
                   ? 'border-[#16A34A] bg-emerald-50 text-[#15803D]'
                   : 'border-slate-200 bg-[#F8FAFC] text-slate-700 hover:bg-emerald-50/70 hover:border-emerald-200 hover:text-[#15803D]'
-              }`}
+                }`}
             >
               <UserCheck className="h-3.5 w-3.5 text-[#16A34A]" />
               <span>{t('social.followRequests', 'Follow Requests')}</span>
@@ -599,13 +598,13 @@ export default function GlobalFeedSection({ onStartChat }) {
                     <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
                       {user?.isPrivateAccount
                         ? t(
-                            'social.privateAccountDesc',
-                            'Only people you approve can follow you and view your following feed status.'
-                          )
+                          'social.privateAccountDesc',
+                          'Only people you approve can follow you and view your following feed status.'
+                        )
                         : t(
-                            'social.publicAccountDesc',
-                            'Anyone can follow your profile immediately without approval.'
-                          )}
+                          'social.publicAccountDesc',
+                          'Anyone can follow your profile immediately without approval.'
+                        )}
                     </p>
                   </div>
                   <button
@@ -613,14 +612,12 @@ export default function GlobalFeedSection({ onStartChat }) {
                     onClick={handleToggleAccountPrivacy}
                     disabled={privacyBusy}
                     aria-label={t('social.accountPrivacy', 'Account Privacy')}
-                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition cursor-pointer disabled:opacity-60 ${
-                      user?.isPrivateAccount ? 'bg-[#16A34A]' : 'bg-slate-300'
-                    }`}
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition cursor-pointer disabled:opacity-60 ${user?.isPrivateAccount ? 'bg-[#16A34A]' : 'bg-slate-300'
+                      }`}
                   >
                     <span
-                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
-                        user?.isPrivateAccount ? 'translate-x-6' : 'translate-x-1'
-                      }`}
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${user?.isPrivateAccount ? 'translate-x-6' : 'translate-x-1'
+                        }`}
                     />
                   </button>
                 </div>
@@ -642,9 +639,9 @@ export default function GlobalFeedSection({ onStartChat }) {
                       const reqAvatar = getPublicAvatar(reqUser);
                       const sub = toTitleCase(
                         reqUser.employerProfile?.companyName ||
-                          reqUser.studentProfile?.college ||
-                          reqUser.workerProfile?.trades?.[0] ||
-                          ''
+                        reqUser.studentProfile?.college ||
+                        reqUser.workerProfile?.trades?.[0] ||
+                        ''
                       );
                       const isActing = respondingId === reqUser._id;
                       return (
@@ -737,7 +734,7 @@ export default function GlobalFeedSection({ onStartChat }) {
           {peopleDropdownOpen && (
             <div
               onMouseDown={(e) => e.preventDefault()}
-              className="absolute left-0 right-0 w-full max-w-full mt-1.5 z-30 rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden"
+              className="absolute left-0 right-0 w-full max-w-full mt-1.5 z-40 rounded-2xl border border-slate-200 bg-white shadow-xl overflow-hidden"
             >
               <div className="px-3.5 py-2 bg-[#F8FAFC] border-b border-slate-100 flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wide">
                 <span>
@@ -775,14 +772,14 @@ export default function GlobalFeedSection({ onStartChat }) {
                       const pAvatar = getPublicAvatar(person);
                       const pSub = toTitleCase(
                         person.employerProfile?.companyName ||
-                          person.studentProfile?.college ||
-                          person.workerProfile?.trades?.[0] ||
-                          ''
+                        person.studentProfile?.college ||
+                        person.workerProfile?.trades?.[0] ||
+                        ''
                       );
                       const isPrivLocked = Boolean(
                         (person.isPrivate || person.isPrivateAccount) &&
-                          person.followStatus !== 'following' &&
-                          user?.role !== 'admin'
+                        person.followStatus !== 'following' &&
+                        user?.role !== 'admin'
                       );
                       return (
                         <div
@@ -837,10 +834,10 @@ export default function GlobalFeedSection({ onStartChat }) {
                                   prev.map((item) =>
                                     String(item._id) === String(person._id)
                                       ? {
-                                          ...item,
-                                          followStatus,
-                                          followersCount: targetFollowersCount,
-                                        }
+                                        ...item,
+                                        followStatus,
+                                        followersCount: targetFollowersCount,
+                                      }
                                       : item
                                   )
                                 );
@@ -878,11 +875,10 @@ export default function GlobalFeedSection({ onStartChat }) {
         onDragOver={handleComposerDragOver}
         onDragLeave={handleComposerDragLeave}
         onDrop={handleComposerDrop}
-        className={`relative bg-white border rounded-2xl p-4 sm:p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)] space-y-3.5 transition-colors ${
-          isComposerDragging
+        className={`relative bg-white border rounded-2xl p-4 sm:p-5 shadow-[0_1px_3px_rgba(15,23,42,0.03)] space-y-3.5 transition-colors ${isComposerDragging
             ? 'border-2 border-dashed border-emerald-500 bg-emerald-50/40'
             : 'border-slate-200/90'
-        }`}
+          }`}
       >
         {isComposerDragging && (
           <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center rounded-2xl bg-emerald-50/90 backdrop-blur-[1px]">
@@ -1062,15 +1058,15 @@ export default function GlobalFeedSection({ onStartChat }) {
             const isCommentsOpen = Boolean(openComments[post._id]);
             const isAuthorLocked = Boolean(
               (author.isPrivate || author.isPrivateAccount) &&
-                post.followStatus !== 'following' &&
-                !isAuthor &&
-                !isAdmin
+              post.followStatus !== 'following' &&
+              !isAuthor &&
+              !isAdmin
             );
             const subtitle = toTitleCase(
               author.employerProfile?.companyName ||
-                author.studentProfile?.college ||
-                author.workerProfile?.localTrades?.[0] ||
-                ''
+              author.studentProfile?.college ||
+              author.workerProfile?.localTrades?.[0] ||
+              ''
             );
             const resolvedMediaUrl = post.mediaUrl ? resolveUploadUrl(post.mediaUrl) : '';
 
@@ -1280,9 +1276,8 @@ export default function GlobalFeedSection({ onStartChat }) {
                                   <div className="flex flex-wrap items-center gap-1.5">
                                     <span
                                       onClick={() => cUser._id && navigate(`/profile/${cUser._id}`)}
-                                      className={`text-xs font-bold text-slate-900 ${
-                                        cUser._id ? 'cursor-pointer hover:underline' : ''
-                                      }`}
+                                      className={`text-xs font-bold text-slate-900 ${cUser._id ? 'cursor-pointer hover:underline' : ''
+                                        }`}
                                     >
                                       {cName}
                                     </span>

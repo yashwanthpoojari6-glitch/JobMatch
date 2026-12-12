@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import API from '../api/axios';
+import ModalPortal from './ModalPortal';
 import { Star, Loader2, X, ShieldAlert } from 'lucide-react';
 
 const WORKER_TAGS = [
@@ -26,14 +27,6 @@ function PerformanceRatingModalContent({ target, onClose, onSubmitted, onNotify 
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState('');
-
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose?.();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
 
   const isRatingEmployer = target.revieweeRole === 'employer';
   const availableTags = isRatingEmployer ? EMPLOYER_TAGS : WORKER_TAGS;
@@ -79,38 +72,40 @@ function PerformanceRatingModalContent({ target, onClose, onSubmitted, onNotify 
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[2px]"
-      onClick={onClose}
-    >
-      <form
-        onSubmit={handleSubmit}
-        onClick={(e) => e.stopPropagation()}
-        className="w-[calc(100%-0.5rem)] max-w-md max-h-[88dvh] overflow-y-auto rounded-2xl border border-slate-200/85 bg-white p-4 sm:p-6 shadow-2xl space-y-4 text-left"
+    <ModalPortal onClose={() => !submitting && onClose?.()}>
+      <div
+        className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto"
+        onClick={() => !submitting && onClose?.()}
       >
-        <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
-          <div className="min-w-0">
-            <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-              {isRatingEmployer
-                ? t('ratings.modalTitleEmployer', 'Rate Employer Experience')
-                : t('ratings.modalTitleWorker', 'Rate Worker / Student Performance')}
-            </h3>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              {t('ratings.modalSub', {
-                name: target.revieweeName || t('common.member', 'Member'),
-                defaultValue: `Share honest feedback for ${target.revieweeName || 'Member'} based on this completed engagement.`,
-              })}
-            </p>
+        <form
+          onSubmit={handleSubmit}
+          onClick={(e) => e.stopPropagation()}
+          className="relative w-full max-w-md max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-slate-200/85 bg-white shadow-2xl text-left"
+        >
+          <div className="shrink-0 flex items-start justify-between gap-2 border-b border-slate-100 px-4 sm:px-6 py-4">
+            <div className="min-w-0">
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                {isRatingEmployer
+                  ? t('ratings.modalTitleEmployer', 'Rate Employer Experience')
+                  : t('ratings.modalTitleWorker', 'Rate Worker / Student Performance')}
+              </h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                {t('ratings.modalSub', {
+                  name: target.revieweeName || t('common.member', 'Member'),
+                  defaultValue: `Share honest feedback for ${target.revieweeName || 'Member'} based on this completed engagement.`,
+                })}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('common.close', 'Close')}
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 shrink-0"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('common.close', 'Close')}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 shrink-0"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
 
         <div className="rounded-2xl border border-amber-200/80 bg-amber-50/40 p-4 text-center space-y-2">
           <span className="block text-xs font-bold text-slate-700">
@@ -189,8 +184,9 @@ function PerformanceRatingModalContent({ target, onClose, onSubmitted, onNotify 
             <span>{err}</span>
           </div>
         )}
+          </div>
 
-        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+        <div className="shrink-0 flex justify-end gap-2 px-4 sm:px-6 py-3 border-t border-slate-100 bg-white">
           <button
             type="button"
             onClick={onClose}
@@ -211,8 +207,9 @@ function PerformanceRatingModalContent({ target, onClose, onSubmitted, onNotify 
             </span>
           </button>
         </div>
-      </form>
-    </div>
+        </form>
+      </div>
+    </ModalPortal>
   );
 }
 

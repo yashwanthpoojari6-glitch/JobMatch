@@ -1,17 +1,18 @@
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { resolveUploadUrl, handleMediaImgError } from '../utils/mediaUrl';
+import ModalPortal from './ModalPortal';
 
 export default function WorkPhotoLightbox({ photo, onClose }) {
   const { t } = useTranslation();
   if (!photo) return null;
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[9999] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
-      onClick={onClose}
-    >
+  return (
+    <ModalPortal onClose={onClose}>
+      <div
+        className="fixed inset-0 z-[9999] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+        onClick={onClose}
+      >
       <div
         className="relative max-w-2xl w-full bg-white rounded-2xl overflow-hidden shadow-2xl border border-slate-200 animate-bento-in"
         onClick={(e) => e.stopPropagation()}
@@ -41,7 +42,7 @@ export default function WorkPhotoLightbox({ photo, onClose }) {
           </div>
         )}
       </div>
-    </div>,
-    document.body
+    </div>
+    </ModalPortal>
   );
 }

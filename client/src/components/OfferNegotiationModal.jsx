@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import ModalPortal from './ModalPortal';
 import {
   X,
   IndianRupee,
@@ -92,14 +93,6 @@ function OfferNegotiationModalInner({
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape' && !submitting) onClose?.();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [submitting, onClose]);
 
   const postedPayNum = Number(job.dailyWage);
   const hasPostedPay = Number.isFinite(postedPayNum) && postedPayNum > 0;
@@ -273,14 +266,15 @@ function OfferNegotiationModalInner({
             : t('offer.applyPostedBtn', 'Apply with Posted Terms');
 
   return (
-    <div
-      onClick={() => !submitting && onClose?.()}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-3 sm:p-4 backdrop-blur-[2px] overflow-hidden"
-    >
+    <ModalPortal onClose={() => !submitting && onClose?.()}>
       <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-[calc(100%-0.5rem)] max-w-lg max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl min-w-0"
+        onClick={() => !submitting && onClose?.()}
+        className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto"
       >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="relative w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl min-w-0"
+        >
         {/* Sticky Header */}
         <div className="shrink-0 flex items-start justify-between gap-3 border-b border-slate-200 px-4 sm:px-5 py-3.5 sm:py-4 bg-[#F8FAFC]">
           <div className="min-w-0">
@@ -800,5 +794,6 @@ function OfferNegotiationModalInner({
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }

@@ -72,10 +72,10 @@ export default function WorkerCard({
   const contact = normalizeIndianPhone(worker.phone);
   const waUrl = worker.phone
     ? buildWhatsAppUrl(
-        worker.phone,
-        waMessage ||
-          `Hello ${workerName}, I found your profile on JobMatch and have a shift available. Are you free to report?`
-      )
+      worker.phone,
+      waMessage ||
+      `Hello ${workerName}, I found your profile on JobMatch and have a shift available. Are you free to report?`
+    )
     : '';
 
   const workerType = wp.workerType || 'local';
@@ -331,7 +331,7 @@ export default function WorkerCard({
               {menuOpen && (
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="absolute right-0 bottom-10 z-30 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg space-y-0.5"
+                  className="absolute right-0 bottom-10 z-40 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg space-y-0.5"
                 >
                   <div className="px-1 py-0.5">
                     <FollowButton

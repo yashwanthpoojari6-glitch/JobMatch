@@ -279,6 +279,7 @@ router.post('/report', protect, async (req, res) => {
         ? 'Safety report submitted to Admins and user blocked from messaging you.'
         : 'Safety report submitted to Admins.',
       data: report,
+      blocked: shouldBlock,
       blockedUserId: shouldBlock ? String(reportedUserId) : null,
     });
   } catch (error) {

@@ -1960,7 +1960,8 @@
       "employerCheckedInToast": "{{name}} verified Start PIN & checked in for {{job}}!",
       "employerCheckedOutToast": "{{name}} verified End PIN — {{job}} completed safely!",
       "employerPinRefreshedToast": "A fresh shift PIN was generated for {{job}}."
-    }
+    },
+    "reportSubmittedToast": "Safety report submitted to Admins."
   },
   "landing": {
     "featureHyperlocalDesc": "Instant matchmaking for home cooks, tailors, caregivers, electricians, plumbers, and local service pros with live GPS proximity."

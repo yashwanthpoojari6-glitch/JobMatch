@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Mic, Square, Trash2, Upload, Send, Loader2, AlertCircle } from 'lucide-react';
 import CompactAudioPlayer from './CompactAudioPlayer';
@@ -37,12 +37,12 @@ export default function VoiceRecorder({
   const timerRef = useRef(null);
   const secondsRef = useRef(0);
 
-  const stopTracks = () => {
+  const stopTracks = useCallback(() => {
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     }
-  };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -56,7 +56,7 @@ export default function VoiceRecorder({
       }
       stopTracks();
     };
-  }, []);
+  }, [stopTracks]);
 
   useEffect(() => {
     return () => {

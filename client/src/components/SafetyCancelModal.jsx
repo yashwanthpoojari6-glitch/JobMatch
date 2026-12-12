@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ShieldCheck, ShieldAlert, Loader2, X } from 'lucide-react';
 import API from '../api/axios';
+import ModalPortal from './ModalPortal';
 
 const CANCEL_REASONS = [
   { key: 'unsafe_location', labelKey: 'safety.reasons.unsafe_location', fallback: 'Unsafe Location' },
@@ -18,14 +19,6 @@ function SafetyCancelModalInner({ target, onClose, onCancelled }) {
   const [blockEmployer, setBlockEmployer] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose?.();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -52,14 +45,15 @@ function SafetyCancelModalInner({ target, onClose, onCancelled }) {
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
-      onClick={onClose}
-    >
+    <ModalPortal onClose={() => !submitting && onClose?.()}>
       <div
-        className="w-full max-w-md max-h-[90dvh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto"
+        onClick={() => !submitting && onClose?.()}
       >
+        <div
+          className="relative w-full max-w-md max-h-[90dvh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+          onClick={(e) => e.stopPropagation()}
+        >
         <div className="shrink-0 flex items-start justify-between gap-3 border-b border-slate-100 px-4 sm:px-5 py-3.5 sm:py-4">
           <div className="flex items-center gap-2 min-w-0">
             <ShieldAlert className="h-5 w-5 text-rose-600 shrink-0" />
@@ -169,6 +163,7 @@ function SafetyCancelModalInner({ target, onClose, onCancelled }) {
         </form>
       </div>
     </div>
+    </ModalPortal>
   );
 }
 

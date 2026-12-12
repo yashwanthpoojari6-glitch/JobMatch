@@ -47,7 +47,7 @@ export default function Navbar() {
   const dashboardPath = user ? roleDashboardPaths[user.role] : '/';
 
   return (
-    <nav className="glass-nav sticky top-0 z-50">
+    <nav className="glass-nav sticky top-0 z-30">
       <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* ---------- Logo ---------- */}
         <Link
@@ -91,9 +91,8 @@ export default function Navbar() {
                   {user.name}
                 </span>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${
-                    roleBadgeColors[user.role]
-                  }`}
+                  className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${roleBadgeColors[user.role]
+                    }`}
                 >
                   {t(`admin.role${user.role.charAt(0).toUpperCase()}${user.role.slice(1)}`, user.role)}
                 </span>
@@ -151,9 +150,8 @@ export default function Navbar() {
                   {user.name}
                 </span>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${
-                    roleBadgeColors[user.role]
-                  }`}
+                  className={`rounded-full px-2 py-0.5 text-xs font-semibold capitalize ${roleBadgeColors[user.role]
+                    }`}
                 >
                   {t(`admin.role${user.role.charAt(0).toUpperCase()}${user.role.slice(1)}`, user.role)}
                 </span>

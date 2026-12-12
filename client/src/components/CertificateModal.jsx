@@ -14,6 +14,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import API from '../api/axios';
+import ModalPortal from './ModalPortal';
 
 function escapeHtml(raw) {
   return String(raw ?? '')
@@ -291,14 +292,15 @@ export default function CertificateModal({ isOpen, applicationId = null, onClose
   };
 
   return (
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[2px]"
-    >
+    <ModalPortal onClose={onClose}>
       <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-[calc(100%-0.5rem)] max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        onClick={onClose}
+        className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto"
       >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="relative w-full max-w-2xl max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+        >
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between gap-3 border-b border-slate-200 bg-[#F8FAFC] px-4 sm:px-5 py-3.5">
           <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2 min-w-0">
@@ -443,5 +445,6 @@ export default function CertificateModal({ isOpen, applicationId = null, onClose
         )}
       </div>
     </div>
+    </ModalPortal>
   );
 }

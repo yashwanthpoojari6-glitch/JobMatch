@@ -72,6 +72,7 @@ import OfferNegotiationModal from '../components/OfferNegotiationModal';
 import OfferSummaryBlock from '../components/OfferSummaryBlock';
 import { requestDisputesSubTab, countActiveDisputes } from '../utils/notificationNav';
 import PerformanceRatingModal from '../components/PerformanceRatingModal';
+import ModalPortal from '../components/ModalPortal';
 import { WorkerCardGridSkeleton, JobCardGridSkeleton } from '../components/SkeletonCards';
 import { getPublicDisplayName } from '../utils/displayName';
 import { toTitleCase } from '../utils/textFormat';
@@ -1030,7 +1031,7 @@ export default function EmployerDashboard() {
         {/* Banner */}
         {banner && (
           <div
-            className={`fixed bottom-6 right-6 z-50 flex max-w-md items-center gap-3 rounded-2xl border px-5 py-4 shadow-xl transition-all ${banner.type === 'success'
+            className={`fixed bottom-6 right-6 z-[60] flex max-w-md items-center gap-3 rounded-2xl border px-5 py-4 shadow-xl transition-all ${banner.type === 'success'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
               : 'border-rose-200 bg-rose-50 text-rose-800'
               }`}
@@ -1209,11 +1210,10 @@ export default function EmployerDashboard() {
               <button
                 type="button"
                 onClick={() => setOverviewView('summary')}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  overviewView === 'summary'
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${overviewView === 'summary'
                     ? 'bg-emerald-600 text-white shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
                 <span>{t('common.overview', 'Overview')}</span>
@@ -1221,11 +1221,10 @@ export default function EmployerDashboard() {
               <button
                 type="button"
                 onClick={() => setOverviewView('analytics')}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  overviewView === 'analytics'
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${overviewView === 'analytics'
                     ? 'bg-emerald-600 text-white shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 <BarChart3 className="h-3.5 w-3.5 shrink-0" />
                 <span>{t('analytics.spendTab', 'Spend & Analytics')}</span>
@@ -1310,8 +1309,8 @@ export default function EmployerDashboard() {
                               type="button"
                               onClick={() => setCategoryGroup(grp.id)}
                               className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-bold border transition whitespace-nowrap ${categoryGroup === grp.id
-                                  ? 'bg-emerald-600 text-white border-emerald-600'
-                                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                                ? 'bg-emerald-600 text-white border-emerald-600'
+                                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                                 }`}
                             >
                               {t(grp.labelKey, grp.fallbackLabel)}
@@ -1330,8 +1329,8 @@ export default function EmployerDashboard() {
                                 }
                               }}
                               className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition border ${requiredSkill === chip
-                                  ? 'bg-amber-100 border-amber-300 text-amber-900'
-                                  : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300'
+                                ? 'bg-amber-100 border-amber-300 text-amber-900'
+                                : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300'
                                 }`}
                             >
                               {t(`trades.${chip}`, chip)}
@@ -1362,8 +1361,8 @@ export default function EmployerDashboard() {
                               }
                             }}
                             className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition border ${requiredSkill === chip
-                                ? 'bg-indigo-100 border-indigo-300 text-indigo-900'
-                                : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300'
+                              ? 'bg-indigo-100 border-indigo-300 text-indigo-900'
+                              : 'bg-white border-gray-200 text-gray-700 hover:border-gray-300'
                               }`}
                           >
                             {chip}
@@ -1421,10 +1420,10 @@ export default function EmployerDashboard() {
                               type="button"
                               onClick={() => setWorkMode(modeOpt.value)}
                               className={`rounded-xl border px-2.5 py-2 text-xs font-semibold transition flex items-center justify-center gap-1.5 ${active
-                                  ? modeOpt.value === 'remote'
-                                    ? 'bg-indigo-50 border-indigo-600 text-indigo-800 shadow-2xs'
-                                    : 'bg-emerald-50 border-[#16A34A] text-[#15803D] shadow-2xs'
-                                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                                ? modeOpt.value === 'remote'
+                                  ? 'bg-indigo-50 border-indigo-600 text-indigo-800 shadow-2xs'
+                                  : 'bg-emerald-50 border-[#16A34A] text-[#15803D] shadow-2xs'
+                                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                                 }`}
                             >
                               {modeOpt.value === 'remote' ? (
@@ -1456,8 +1455,8 @@ export default function EmployerDashboard() {
                               }
                             }}
                             className={`rounded-xl border px-2.5 py-2 text-xs font-semibold transition ${workFormat === fmt.key
-                                ? 'bg-emerald-50 border-[#16A34A] text-[#15803D] shadow-2xs'
-                                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                              ? 'bg-emerald-50 border-[#16A34A] text-[#15803D] shadow-2xs'
+                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                               }`}
                           >
                             {t(fmt.labelKey, fmt.fallback)}
@@ -1477,8 +1476,8 @@ export default function EmployerDashboard() {
                             type="button"
                             onClick={() => setPayUnit(u.key)}
                             className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${payUnit === u.key
-                                ? 'bg-slate-900 border-slate-900 text-white'
-                                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                              ? 'bg-slate-900 border-slate-900 text-white'
+                              : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                               }`}
                           >
                             {t(u.labelKey, u.fallback)}
@@ -1500,8 +1499,8 @@ export default function EmployerDashboard() {
                               type="button"
                               onClick={() => setTimeSlot(timeSlot === label ? '' : label)}
                               className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${timeSlot === label
-                                  ? 'bg-sky-50 border-sky-400 text-sky-800'
-                                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                                ? 'bg-sky-50 border-sky-400 text-sky-800'
+                                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                                 }`}
                             >
                               {label}
@@ -1550,8 +1549,8 @@ export default function EmployerDashboard() {
                               disabled={disabled}
                               onClick={() => setComfortPreference(opt.key)}
                               className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${active
-                                  ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                                ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                                 } disabled:opacity-45 disabled:cursor-not-allowed`}
                             >
                               {t(opt.labelKey, opt.fallback)}
@@ -1804,8 +1803,8 @@ export default function EmployerDashboard() {
                     <div
                       onClick={() => setCareerRestartFriendly((prev) => !prev)}
                       className={`p-3.5 rounded-2xl border cursor-pointer transition select-none ${careerRestartFriendly
-                          ? 'bg-emerald-50/80 border-emerald-300 shadow-2xs'
-                          : 'bg-stone-50/70 border-stone-200/80 hover:bg-stone-100/60'
+                        ? 'bg-emerald-50/80 border-emerald-300 shadow-2xs'
+                        : 'bg-stone-50/70 border-stone-200/80 hover:bg-stone-100/60'
                         }`}
                     >
                       <div className="flex items-center justify-between gap-3">
@@ -1837,8 +1836,8 @@ export default function EmployerDashboard() {
                     <div
                       onClick={() => setPairFriendly((prev) => !prev)}
                       className={`p-3.5 rounded-2xl border cursor-pointer transition select-none ${pairFriendly || workersNeeded >= 2 || categoryGroup === 'home_kitchen' || categoryGroup === 'care_support'
-                          ? 'bg-teal-50/80 border-teal-300 shadow-2xs'
-                          : 'bg-stone-50/70 border-stone-200/80 hover:bg-stone-100/60'
+                        ? 'bg-teal-50/80 border-teal-300 shadow-2xs'
+                        : 'bg-stone-50/70 border-stone-200/80 hover:bg-stone-100/60'
                         }`}
                     >
                       <div className="flex items-center justify-between gap-3">
@@ -2474,59 +2473,59 @@ export default function EmployerDashboard() {
                               )}
                             </div>
 
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (app.negotiation?.hasCustomOffer && app.negotiation?.negotiationStatus !== 'declined') {
-                                  handleOfferDecision(app._id, { action: 'accept' });
-                                } else {
-                                  handleApplicationStatus(app._id, 'accepted');
-                                }
-                              }}
-                              disabled={updatingAppId === app._id}
-                              className="flex-1 min-h-[38px] flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2 px-3 text-xs font-semibold text-white transition hover:bg-emerald-700 active:scale-95 disabled:opacity-60"
-                            >
-                              {updatingAppId === app._id ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                              )}
-                              <span>
-                                {app.negotiation?.hasCustomOffer
-                                  ? t('offer.acceptOfferAction', 'Accept Offer')
-                                  : t('offer.acceptStandardAction', 'Accept')}
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setCounterOfferApp(app)}
-                              disabled={updatingAppId === app._id}
-                              className="min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition disabled:opacity-60"
-                            >
-                              <Handshake className="h-3.5 w-3.5 text-emerald-600" />
-                              <span>{t('offer.counterOfferAction', 'Counter-Offer')}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (app.negotiation?.hasCustomOffer && app.negotiation?.negotiationStatus === 'pending_employer') {
-                                  handleOfferDecision(app._id, { action: 'decline' });
-                                } else {
-                                  handleApplicationStatus(app._id, 'rejected');
-                                }
-                              }}
-                              disabled={updatingAppId === app._id}
-                              className="min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-50 py-2 px-3 text-xs font-semibold text-rose-700 border border-rose-200 transition hover:bg-rose-100 active:scale-95 disabled:opacity-60"
-                            >
-                              <XCircle className="h-3.5 w-3.5" />
-                              <span>
-                                {app.negotiation?.hasCustomOffer && app.negotiation?.negotiationStatus === 'pending_employer'
-                                  ? t('offer.declineOfferAction', 'Decline')
-                                  : t('offer.rejectStandardAction', 'Reject')}
-                              </span>
-                            </button>
-                          </div>
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (app.negotiation?.hasCustomOffer && app.negotiation?.negotiationStatus !== 'declined') {
+                                    handleOfferDecision(app._id, { action: 'accept' });
+                                  } else {
+                                    handleApplicationStatus(app._id, 'accepted');
+                                  }
+                                }}
+                                disabled={updatingAppId === app._id}
+                                className="flex-1 min-h-[38px] flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2 px-3 text-xs font-semibold text-white transition hover:bg-emerald-700 active:scale-95 disabled:opacity-60"
+                              >
+                                {updatingAppId === app._id ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                )}
+                                <span>
+                                  {app.negotiation?.hasCustomOffer
+                                    ? t('offer.acceptOfferAction', 'Accept Offer')
+                                    : t('offer.acceptStandardAction', 'Accept')}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setCounterOfferApp(app)}
+                                disabled={updatingAppId === app._id}
+                                className="min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition disabled:opacity-60"
+                              >
+                                <Handshake className="h-3.5 w-3.5 text-emerald-600" />
+                                <span>{t('offer.counterOfferAction', 'Counter-Offer')}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (app.negotiation?.hasCustomOffer && app.negotiation?.negotiationStatus === 'pending_employer') {
+                                    handleOfferDecision(app._id, { action: 'decline' });
+                                  } else {
+                                    handleApplicationStatus(app._id, 'rejected');
+                                  }
+                                }}
+                                disabled={updatingAppId === app._id}
+                                className="min-h-[38px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-rose-50 py-2 px-3 text-xs font-semibold text-rose-700 border border-rose-200 transition hover:bg-rose-100 active:scale-95 disabled:opacity-60"
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                <span>
+                                  {app.negotiation?.hasCustomOffer && app.negotiation?.negotiationStatus === 'pending_employer'
+                                    ? t('offer.declineOfferAction', 'Decline')
+                                    : t('offer.rejectStandardAction', 'Reject')}
+                                </span>
+                              </button>
+                            </div>
                           </div>
                         ) : isAccepted ? (
                           <div className="space-y-2.5">
@@ -2732,8 +2731,8 @@ export default function EmployerDashboard() {
                   type="button"
                   onClick={() => setReadyCategoryGroup('all')}
                   className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${readyCategoryGroup === 'all'
-                      ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-stone-200 bg-white text-slate-600 hover:bg-stone-50'
+                    ? 'border-slate-900 bg-slate-900 text-white'
+                    : 'border-stone-200 bg-white text-slate-600 hover:bg-stone-50'
                     }`}
                 >
                   {t('inclusive.groups.allCategories', 'All')}
@@ -2744,8 +2743,8 @@ export default function EmployerDashboard() {
                     type="button"
                     onClick={() => setReadyCategoryGroup(grp.id)}
                     className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold whitespace-nowrap transition ${readyCategoryGroup === grp.id
-                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                        : 'border-stone-200 bg-white text-slate-600 hover:bg-stone-50'
+                      ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                      : 'border-stone-200 bg-white text-slate-600 hover:bg-stone-50'
                       }`}
                   >
                     {t(grp.labelKey, grp.fallbackLabel)}
@@ -2768,11 +2767,10 @@ export default function EmployerDashboard() {
                 <button
                   type="button"
                   onClick={() => setReadyBestMatch((prev) => !prev)}
-                  className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition whitespace-nowrap ${
-                    readyBestMatch
+                  className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition whitespace-nowrap ${readyBestMatch
                       ? 'border-emerald-700 bg-emerald-600 text-white shadow-2xs'
                       : 'border-stone-200 bg-white text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
-                  }`}
+                    }`}
                 >
                   <Sparkles className={`h-3 w-3 ${readyBestMatch ? 'text-white' : 'text-emerald-600'}`} />
                   <span>{t('matchScore.bestMatchSort', 'Best Match')}</span>
@@ -2781,8 +2779,8 @@ export default function EmployerDashboard() {
                   type="button"
                   onClick={() => setReadyDaytimeOnly((prev) => !prev)}
                   className={`rounded-xl border px-2.5 py-1.5 text-[11px] font-bold transition whitespace-nowrap ${readyDaytimeOnly
-                      ? 'border-amber-500 bg-amber-50 text-amber-800'
-                      : 'border-stone-200 bg-white text-slate-600 hover:bg-stone-50'
+                    ? 'border-amber-500 bg-amber-50 text-amber-800'
+                    : 'border-stone-200 bg-white text-slate-600 hover:bg-stone-50'
                     }`}
                 >
                   {t('inclusive.labels.daytimeOnlyFilter', 'Daytime Only (8 AM–5 PM)')}
@@ -2794,8 +2792,8 @@ export default function EmployerDashboard() {
                       type="button"
                       onClick={() => setReadyGenderFilter(opt.key)}
                       className={`rounded-lg px-2 py-1 text-[11px] font-bold transition whitespace-nowrap ${readyGenderFilter === opt.key
-                          ? 'bg-emerald-600 text-white shadow-2xs'
-                          : 'text-slate-600 hover:bg-stone-50'
+                        ? 'bg-emerald-600 text-white shadow-2xs'
+                        : 'text-slate-600 hover:bg-stone-50'
                         }`}
                     >
                       {t(opt.labelKey, opt.fallback)}
@@ -2831,8 +2829,8 @@ export default function EmployerDashboard() {
                   type="button"
                   onClick={() => setReadyAvailableOnly((prev) => !prev)}
                   className={`w-full inline-flex items-center justify-center gap-2 rounded-2xl border px-3 py-2.5 text-xs font-bold transition ${readyAvailableOnly
-                      ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
-                      : 'border-stone-200 bg-white text-slate-600 hover:bg-slate-50'
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
+                    : 'border-stone-200 bg-white text-slate-600 hover:bg-slate-50'
                     }`}
                 >
                   <span
@@ -3184,141 +3182,143 @@ export default function EmployerDashboard() {
 
             {/* Student Portfolio Modal for Employer */}
             {selectedStudent && (
-              <div
-                className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-[2px] overflow-y-auto"
-                onClick={() => setSelectedStudent(null)}
-              >
+              <ModalPortal onClose={() => setSelectedStudent(null)}>
                 <div
-                  onClick={(e) => e.stopPropagation()}
-                  className="relative w-full max-w-2xl rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto"
+                  className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto"
+                  onClick={() => setSelectedStudent(null)}
                 >
-                  <button
-                    type="button"
-                    onClick={() => setSelectedStudent(null)}
-                    className="absolute top-6 right-6 text-stone-400 hover:text-stone-700"
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="relative w-full max-w-2xl rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-7 shadow-2xl max-h-[90dvh] overflow-y-auto"
                   >
-                    <X className="h-5 w-5" />
-                  </button>
-
-                  <div className="flex items-center gap-3 pb-4 border-b border-stone-100">
-                    <div className="h-12 w-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg">
-                      {selectedStudent.name?.charAt(0)?.toUpperCase()}
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-bold text-stone-900">
-                        {getPublicDisplayName(selectedStudent, 'Student')}
-                      </h3>
-                      <p className="text-xs text-stone-500">
-                        {toTitleCase(selectedStudent.studentProfile?.college || 'University')} • {toTitleCase(selectedStudent.studentProfile?.degree)}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Direct Contact Bar */}
-                  <div className="mt-4 flex flex-wrap gap-2 text-xs">
-                    <a
-                      href={`tel:${selectedStudent.phone}`}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-1.5 font-semibold text-stone-800 hover:bg-stone-50"
-                    >
-                      <Phone className="h-3.5 w-3.5 text-emerald-600" />
-                      Call ({selectedStudent.phone})
-                    </a>
-
-                    <a
-                      href={getStudentWhatsAppUrl(selectedStudent.phone, selectedStudent.name)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 transition"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
-                      Message on WhatsApp
-                    </a>
-
-                    {selectedStudent.studentProfile?.codingProfiles?.githubUrl && (
-                      <a
-                        href={selectedStudent.studentProfile.codingProfiles.githubUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-stone-100 px-3 py-1.5 font-semibold text-stone-800 hover:bg-stone-200"
-                      >
-                        <GithubIcon className="h-3.5 w-3.5" />
-                        GitHub
-                      </a>
-                    )}
-
-                    {selectedStudent.studentProfile?.codingProfiles?.linkedinUrl && (
-                      <a
-                        href={selectedStudent.studentProfile.codingProfiles.linkedinUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-1.5 font-semibold text-blue-700 hover:bg-blue-100"
-                      >
-                        <LinkedinIcon className="h-3.5 w-3.5" />
-                        LinkedIn
-                      </a>
-                    )}
-
-                    {selectedStudent.studentProfile?.codingProfiles?.resumeUrl && (
-                      <a
-                        href={selectedStudent.studentProfile.codingProfiles.resumeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 font-semibold text-emerald-700 hover:bg-emerald-100"
-                      >
-                        <FileText className="h-3.5 w-3.5" />
-                        Resume
-                      </a>
-                    )}
-                  </div>
-
-                  {/* Shipped Projects */}
-                  <div className="mt-5 pt-3 border-t border-stone-100">
-                    <h4 className="font-bold text-xs text-stone-800 mb-2">
-                      Shipped Projects ({(selectedStudent.studentProfile?.projects || []).length})
-                    </h4>
-                    <div className="space-y-2.5">
-                      {(selectedStudent.studentProfile?.projects || []).map((proj) => (
-                        <div key={proj._id} className="p-3 rounded-2xl bg-stone-50 border border-stone-200">
-                          <div className="flex items-center justify-between">
-                            <h5 className="font-bold text-xs text-stone-900">{proj.title}</h5>
-                            <div className="flex gap-2 text-xs">
-                              {proj.repoUrl && (
-                                <a href={proj.repoUrl} target="_blank" rel="noopener noreferrer" className="text-stone-700 hover:underline">
-                                  Repo
-                                </a>
-                              )}
-                              {proj.liveUrl && (
-                                <a href={proj.liveUrl} target="_blank" rel="noopener noreferrer" className="text-emerald-700 hover:underline">
-                                  Live Demo
-                                </a>
-                              )}
-                            </div>
-                          </div>
-                          {proj.description && <p className="text-[11px] text-stone-500 mt-1">{proj.description}</p>}
-                          {proj.techStack?.length > 0 && (
-                            <div className="mt-2 flex flex-wrap gap-1">
-                              {proj.techStack.map((tech, idx) => (
-                                <span key={idx} className="rounded bg-stone-200/80 px-1.5 py-0.5 text-[10px] text-stone-700">
-                                  {tech}
-                                </span>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="mt-6 pt-3 border-t border-stone-100 text-right">
                     <button
+                      type="button"
                       onClick={() => setSelectedStudent(null)}
-                      className="rounded-xl bg-stone-800 text-white text-xs font-semibold px-4 py-2 hover:bg-stone-900 transition"
+                      className="absolute top-6 right-6 text-stone-400 hover:text-stone-700"
                     >
-                      Close
+                      <X className="h-5 w-5" />
                     </button>
+
+                    <div className="flex items-center gap-3 pb-4 border-b border-stone-100">
+                      <div className="h-12 w-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg">
+                        {selectedStudent.name?.charAt(0)?.toUpperCase()}
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-bold text-stone-900">
+                          {getPublicDisplayName(selectedStudent, 'Student')}
+                        </h3>
+                        <p className="text-xs text-stone-500">
+                          {toTitleCase(selectedStudent.studentProfile?.college || 'University')} • {toTitleCase(selectedStudent.studentProfile?.degree)}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Direct Contact Bar */}
+                    <div className="mt-4 flex flex-wrap gap-2 text-xs">
+                      <a
+                        href={`tel:${selectedStudent.phone}`}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-stone-200 px-3 py-1.5 font-semibold text-stone-800 hover:bg-stone-50"
+                      >
+                        <Phone className="h-3.5 w-3.5 text-emerald-600" />
+                        Call ({selectedStudent.phone})
+                      </a>
+
+                      <a
+                        href={getStudentWhatsAppUrl(selectedStudent.phone, selectedStudent.name)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 transition"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
+                        Message on WhatsApp
+                      </a>
+
+                      {selectedStudent.studentProfile?.codingProfiles?.githubUrl && (
+                        <a
+                          href={selectedStudent.studentProfile.codingProfiles.githubUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-stone-100 px-3 py-1.5 font-semibold text-stone-800 hover:bg-stone-200"
+                        >
+                          <GithubIcon className="h-3.5 w-3.5" />
+                          GitHub
+                        </a>
+                      )}
+
+                      {selectedStudent.studentProfile?.codingProfiles?.linkedinUrl && (
+                        <a
+                          href={selectedStudent.studentProfile.codingProfiles.linkedinUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 px-3 py-1.5 font-semibold text-blue-700 hover:bg-blue-100"
+                        >
+                          <LinkedinIcon className="h-3.5 w-3.5" />
+                          LinkedIn
+                        </a>
+                      )}
+
+                      {selectedStudent.studentProfile?.codingProfiles?.resumeUrl && (
+                        <a
+                          href={selectedStudent.studentProfile.codingProfiles.resumeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 px-3 py-1.5 font-semibold text-emerald-700 hover:bg-emerald-100"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          Resume
+                        </a>
+                      )}
+                    </div>
+
+                    {/* Shipped Projects */}
+                    <div className="mt-5 pt-3 border-t border-stone-100">
+                      <h4 className="font-bold text-xs text-stone-800 mb-2">
+                        Shipped Projects ({(selectedStudent.studentProfile?.projects || []).length})
+                      </h4>
+                      <div className="space-y-2.5">
+                        {(selectedStudent.studentProfile?.projects || []).map((proj) => (
+                          <div key={proj._id} className="p-3 rounded-2xl bg-stone-50 border border-stone-200">
+                            <div className="flex items-center justify-between">
+                              <h5 className="font-bold text-xs text-stone-900">{proj.title}</h5>
+                              <div className="flex gap-2 text-xs">
+                                {proj.repoUrl && (
+                                  <a href={proj.repoUrl} target="_blank" rel="noopener noreferrer" className="text-stone-700 hover:underline">
+                                    Repo
+                                  </a>
+                                )}
+                                {proj.liveUrl && (
+                                  <a href={proj.liveUrl} target="_blank" rel="noopener noreferrer" className="text-emerald-700 hover:underline">
+                                    Live Demo
+                                  </a>
+                                )}
+                              </div>
+                            </div>
+                            {proj.description && <p className="text-[11px] text-stone-500 mt-1">{proj.description}</p>}
+                            {proj.techStack?.length > 0 && (
+                              <div className="mt-2 flex flex-wrap gap-1">
+                                {proj.techStack.map((tech, idx) => (
+                                  <span key={idx} className="rounded bg-stone-200/80 px-1.5 py-0.5 text-[10px] text-stone-700">
+                                    {tech}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-6 pt-3 border-t border-stone-100 text-right">
+                      <button
+                        onClick={() => setSelectedStudent(null)}
+                        className="rounded-xl bg-stone-800 text-white text-xs font-semibold px-4 py-2 hover:bg-stone-900 transition"
+                      >
+                        Close
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
+              </ModalPortal>
             )}
           </div>
         )}
@@ -3378,118 +3378,122 @@ export default function EmployerDashboard() {
 
         {/* 1-Tap Worker Endorsement Modal */}
         {endorseWorkerTarget && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]"
-            onClick={() => setEndorseWorkerTarget(null)}
-          >
+          <ModalPortal onClose={() => setEndorseWorkerTarget(null)}>
             <div
-              className="w-[calc(100%-1.5rem)] max-w-md max-h-[88dvh] overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-2xl space-y-4"
-              onClick={(e) => e.stopPropagation()}
+              className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto"
+              onClick={() => setEndorseWorkerTarget(null)}
             >
-              <div className="flex items-center justify-between border-b border-stone-100 pb-2">
-                <h3 className="text-base font-bold text-stone-900">
-                  Endorse {endorseWorkerTarget.name}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setEndorseWorkerTarget(null)}
-                  className="text-stone-400 hover:text-stone-700"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-              <p className="text-xs text-stone-500">
-                Tap badges to verify reliability and boost this worker&apos;s public Reliability Score:
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                {[
-                  { key: 'onTime', label: 'On-Time Arrival' },
-                  { key: 'cleanWork', label: 'Clean Work' },
-                  { key: 'fairPricing', label: 'Fair Pricing' },
-                  { key: 'repeatHires', label: 'Would Hire Again' },
-                ].map((opt) => {
-                  const active = endorseTags.includes(opt.key);
-                  return (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      onClick={() => handleToggleEndorseTag(opt.key)}
-                      className={`rounded-xl border px-3 py-2 text-xs font-bold text-left transition ${active
+              <div
+                className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-2xl space-y-4"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between border-b border-stone-100 pb-2">
+                  <h3 className="text-base font-bold text-stone-900">
+                    Endorse {endorseWorkerTarget.name}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setEndorseWorkerTarget(null)}
+                    className="text-stone-400 hover:text-stone-700"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+                <p className="text-xs text-stone-500">
+                  Tap badges to verify reliability and boost this worker&apos;s public Reliability Score:
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { key: 'onTime', label: 'On-Time Arrival' },
+                    { key: 'cleanWork', label: 'Clean Work' },
+                    { key: 'fairPricing', label: 'Fair Pricing' },
+                    { key: 'repeatHires', label: 'Would Hire Again' },
+                  ].map((opt) => {
+                    const active = endorseTags.includes(opt.key);
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        onClick={() => handleToggleEndorseTag(opt.key)}
+                        className={`rounded-xl border px-3 py-2 text-xs font-bold text-left transition ${active
                           ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                           : 'border-stone-200 bg-white text-stone-700 hover:bg-stone-50'
-                        }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
+                          }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSubmitWorkerEndorsement}
+                  disabled={endorseTags.length === 0 || submittingEndorse}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#16A34A] hover:bg-[#15803D] py-2.5 text-xs font-bold text-white disabled:opacity-50"
+                >
+                  {submittingEndorse && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Submit Endorsement
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={handleSubmitWorkerEndorsement}
-                disabled={endorseTags.length === 0 || submittingEndorse}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#16A34A] hover:bg-[#15803D] py-2.5 text-xs font-bold text-white disabled:opacity-50"
-              >
-                {submittingEndorse && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Submit Endorsement
-              </button>
             </div>
-          </div>
+          </ModalPortal>
         )}
 
         {/* Edit Organization Modal */}
         {editCompanyModalOpen && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]"
-            onClick={() => setEditCompanyModalOpen(false)}
-          >
+          <ModalPortal onClose={() => setEditCompanyModalOpen(false)}>
             <div
-              onClick={(e) => e.stopPropagation()}
-              className="relative w-[calc(100%-1.5rem)] max-w-lg max-h-[88dvh] overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-2xl space-y-4"
+              className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto"
+              onClick={() => setEditCompanyModalOpen(false)}
             >
-              <button
-                onClick={() => setEditCompanyModalOpen(false)}
-                className="absolute top-5 right-5 text-stone-400 hover:text-stone-700 transition"
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="relative w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6 shadow-2xl space-y-4"
               >
-                <X className="h-5 w-5" />
-              </button>
-              <h3 className="text-lg font-bold text-stone-900 border-b border-stone-100 pb-2">
-                Update Organization / Business Name
-              </h3>
-              <p className="text-xs text-stone-500">
-                Select your organization from verified enterprise registries or Wikidata to keep job postings uniform.
-              </p>
-              <CompanyAutocompleteSelector
-                value={editingCompanyName}
-                onChange={(selected) => {
-                  const name = typeof selected === 'string' ? selected : selected?.name || '';
-                  setEditingCompanyName(name);
-                }}
-                label="Business / Company Name"
-                placeholder={t('employer.companyPlaceholder', 'Search company (e.g. L&T, Infosys, Apex Ltd)...')}
-                allowFresher={false}
-                allowLocalBusiness={true}
-              />
-              <div className="flex justify-end gap-2 pt-2 border-t border-stone-100">
                 <button
-                  type="button"
                   onClick={() => setEditCompanyModalOpen(false)}
-                  className="rounded-2xl border border-stone-200 bg-stone-100 px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-200 transition"
+                  className="absolute top-5 right-5 text-stone-400 hover:text-stone-700 transition"
                 >
-                  {t('common.cancel', 'Cancel')}
+                  <X className="h-5 w-5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={handleSaveCompany}
-                  disabled={savingCompany || !editingCompanyName.trim()}
-                  className="flex items-center gap-1.5 rounded-2xl bg-emerald-700 px-5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 transition"
-                >
-                  {savingCompany && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  <span>{t('employer.saveOrganization', 'Save Organization')}</span>
-                </button>
+                <h3 className="text-lg font-bold text-stone-900 border-b border-stone-100 pb-2">
+                  Update Organization / Business Name
+                </h3>
+                <p className="text-xs text-stone-500">
+                  Select your organization from verified enterprise registries or Wikidata to keep job postings uniform.
+                </p>
+                <CompanyAutocompleteSelector
+                  value={editingCompanyName}
+                  onChange={(selected) => {
+                    const name = typeof selected === 'string' ? selected : selected?.name || '';
+                    setEditingCompanyName(name);
+                  }}
+                  label="Business / Company Name"
+                  placeholder={t('employer.companyPlaceholder', 'Search company (e.g. L&T, Infosys, Apex Ltd)...')}
+                  allowFresher={false}
+                  allowLocalBusiness={true}
+                />
+                <div className="flex justify-end gap-2 pt-2 border-t border-stone-100">
+                  <button
+                    type="button"
+                    onClick={() => setEditCompanyModalOpen(false)}
+                    className="rounded-2xl border border-stone-200 bg-stone-100 px-4 py-2 text-xs font-semibold text-stone-700 hover:bg-stone-200 transition"
+                  >
+                    {t('common.cancel', 'Cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveCompany}
+                    disabled={savingCompany || !editingCompanyName.trim()}
+                    className="flex items-center gap-1.5 rounded-2xl bg-emerald-700 px-5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-50 transition"
+                  >
+                    {savingCompany && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    <span>{t('employer.saveOrganization', 'Save Organization')}</span>
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
+          </ModalPortal>
         )}
         <OfferNegotiationModal
           mode="counter"

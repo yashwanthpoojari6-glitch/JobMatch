@@ -25,6 +25,22 @@ export default defineConfig({
               name: 'network-vendor',
               test: /node_modules[\\/](axios|socket\.io-client|engine\.io-client|@socket\.io)[\\/]/,
             },
+            {
+              name: 'locale-en',
+              test: /src[\\/]i18n[\\/]locales[\\/]en\.json$/,
+            },
+            {
+              name: 'locale-hi',
+              test: /src[\\/]i18n[\\/]locales[\\/]hi\.json$/,
+            },
+            {
+              name: 'locale-kn',
+              test: /src[\\/]i18n[\\/]locales[\\/]kn\.json$/,
+            },
+            {
+              name: 'locale-ta',
+              test: /src[\\/]i18n[\\/]locales[\\/]ta\.json$/,
+            },
           ],
         },
       },

@@ -81,7 +81,7 @@ export default function MatchScoreBadge({ matchMeta, className = '' }) {
       {open && (
         <div
           role="tooltip"
-          className="absolute left-0 top-full mt-1.5 z-30 w-56 max-w-[calc(100vw-3rem)] rounded-xl border border-slate-200 bg-white p-2.5 shadow-lg text-left space-y-1.5"
+          className="absolute left-0 top-full mt-1.5 z-40 w-56 max-w-[calc(100vw-3rem)] rounded-xl border border-slate-200 bg-white p-2.5 shadow-lg text-left space-y-1.5"
         >
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1">
             <span className="text-[11px] font-extrabold text-slate-900">

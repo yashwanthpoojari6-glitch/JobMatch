@@ -6,6 +6,7 @@ import { WORKER_TRADE_CATEGORIES } from '../../constants/workerTradeCategories';
 import { useTranslatedTrade } from '../../i18n/tradeTranslator';
 import EmptyState from '../EmptyState';
 import FileDropzone from '../FileDropzone';
+import ModalPortal from '../ModalPortal';
 import {
   Camera,
   Film,
@@ -26,8 +27,8 @@ export default function WorkSamplesManager({ user, updateUser, onNotify }) {
   const [previewUrl, setPreviewUrl] = useState('');
   const [tradeTag, setTradeTag] = useState(
     user?.workerProfile?.rateCard?.primaryTrade ||
-      user?.workerProfile?.localTrades?.[0] ||
-      WORKER_TRADE_CATEGORIES[0]
+    user?.workerProfile?.localTrades?.[0] ||
+    WORKER_TRADE_CATEGORIES[0]
   );
   const [caption, setCaption] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -271,55 +272,57 @@ export default function WorkSamplesManager({ user, updateUser, onNotify }) {
 
       {/* Lightbox Modal */}
       {lightboxItem && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-[2px]"
-          onClick={() => setLightboxItem(null)}
-        >
+        <ModalPortal onClose={() => setLightboxItem(null)}>
           <div
-            className="relative max-w-2xl w-full rounded-2xl bg-white overflow-hidden shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto"
+            onClick={() => setLightboxItem(null)}
           >
-            <button
-              type="button"
-              onClick={() => setLightboxItem(null)}
-              aria-label={t('workerEco.closeLightbox', 'Close lightbox')}
-              className="absolute top-3 right-3 z-10 rounded-full bg-slate-900/70 p-1.5 text-white hover:bg-slate-900"
+            <div
+              className="relative max-w-2xl w-full max-h-[90dvh] flex flex-col rounded-2xl bg-white overflow-hidden shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
             >
-              <X className="h-4 w-4" />
-            </button>
-            {lightboxItem.mediaType === 'video' ? (
-              <video
-                src={resolveMediaUrl(lightboxItem.mediaUrl)}
-                controls
-                autoPlay
-                className="max-h-[75vh] w-full bg-black"
-              />
-            ) : (
-              <img
-                src={resolveMediaUrl(lightboxItem.mediaUrl)}
-                alt={lightboxItem.caption || lightboxItem.tradeTag}
-                onError={handleMediaImgError}
-                className="max-h-[75vh] w-full object-contain bg-slate-900"
-              />
-            )}
-            <div className="p-4 flex items-center justify-between gap-2 border-t border-slate-100">
-              <div>
-                <span className="text-[11px] font-bold text-emerald-700 uppercase">
-                  {translateTrade(lightboxItem.tradeTag)}
-                </span>
-                <p className="text-sm font-medium text-slate-800">
-                  {lightboxItem.caption || t('workerEco.completedJobSample', 'Completed job sample')}
-                </p>
-              </div>
-              {lightboxItem.verifiedByEmployer && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-700">
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  {t('workerEco.employerVerified', 'Employer Verified')}
-                </span>
+              <button
+                type="button"
+                onClick={() => setLightboxItem(null)}
+                aria-label={t('workerEco.closeLightbox', 'Close lightbox')}
+                className="absolute top-3 right-3 z-10 rounded-full bg-slate-900/70 p-1.5 text-white hover:bg-slate-900"
+              >
+                <X className="h-4 w-4" />
+              </button>
+              {lightboxItem.mediaType === 'video' ? (
+                <video
+                  src={resolveMediaUrl(lightboxItem.mediaUrl)}
+                  controls
+                  autoPlay
+                  className="max-h-[75vh] w-full bg-black"
+                />
+              ) : (
+                <img
+                  src={resolveMediaUrl(lightboxItem.mediaUrl)}
+                  alt={lightboxItem.caption || lightboxItem.tradeTag}
+                  onError={handleMediaImgError}
+                  className="max-h-[75vh] w-full object-contain bg-slate-900"
+                />
               )}
+              <div className="p-4 flex items-center justify-between gap-2 border-t border-slate-100">
+                <div>
+                  <span className="text-[11px] font-bold text-emerald-700 uppercase">
+                    {translateTrade(lightboxItem.tradeTag)}
+                  </span>
+                  <p className="text-sm font-medium text-slate-800">
+                    {lightboxItem.caption || t('workerEco.completedJobSample', 'Completed job sample')}
+                  </p>
+                </div>
+                {lightboxItem.verifiedByEmployer && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-bold text-emerald-700">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    {t('workerEco.employerVerified', 'Employer Verified')}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
-        </div>
+        </ModalPortal>
       )}
     </div>
   );

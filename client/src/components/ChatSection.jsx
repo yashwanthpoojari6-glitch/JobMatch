@@ -98,6 +98,7 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
   const [deletingMsgId, setDeletingMsgId] = useState(null);
   const [voiceRecorderOpen, setVoiceRecorderOpen] = useState(false);
   const [safetyReportOpen, setSafetyReportOpen] = useState(false);
+  const [safetyToast, setSafetyToast] = useState('');
 
   const imageInputRef = useRef(null);
   const videoInputRef = useRef(null);
@@ -341,7 +342,7 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
         if (isIncoming) {
           API.patch(`/chat/conversations/${cid}/read`)
             .then(() => refreshUnreadCount?.())
-            .catch(() => {});
+            .catch(() => { });
         }
       }
 
@@ -357,15 +358,15 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
             (message.mediaType === 'video'
               ? '🎥 Sent a video'
               : message.mediaType === 'image'
-              ? '📷 Sent a photo'
-              : conversation?.lastMessageText || ''),
+                ? '📷 Sent a photo'
+                : conversation?.lastMessageText || ''),
           lastMessageSender: message.sender,
           lastMessageAt: message.createdAt || new Date().toISOString(),
           unreadCount: isViewingThis
             ? 0
             : isIncoming
-            ? (existing?.unreadCount || 0) + 1
-            : existing?.unreadCount || 0,
+              ? (existing?.unreadCount || 0) + 1
+              : existing?.unreadCount || 0,
         };
         const rest = prev.filter((c) => String(c._id) !== cid);
         const nextList = [merged, ...rest];
@@ -392,8 +393,8 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
       setMessages((prev) =>
         prev.map((m) =>
           String(m.sender) === String(user._id) &&
-          (!receiverId || String(m.receiver) === String(receiverId)) &&
-          !m.deliveredAt
+            (!receiverId || String(m.receiver) === String(receiverId)) &&
+            !m.deliveredAt
             ? { ...m, deliveredAt: deliveredAt || new Date().toISOString() }
             : m
         )
@@ -427,13 +428,13 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
           prev.map((m) =>
             String(m._id) === String(messageId)
               ? {
-                  ...m,
-                  deletedForEveryone: true,
-                  deletedForEveryoneAt: deletedForEveryoneAt || new Date().toISOString(),
-                  text: '',
-                  mediaType: 'none',
-                  mediaUrl: '',
-                }
+                ...m,
+                deletedForEveryone: true,
+                deletedForEveryoneAt: deletedForEveryoneAt || new Date().toISOString(),
+                text: '',
+                mediaType: 'none',
+                mediaUrl: '',
+              }
               : m
           )
         );
@@ -666,9 +667,8 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
       {/* LEFT COLUMN: CONVERSATIONS LIST + NEW CHAT SEARCH                 */}
       {/* ================================================================= */}
       <div
-        className={`md:col-span-4 border-r border-slate-200/80 flex flex-col min-h-0 bg-white ${
-          activeConv ? 'hidden md:flex' : 'flex'
-        }`}
+        className={`md:col-span-4 border-r border-slate-200/80 flex flex-col min-h-0 bg-white ${activeConv ? 'hidden md:flex' : 'flex'
+          }`}
       >
         {/* Header */}
         <div className="px-4 py-3.5 border-b border-slate-200/80 flex items-center justify-between gap-2 shrink-0">
@@ -685,11 +685,10 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
               onClick={handleToggleMyDmPrivacy}
               disabled={privacyBusy}
               title={t('social.dmPrivacyDesc', 'Control who can send you private 1-on-1 messages.')}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[10.5px] font-bold transition cursor-pointer disabled:opacity-60 ${
-                user?.dmPrivacy === 'followers_only'
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[10.5px] font-bold transition cursor-pointer disabled:opacity-60 ${user?.dmPrivacy === 'followers_only'
                   ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100/70'
                   : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-emerald-50 hover:text-[#15803D] hover:border-emerald-200'
-              }`}
+                }`}
             >
               {user?.dmPrivacy === 'followers_only' ? (
                 <Lock className="h-3 w-3" />
@@ -837,9 +836,8 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                       key={conv._id}
                       type="button"
                       onClick={() => loadThreadMessages(conv)}
-                      className={`w-full px-4 py-3 flex items-start gap-3 text-left transition ${
-                        isSelected ? 'bg-[#ECFDF5]' : 'hover:bg-slate-50'
-                      }`}
+                      className={`w-full px-4 py-3 flex items-start gap-3 text-left transition ${isSelected ? 'bg-[#ECFDF5]' : 'hover:bg-slate-50'
+                        }`}
                     >
                       <div className="relative shrink-0">
                         <UserAvatar src={otherAvatar} name={otherName} size="md" />
@@ -867,13 +865,12 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
 
                         <div className="mt-1 flex items-center justify-between gap-2">
                           <p
-                            className={`text-[11.5px] truncate ${
-                              isTyping
+                            className={`text-[11.5px] truncate ${isTyping
                                 ? 'font-semibold text-[#16A34A]'
                                 : conv.unreadCount > 0
-                                ? 'font-semibold text-slate-800'
-                                : 'text-slate-500'
-                            }`}
+                                  ? 'font-semibold text-slate-800'
+                                  : 'text-slate-500'
+                              }`}
                           >
                             {isTyping
                               ? t('chat.typing', 'Typing...')
@@ -899,9 +896,8 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
       {/* RIGHT COLUMN: ACTIVE 1-ON-1 REAL-TIME MESSAGE THREAD              */}
       {/* ================================================================= */}
       <div
-        className={`md:col-span-8 flex flex-col min-h-0 bg-[#F8FAFC] ${
-          activeConv ? 'flex' : 'hidden md:flex'
-        }`}
+        className={`md:col-span-8 flex flex-col min-h-0 bg-[#F8FAFC] ${activeConv ? 'flex' : 'hidden md:flex'
+          }`}
       >
         {!activeConv ? (
           <EmptyState
@@ -1027,9 +1023,8 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                   return (
                     <div
                       key={msg._id}
-                      className={`group flex items-end gap-1.5 ${
-                        isMine ? 'justify-end' : 'justify-start'
-                      }`}
+                      className={`group flex items-end gap-1.5 ${isMine ? 'justify-end' : 'justify-start'
+                        }`}
                     >
                       {isMine && !isDeletedEveryone && (
                         <div className="relative self-center" data-delete-menu>
@@ -1048,7 +1043,7 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                           </button>
 
                           {menuOpen && (
-                            <div className="absolute right-0 bottom-7 z-30 w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+                            <div className="absolute right-0 bottom-7 z-40 w-44 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
                               <button
                                 type="button"
                                 onClick={() => handleDeleteMessage(msg._id, 'me')}
@@ -1071,11 +1066,10 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                       )}
 
                       <div
-                        className={`max-w-[78%] sm:max-w-[70%] rounded-2xl px-3.5 py-2 text-xs sm:text-sm shadow-2xs ${
-                          isMine
+                        className={`max-w-[78%] sm:max-w-[70%] rounded-2xl px-3.5 py-2 text-xs sm:text-sm shadow-2xs ${isMine
                             ? 'bg-[#DCFCE7] text-slate-900 border border-emerald-200/80 rounded-br-sm'
                             : 'bg-white border border-slate-200/90 text-slate-800 rounded-bl-sm'
-                        }`}
+                          }`}
                       >
                         {isDeletedEveryone ? (
                           <p className="italic text-slate-400 text-xs leading-relaxed">
@@ -1134,9 +1128,8 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                         )}
 
                         <div
-                          className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${
-                            isMine ? 'text-slate-500' : 'text-slate-400'
-                          }`}
+                          className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${isMine ? 'text-slate-500' : 'text-slate-400'
+                            }`}
                         >
                           <span>{formatTimeShort(msg.createdAt)}</span>
                           {isMine &&
@@ -1177,7 +1170,7 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                           </button>
 
                           {menuOpen && (
-                            <div className="absolute left-0 bottom-7 z-30 w-40 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
+                            <div className="absolute left-0 bottom-7 z-40 w-40 rounded-xl border border-slate-200 bg-white p-1 shadow-lg">
                               <button
                                 type="button"
                                 onClick={() => handleDeleteMessage(msg._id, 'me')}
@@ -1344,11 +1337,10 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
                     type="button"
                     onClick={() => setVoiceRecorderOpen((prev) => !prev)}
                     title={t('chat.recordVoiceNote', 'Record Voice Note')}
-                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${
-                      voiceRecorderOpen
+                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${voiceRecorderOpen
                         ? 'border-[#16A34A] bg-emerald-50 text-[#15803D]'
                         : 'border-slate-200 bg-[#F8FAFC] hover:bg-emerald-50 hover:border-emerald-200 text-slate-600 hover:text-[#15803D]'
-                    }`}
+                      }`}
                   >
                     <Mic className="h-4 w-4 text-[#16A34A]" />
                   </button>
@@ -1382,6 +1374,12 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
       {lightboxPhoto && (
         <WorkPhotoLightbox photo={lightboxPhoto} onClose={() => setLightboxPhoto(null)} />
       )}
+      {safetyToast && (
+        <div className="fixed bottom-6 right-6 z-[60] flex max-w-md items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800 shadow-xl">
+          <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+          <span>{safetyToast}</span>
+        </div>
+      )}
       {activeOther?._id && activeOther.role !== 'admin' && (
         <SafetyReportModal
           isOpen={safetyReportOpen}
@@ -1389,17 +1387,22 @@ export default function ChatSection({ initialRecipientId = null, onRecipientHand
           reportedUserName={getPublicDisplayName(activeOther, 'User')}
           onClose={() => setSafetyReportOpen(false)}
           onSubmitted={(res) => {
-            if (res?.blocked) {
+            setSafetyToast(
+              res?.message ||
+              t('safety.reportSubmittedToast', 'Safety report submitted to Admins.')
+            );
+            setTimeout(() => setSafetyToast(''), 4000);
+            if (res?.blocked || res?.blockedUserId) {
               setActiveConv((prev) =>
                 prev
                   ? {
-                      ...prev,
-                      canMessage: false,
-                      privacyReason: t(
-                        'safety.blockedBannerDesc',
-                        'Messaging and calls are disabled with this user.'
-                      ),
-                    }
+                    ...prev,
+                    canMessage: false,
+                    privacyReason: t(
+                      'safety.blockedBannerDesc',
+                      'Messaging and calls are disabled with this user.'
+                    ),
+                  }
                   : prev
               );
             }

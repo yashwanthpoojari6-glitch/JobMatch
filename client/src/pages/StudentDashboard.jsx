@@ -34,6 +34,7 @@ import ApplicationPipelineStepper from '../components/ApplicationPipelineStepper
 import CertificateModal from '../components/CertificateModal';
 import FileDropzone from '../components/FileDropzone';
 import AnalyticsPanel from '../components/AnalyticsPanel';
+import ModalPortal from '../components/ModalPortal';
 import { resolveMediaUrl } from '../utils/mediaUrl';
 import { getPublicDisplayName } from '../utils/displayName';
 import { toTitleCase } from '../utils/textFormat';
@@ -504,12 +505,12 @@ export default function StudentDashboard() {
         prev.map((a) =>
           String(a._id) === String(evt.applicationId)
             ? {
-                ...a,
-                pipelineStage: evt.pipelineStage || a.pipelineStage,
-                status: evt.status || a.status,
-                interviewDetails: evt.interviewDetails || a.interviewDetails,
-                certificate: evt.certificate || a.certificate,
-              }
+              ...a,
+              pipelineStage: evt.pipelineStage || a.pipelineStage,
+              status: evt.status || a.status,
+              interviewDetails: evt.interviewDetails || a.interviewDetails,
+              certificate: evt.certificate || a.certificate,
+            }
             : a
         )
       );
@@ -1438,11 +1439,11 @@ export default function StudentDashboard() {
 
   const filteredJobs = jobSearch.trim()
     ? jobs.filter((j) => {
-        const q = jobSearch.trim().toLowerCase();
-        return [j.title, j.requiredSkill, j.description, j.city, j.workMode, j.categoryGroup]
-          .filter(Boolean)
-          .some((field) => String(field).toLowerCase().includes(q));
-      })
+      const q = jobSearch.trim().toLowerCase();
+      return [j.title, j.requiredSkill, j.description, j.city, j.workMode, j.categoryGroup]
+        .filter(Boolean)
+        .some((field) => String(field).toLowerCase().includes(q));
+    })
     : jobs;
 
   return (
@@ -1460,7 +1461,7 @@ export default function StudentDashboard() {
         {/* Toast Feedback */}
         {banner && (
           <div
-            className={`fixed bottom-6 right-6 z-50 flex max-w-md items-center gap-3 rounded-2xl border px-5 py-4 shadow-xl transition-all ${banner.type === 'success'
+            className={`fixed bottom-6 right-6 z-[60] flex max-w-md items-center gap-3 rounded-2xl border px-5 py-4 shadow-xl transition-all ${banner.type === 'success'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
               : 'border-rose-200 bg-rose-50 text-rose-800'
               }`}
@@ -1544,11 +1545,10 @@ export default function StudentDashboard() {
               <button
                 type="button"
                 onClick={() => setOverviewView('summary')}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  overviewView === 'summary'
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${overviewView === 'summary'
                     ? 'bg-emerald-600 text-white shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
                 <span>{t('common.overview', 'Overview')}</span>
@@ -1556,11 +1556,10 @@ export default function StudentDashboard() {
               <button
                 type="button"
                 onClick={() => setOverviewView('analytics')}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  overviewView === 'analytics'
+                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${overviewView === 'analytics'
                     ? 'bg-emerald-600 text-white shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 <BarChart3 className="h-3.5 w-3.5 shrink-0" />
                 <span>{t('analytics.earningsTab', 'Earnings & Analytics')}</span>
@@ -3330,11 +3329,10 @@ export default function StudentDashboard() {
               <button
                 type="button"
                 onClick={() => setBestMatchSort((prev) => !prev)}
-                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${
-                  bestMatchSort
+                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${bestMatchSort
                     ? 'border-emerald-700 bg-emerald-600 text-white shadow-2xs'
                     : 'border-stone-200 bg-white text-stone-600 hover:bg-emerald-50 hover:text-emerald-700'
-                }`}
+                  }`}
               >
                 <Sparkles className={`h-3.5 w-3.5 ${bestMatchSort ? 'text-white' : 'text-emerald-600'}`} />
                 <span>{t('matchScore.bestMatchSort', 'Best Match')}</span>
@@ -3343,11 +3341,10 @@ export default function StudentDashboard() {
               <button
                 type="button"
                 onClick={() => setWfhOnly((prev) => !prev)}
-                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${
-                  wfhOnly
+                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${wfhOnly
                     ? 'border-indigo-600 bg-indigo-50 text-indigo-800'
                     : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
-                }`}
+                  }`}
               >
                 <Laptop className="h-3.5 w-3.5 text-indigo-600" />
                 <span>{t('workMode.wfhFilter', 'Work From Home')}</span>
@@ -3356,11 +3353,10 @@ export default function StudentDashboard() {
               <button
                 type="button"
                 onClick={() => setCareerRestartOnly((prev) => !prev)}
-                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${
-                  careerRestartOnly
+                className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold whitespace-nowrap transition ${careerRestartOnly
                     ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                     : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
-                }`}
+                  }`}
               >
                 <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
                 <span>{t('careerRestart.label', 'Career Restart Friendly')}</span>
@@ -3433,12 +3429,12 @@ export default function StudentDashboard() {
                   const isConfirmed = app.status === 'accepted' || app.status === 'completed';
                   const familyShare = isConfirmed
                     ? buildFamilySafetyShare({
-                        workerName: user?.name || '',
-                        job: app.job || {},
-                        employer: app.employer || {},
-                        agreedTerms: app.negotiation?.agreedTerms || null,
-                        t,
-                      })
+                      workerName: user?.name || '',
+                      job: app.job || {},
+                      employer: app.employer || {},
+                      agreedTerms: app.negotiation?.agreedTerms || null,
+                      t,
+                    })
                     : null;
                   return (
                     <div key={app._id} className="glass-card p-5 flex flex-col justify-between gap-4">
@@ -3454,8 +3450,7 @@ export default function StudentDashboard() {
                             </p>
                           </div>
                           <span
-                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize shrink-0 ${
-                              isCancelledSafely
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize shrink-0 ${isCancelledSafely
                                 ? 'bg-emerald-50 border border-emerald-200 text-[#15803D]'
                                 : app.status === 'completed'
                                   ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
@@ -3464,7 +3459,7 @@ export default function StudentDashboard() {
                                     : app.status === 'rejected'
                                       ? 'bg-rose-50 border border-rose-200 text-rose-700'
                                       : 'bg-amber-50 border border-amber-200 text-amber-700'
-                            }`}
+                              }`}
                           >
                             {isCancelledSafely
                               ? t('safety.cancel.cancelledSafelyBadge', 'Cancelled Safely · Score Protected')
@@ -3680,15 +3675,15 @@ export default function StudentDashboard() {
                             {(app.status === 'completed' ||
                               app.pipelineStage === 'completed' ||
                               Boolean(app.shiftHandshake?.endPinVerifiedAt)) && (
-                              <button
-                                type="button"
-                                onClick={() => setCertificateAppId(app._id)}
-                                className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 text-[11px] font-bold text-emerald-800 transition"
-                              >
-                                <Award className="h-3.5 w-3.5 text-emerald-600" />
-                                <span>{t('certificate.viewCertBtn', 'View Certificate')}</span>
-                              </button>
-                            )}
+                                <button
+                                  type="button"
+                                  onClick={() => setCertificateAppId(app._id)}
+                                  className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 text-[11px] font-bold text-emerald-800 transition"
+                                >
+                                  <Award className="h-3.5 w-3.5 text-emerald-600" />
+                                  <span>{t('certificate.viewCertBtn', 'View Certificate')}</span>
+                                </button>
+                              )}
                             {app.status === 'accepted' && (
                               <button
                                 type="button"
@@ -3812,6 +3807,14 @@ export default function StudentDashboard() {
           reportedUserName={safetyReportTarget?.reportedUserName}
           jobId={safetyReportTarget?.jobId}
           onClose={() => setSafetyReportTarget(null)}
+          onSubmitted={(res) => {
+            setBanner({
+              type: 'success',
+              message:
+                res?.message ||
+                t('safety.reportSubmittedToast', 'Safety report submitted to Admins.'),
+            });
+          }}
         />
         <SosEmergencyModal
           isOpen={Boolean(sosModalTarget)}
@@ -3873,646 +3876,686 @@ export default function StudentDashboard() {
         {/* MODAL: EDIT PROFILE & CODING STATS                                   */}
         {/* ==================================================================== */}
         {editProfileModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/60 backdrop-blur-xs overflow-y-auto">
-            <div className="relative w-full max-w-2xl rounded-3xl bg-white p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
-              <button
-                onClick={() => setEditProfileModal(false)}
-                className="absolute top-6 right-6 text-stone-400 hover:text-stone-700"
+          <ModalPortal onClose={() => setEditProfileModal(false)}>
+            <div
+              onClick={() => setEditProfileModal(false)}
+              className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="relative w-full max-w-2xl rounded-2xl bg-white p-5 sm:p-7 shadow-2xl max-h-[90dvh] overflow-y-auto"
               >
-                <X className="h-5 w-5" />
-              </button>
+                <button
+                  onClick={() => setEditProfileModal(false)}
+                  className="absolute top-6 right-6 text-stone-400 hover:text-stone-700"
+                >
+                  <X className="h-5 w-5" />
+                </button>
 
-              <h3 className="text-lg font-bold text-stone-900 pb-3 border-b border-stone-100">
-                Edit Developer Profile & Stats
-              </h3>
+                <h3 className="text-lg font-bold text-stone-900 pb-3 border-b border-stone-100">
+                  Edit Developer Profile & Stats
+                </h3>
 
-              <form onSubmit={handleUpdateProfile} className="mt-5 space-y-4 text-xs sm:text-sm">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1">College / University</label>
-                    <CollegeAutocompleteSelector
-                      value={profileForm.college}
-                      onChange={(selected) => {
-                        if (typeof selected === 'string') {
-                          setProfileForm({ ...profileForm, college: selected });
-                        } else if (selected) {
-                          setProfileForm({
-                            ...profileForm,
-                            college: selected.name || '',
-                            collegeState: selected.state || '',
-                            university: selected.university || '',
-                          });
-                        } else {
-                          setProfileForm({
-                            ...profileForm,
-                            college: '',
-                            collegeState: '',
-                            university: '',
-                          });
-                        }
-                      }}
-                      required={false}
-                    />
+                <form onSubmit={handleUpdateProfile} className="mt-5 space-y-4 text-xs sm:text-sm">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-semibold text-stone-700 mb-1">College / University</label>
+                      <CollegeAutocompleteSelector
+                        value={profileForm.college}
+                        onChange={(selected) => {
+                          if (typeof selected === 'string') {
+                            setProfileForm({ ...profileForm, college: selected });
+                          } else if (selected) {
+                            setProfileForm({
+                              ...profileForm,
+                              college: selected.name || '',
+                              collegeState: selected.state || '',
+                              university: selected.university || '',
+                            });
+                          } else {
+                            setProfileForm({
+                              ...profileForm,
+                              college: '',
+                              collegeState: '',
+                              university: '',
+                            });
+                          }
+                        }}
+                        required={false}
+                      />
+                    </div>
+                    {/* Program Category */}
+                    <div>
+                      <CustomSelect
+                        label="Program Category"
+                        value={editCategory}
+                        onChange={(cat) => {
+                          const firstDeg = DEGREE_CATEGORIES[cat][0];
+                          setEditCategory(cat);
+                          setEditDegreeTitle(firstDeg);
+                          setEditSpecialization(getSpecializationsForDegree(firstDeg)[0]);
+                        }}
+                        options={ALL_CATEGORIES.map((cat) => ({ value: cat, label: cat }))}
+                        placeholder={t('student.selectCategoryPlaceholder', 'Select Category')}
+                      />
+                    </div>
                   </div>
-                  {/* Program Category */}
-                  <div>
-                    <CustomSelect
-                      label="Program Category"
-                      value={editCategory}
-                      onChange={(cat) => {
-                        const firstDeg = DEGREE_CATEGORIES[cat][0];
-                        setEditCategory(cat);
-                        setEditDegreeTitle(firstDeg);
-                        setEditSpecialization(getSpecializationsForDegree(firstDeg)[0]);
-                      }}
-                      options={ALL_CATEGORIES.map((cat) => ({ value: cat, label: cat }))}
-                      placeholder={t('student.selectCategoryPlaceholder', 'Select Category')}
-                    />
-                  </div>
-                </div>
 
-                {/* Degree & Specialization */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div>
-                    <CustomSelect
-                      label={t('profile.degreeQualification', 'Degree / Qualification')}
-                      value={editDegreeTitle}
-                      onChange={(deg) => {
-                        setEditDegreeTitle(deg);
-                        setEditSpecialization(getSpecializationsForDegree(deg)[0]);
-                      }}
-                      options={(DEGREE_CATEGORIES[editCategory] || []).map((deg) => ({
-                        value: deg,
-                        label: deg,
-                      }))}
-                      placeholder={t('student.selectDegreePlaceholder', 'Select Degree')}
-                    />
+                  {/* Degree & Specialization */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                      <CustomSelect
+                        label={t('profile.degreeQualification', 'Degree / Qualification')}
+                        value={editDegreeTitle}
+                        onChange={(deg) => {
+                          setEditDegreeTitle(deg);
+                          setEditSpecialization(getSpecializationsForDegree(deg)[0]);
+                        }}
+                        options={(DEGREE_CATEGORIES[editCategory] || []).map((deg) => ({
+                          value: deg,
+                          label: deg,
+                        }))}
+                        placeholder={t('student.selectDegreePlaceholder', 'Select Degree')}
+                      />
+                    </div>
+                    <div>
+                      <CustomSelect
+                        label={t('profile.specializationBranch', 'Specialization / Branch')}
+                        value={editSpecialization}
+                        onChange={(sp) => setEditSpecialization(sp)}
+                        options={getSpecializationsForDegree(editDegreeTitle).map((sp) => ({
+                          value: sp,
+                          label: sp,
+                        }))}
+                        placeholder={t('student.selectSpecPlaceholder', 'Select Specialization')}
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <CustomSelect
-                      label={t('profile.specializationBranch', 'Specialization / Branch')}
-                      value={editSpecialization}
-                      onChange={(sp) => setEditSpecialization(sp)}
-                      options={getSpecializationsForDegree(editDegreeTitle).map((sp) => ({
-                        value: sp,
-                        label: sp,
-                      }))}
-                      placeholder={t('student.selectSpecPlaceholder', 'Select Specialization')}
-                    />
-                  </div>
-                </div>
 
-                {/* Live degree preview */}
-                <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 py-2 px-3">
-                  <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wide shrink-0">{t('student.previewLabel', 'Preview:')}</span>
-                  <span className="text-xs font-medium text-emerald-900 leading-tight">
-                    {formatDegreeDisplay(editDegreeTitle, editSpecialization)}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                  <div>
-                    <CustomSelect
-                      label={t('profile.graduationYear', 'Graduation Year')}
-                      value={profileForm.graduationYear}
-                      onChange={(yr) => setProfileForm({ ...profileForm, graduationYear: yr })}
-                      options={[
-                        { value: '', label: t('student.selectYearPlaceholder', 'Select year') },
-                        ...GRADUATION_YEARS.map((yr) => ({ value: String(yr), label: String(yr) })),
-                      ]}
-                      placeholder={t('student.selectYearPlaceholder', 'Select year')}
-                    />
+                  {/* Live degree preview */}
+                  <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 py-2 px-3">
+                    <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wide shrink-0">{t('student.previewLabel', 'Preview:')}</span>
+                    <span className="text-xs font-medium text-emerald-900 leading-tight">
+                      {formatDegreeDisplay(editDegreeTitle, editSpecialization)}
+                    </span>
                   </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                      <CustomSelect
+                        label={t('profile.graduationYear', 'Graduation Year')}
+                        value={profileForm.graduationYear}
+                        onChange={(yr) => setProfileForm({ ...profileForm, graduationYear: yr })}
+                        options={[
+                          { value: '', label: t('student.selectYearPlaceholder', 'Select year') },
+                          ...GRADUATION_YEARS.map((yr) => ({ value: String(yr), label: String(yr) })),
+                        ]}
+                        placeholder={t('student.selectYearPlaceholder', 'Select year')}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.cgpaLabel', 'CGPA / Percentage')}</label>
+                      <input
+                        type="text"
+                        value={profileForm.cgpa}
+                        onChange={(e) => setProfileForm({ ...profileForm, cgpa: e.target.value })}
+                        placeholder={t('student.cgpaPlaceholder', 'e.g. 8.9 / 10')}
+                        className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
+                      />
+                    </div>
+                    <div>
+                      <CustomSelect
+                        label={t('student.availability', 'Availability')}
+                        value={profileForm.availability}
+                        onChange={(val) => setProfileForm({ ...profileForm, availability: val })}
+                        options={AVAILABILITY_SELECT_OPTIONS}
+                        size="sm"
+                      />
+                    </div>
+                  </div>
+
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.cgpaLabel', 'CGPA / Percentage')}</label>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.headlineLabel', 'Headline (max 140 chars)')}</label>
                     <input
                       type="text"
-                      value={profileForm.cgpa}
-                      onChange={(e) => setProfileForm({ ...profileForm, cgpa: e.target.value })}
-                      placeholder={t('student.cgpaPlaceholder', 'e.g. 8.9 / 10')}
+                      maxLength={140}
+                      value={profileForm.headline}
+                      onChange={(e) => setProfileForm({ ...profileForm, headline: e.target.value })}
+                      placeholder={t('student.headlinePlaceholder', 'e.g. React & Node Developer • Open to Summer Internships')}
                       className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
                     />
                   </div>
+
                   <div>
-                    <CustomSelect
-                      label={t('student.availability', 'Availability')}
-                      value={profileForm.availability}
-                      onChange={(val) => setProfileForm({ ...profileForm, availability: val })}
-                      options={AVAILABILITY_SELECT_OPTIONS}
-                      size="sm"
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.techSkillsLabel', 'Tech Skills (comma separated)')}</label>
+                    <input
+                      type="text"
+                      value={profileForm.skills}
+                      onChange={(e) => setProfileForm({ ...profileForm, skills: e.target.value })}
+                      placeholder={t('student.techSkillsPlaceholder', 'React, Node.js, Python, TypeScript, MongoDB')}
+                      className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
                     />
                   </div>
-                </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.headlineLabel', 'Headline (max 140 chars)')}</label>
-                  <input
-                    type="text"
-                    maxLength={140}
-                    value={profileForm.headline}
-                    onChange={(e) => setProfileForm({ ...profileForm, headline: e.target.value })}
-                    placeholder={t('student.headlinePlaceholder', 'e.g. React & Node Developer • Open to Summer Internships')}
-                    className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.techSkillsLabel', 'Tech Skills (comma separated)')}</label>
-                  <input
-                    type="text"
-                    value={profileForm.skills}
-                    onChange={(e) => setProfileForm({ ...profileForm, skills: e.target.value })}
-                    placeholder={t('student.techSkillsPlaceholder', 'React, Node.js, Python, TypeScript, MongoDB')}
-                    className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
-                  />
-                </div>
-
-                {/* LeetCode Profile Status in Edit Modal */}
-                <div className="pt-2 border-t border-stone-100">
-                  <h4 className="font-bold text-xs text-stone-800 mb-1">{t('student.leetcodeProfileTitle', 'LeetCode Profile')}</h4>
-                  {isLcVerifiedOwner && lcUsername ? (
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
-                          <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                          <span>Verified Account: @{lcUsername}</span>
+                  {/* LeetCode Profile Status in Edit Modal */}
+                  <div className="pt-2 border-t border-stone-100">
+                    <h4 className="font-bold text-xs text-stone-800 mb-1">{t('student.leetcodeProfileTitle', 'LeetCode Profile')}</h4>
+                    {isLcVerifiedOwner && lcUsername ? (
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
+                            <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                            <span>Verified Account: @{lcUsername}</span>
+                          </div>
+                          <span className="text-[11px] font-bold text-emerald-700 bg-white px-2 py-0.5 rounded-lg border border-emerald-200 shadow-2xs">
+                            {totalSolved} Solved
+                          </span>
                         </div>
-                        <span className="text-[11px] font-bold text-emerald-700 bg-white px-2 py-0.5 rounded-lg border border-emerald-200 shadow-2xs">
-                          {totalSolved} Solved
-                        </span>
+                        <p className="text-[11px] text-stone-600">
+                          Ownership is cryptographically verified via your portfolio website link. To refresh problem stats or unlink this account, use the LeetCode card on your main dashboard.
+                        </p>
                       </div>
-                      <p className="text-[11px] text-stone-600">
-                        Ownership is cryptographically verified via your portfolio website link. To refresh problem stats or unlink this account, use the LeetCode card on your main dashboard.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-1">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800">
-                        <LinkIcon className="h-3.5 w-3.5" />
-                        <span>{t('student.portfolioVerifyBadge', 'Portfolio Website Link Verification')}</span>
-                      </div>
-                      <p className="text-[11px] text-stone-600">
-                        To prevent false claims and fake statistics, link and verify your LeetCode handle using your clean portfolio verification link on your student dashboard.
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                {/* GitHub Profile Status in Edit Modal */}
-                <div className="pt-2 border-t border-stone-100">
-                  <h4 className="font-bold text-xs text-stone-800 mb-1">{t('student.githubProfileTitle', 'GitHub Profile')}</h4>
-                  {isGhVerifiedOwner && ghUsername ? (
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
-                          <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-                          <span>Verified Account: @{ghUsername}</span>
+                    ) : (
+                      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-1">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800">
+                          <LinkIcon className="h-3.5 w-3.5" />
+                          <span>{t('student.portfolioVerifyBadge', 'Portfolio Website Link Verification')}</span>
                         </div>
-                        <span className="text-[11px] font-bold text-emerald-700 bg-white px-2 py-0.5 rounded-lg border border-emerald-200 shadow-2xs">
-                          {ghPublicRepos} Repos · {ghTotalStars} Stars
-                        </span>
+                        <p className="text-[11px] text-stone-600">
+                          To prevent false claims and fake statistics, link and verify your LeetCode handle using your clean portfolio verification link on your student dashboard.
+                        </p>
                       </div>
-                      <p className="text-[11px] text-stone-600">
-                        Ownership is verified via GitHub Website link or LeetCode cross-link. To refresh stats or unlink this account, use the GitHub card on your main dashboard.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-1">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800">
-                        <LinkIcon className="h-3.5 w-3.5" />
-                        <span>{t('student.portfolioVerifyBadge', 'Portfolio Website Link Verification')}</span>
+                    )}
+                  </div>
+
+                  {/* GitHub Profile Status in Edit Modal */}
+                  <div className="pt-2 border-t border-stone-100">
+                    <h4 className="font-bold text-xs text-stone-800 mb-1">{t('student.githubProfileTitle', 'GitHub Profile')}</h4>
+                    {isGhVerifiedOwner && ghUsername ? (
+                      <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
+                            <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                            <span>Verified Account: @{ghUsername}</span>
+                          </div>
+                          <span className="text-[11px] font-bold text-emerald-700 bg-white px-2 py-0.5 rounded-lg border border-emerald-200 shadow-2xs">
+                            {ghPublicRepos} Repos · {ghTotalStars} Stars
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-stone-600">
+                          Ownership is verified via GitHub Website link or LeetCode cross-link. To refresh stats or unlink this account, use the GitHub card on your main dashboard.
+                        </p>
                       </div>
-                      <p className="text-[11px] text-stone-600">
-                        To prevent false claims and fake statistics, link and verify your GitHub handle using your clean portfolio verification link on your student dashboard.
-                      </p>
+                    ) : (
+                      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 space-y-1">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800">
+                          <LinkIcon className="h-3.5 w-3.5" />
+                          <span>{t('student.portfolioVerifyBadge', 'Portfolio Website Link Verification')}</span>
+                        </div>
+                        <p className="text-[11px] text-stone-600">
+                          To prevent false claims and fake statistics, link and verify your GitHub handle using your clean portfolio verification link on your student dashboard.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* External URLs */}
+                  <div className="pt-2 border-t border-stone-100 space-y-2.5">
+                    <h4 className="font-bold text-xs text-stone-800">{t('student.externalLinksTitle', 'External Links (+10 XP for LinkedIn)')}</h4>
+                    <p className="text-[10px] text-stone-400">{t('student.githubAntiCheatNote', 'GitHub is now linked via the 2-step verified card on your dashboard (anti-cheat).')}</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <input
+                        type="url"
+                        value={profileForm.linkedinUrl}
+                        onChange={(e) => setProfileForm({ ...profileForm, linkedinUrl: e.target.value })}
+                        placeholder="https://linkedin.com/in/..."
+                        className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2 text-xs"
+                      />
                     </div>
-                  )}
-                </div>
-
-                {/* External URLs */}
-                <div className="pt-2 border-t border-stone-100 space-y-2.5">
-                  <h4 className="font-bold text-xs text-stone-800">{t('student.externalLinksTitle', 'External Links (+10 XP for LinkedIn)')}</h4>
-                  <p className="text-[10px] text-stone-400">{t('student.githubAntiCheatNote', 'GitHub is now linked via the 2-step verified card on your dashboard (anti-cheat).')}</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <input
-                      type="url"
-                      value={profileForm.linkedinUrl}
-                      onChange={(e) => setProfileForm({ ...profileForm, linkedinUrl: e.target.value })}
-                      placeholder="https://linkedin.com/in/..."
-                      className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2 text-xs"
-                    />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <input
+                        type="url"
+                        value={profileForm.hackerrankUrl}
+                        onChange={(e) => setProfileForm({ ...profileForm, hackerrankUrl: e.target.value })}
+                        placeholder="https://hackerrank.com/..."
+                        className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2 text-xs"
+                      />
+                      <input
+                        type="url"
+                        value={profileForm.resumeUrl}
+                        onChange={(e) => setProfileForm({ ...profileForm, resumeUrl: e.target.value })}
+                        placeholder={t('student.resumePdfUrlPlaceholder', 'Resume PDF URL (Google Drive / Cloudinary)')}
+                        className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2 text-xs"
+                      />
+                    </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <input
-                      type="url"
-                      value={profileForm.hackerrankUrl}
-                      onChange={(e) => setProfileForm({ ...profileForm, hackerrankUrl: e.target.value })}
-                      placeholder="https://hackerrank.com/..."
-                      className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2 text-xs"
-                    />
-                    <input
-                      type="url"
-                      value={profileForm.resumeUrl}
-                      onChange={(e) => setProfileForm({ ...profileForm, resumeUrl: e.target.value })}
-                      placeholder={t('student.resumePdfUrlPlaceholder', 'Resume PDF URL (Google Drive / Cloudinary)')}
-                      className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2 text-xs"
-                    />
-                  </div>
-                </div>
 
-                <div className="pt-4 flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setEditProfileModal(false)}
-                    className="flex-1 rounded-xl border border-stone-200 py-2.5 text-xs font-semibold text-stone-600 hover:bg-stone-50"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="flex-1 rounded-xl bg-emerald-800 hover:bg-emerald-900 py-2.5 text-xs font-semibold text-white shadow-sm disabled:opacity-60"
-                  >
-                    {submitting ? 'Saving...' : 'Save & Recalculate XP'}
-                  </button>
-                </div>
-              </form>
+                  <div className="pt-4 flex gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setEditProfileModal(false)}
+                      className="flex-1 rounded-xl border border-stone-200 py-2.5 text-xs font-semibold text-stone-600 hover:bg-stone-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="flex-1 rounded-xl bg-emerald-800 hover:bg-emerald-900 py-2.5 text-xs font-semibold text-white shadow-sm disabled:opacity-60"
+                    >
+                      {submitting ? 'Saving...' : 'Save & Recalculate XP'}
+                    </button>
+                  </div>
+                </form>
+              </div>
             </div>
-          </div>
+          </ModalPortal>
         )}
 
         {/* ==================================================================== */}
         {/* MODAL: ADD PROJECT                                                   */}
         {/* ==================================================================== */}
         {addProjectModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/60 backdrop-blur-xs">
-            <div className="relative w-full max-w-lg rounded-3xl bg-white p-6 sm:p-8 shadow-2xl">
-              <button
-                onClick={() => setAddProjectModal(false)}
-                className="absolute top-6 right-6 text-stone-400 hover:text-stone-700"
+          <ModalPortal onClose={() => setAddProjectModal(false)}>
+            <div
+              onClick={() => setAddProjectModal(false)}
+              className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="relative w-full max-w-lg rounded-2xl bg-white p-5 sm:p-7 shadow-2xl max-h-[90dvh] overflow-y-auto"
               >
-                <X className="h-5 w-5" />
-              </button>
+                <button
+                  onClick={() => setAddProjectModal(false)}
+                  className="absolute top-6 right-6 text-stone-400 hover:text-stone-700"
+                >
+                  <X className="h-5 w-5" />
+                </button>
 
-              <h3 className="text-base font-bold text-stone-900 pb-3 border-b border-stone-100">
-                Add Shipped Project (+50 Arena XP)
-              </h3>
+                <h3 className="text-base font-bold text-stone-900 pb-3 border-b border-stone-100">
+                  Add Shipped Project (+50 Arena XP)
+                </h3>
 
-              <form onSubmit={handleAddProject} className="mt-4 space-y-3.5 text-xs sm:text-sm">
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">Project Title *</label>
-                  <input
-                    type="text"
-                    required
-                    value={projectForm.title}
-                    onChange={(e) => setProjectForm({ ...projectForm, title: e.target.value })}
-                    placeholder={t('student.projectTitlePlaceholder', 'e.g. Distributed Task Queue')}
-                    className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.descriptionLabel', 'Description')}</label>
-                  <textarea
-                    rows={3}
-                    value={projectForm.description}
-                    onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })}
-                    placeholder={t('student.descriptionPlaceholder', 'Key architecture decisions, results, or problem solved...')}
-                    className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.techStackLabel', 'Tech Stack (comma separated)')}</label>
-                  <input
-                    type="text"
-                    value={projectForm.techStack}
-                    onChange={(e) => setProjectForm({ ...projectForm, techStack: e.target.value })}
-                    placeholder={t('student.techStackPlaceholder', 'React, Node.js, Redis, Docker, Tailwind')}
-                    className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <form onSubmit={handleAddProject} className="mt-4 space-y-3.5 text-xs sm:text-sm">
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.githubRepoUrlLabel', 'GitHub Repo URL')}</label>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">Project Title *</label>
                     <input
-                      type="url"
-                      value={projectForm.repoUrl}
-                      onChange={(e) => setProjectForm({ ...projectForm, repoUrl: e.target.value })}
-                      placeholder="https://github.com/..."
-                      className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
+                      type="text"
+                      required
+                      value={projectForm.title}
+                      onChange={(e) => setProjectForm({ ...projectForm, title: e.target.value })}
+                      placeholder={t('student.projectTitlePlaceholder', 'e.g. Distributed Task Queue')}
+                      className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
                     />
                   </div>
+
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.liveUrlOptionalLabel', 'Live URL (optional)')}</label>
-                    <input
-                      type="url"
-                      value={projectForm.liveUrl}
-                      onChange={(e) => setProjectForm({ ...projectForm, liveUrl: e.target.value })}
-                      placeholder="https://..."
-                      className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.descriptionLabel', 'Description')}</label>
+                    <textarea
+                      rows={3}
+                      value={projectForm.description}
+                      onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })}
+                      placeholder={t('student.descriptionPlaceholder', 'Key architecture decisions, results, or problem solved...')}
+                      className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
                     />
                   </div>
-                </div>
 
-                <div className="pt-3 flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setAddProjectModal(false)}
-                    className="flex-1 rounded-xl border border-stone-200 py-2.5 text-xs font-semibold text-stone-600 hover:bg-stone-50"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="flex-1 rounded-xl bg-emerald-800 hover:bg-emerald-900 py-2.5 text-xs font-semibold text-white shadow-sm disabled:opacity-60"
-                  >
-                    {submitting ? 'Publishing...' : 'Add Project'}
-                  </button>
-                </div>
-              </form>
+                  <div>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.techStackLabel', 'Tech Stack (comma separated)')}</label>
+                    <input
+                      type="text"
+                      value={projectForm.techStack}
+                      onChange={(e) => setProjectForm({ ...projectForm, techStack: e.target.value })}
+                      placeholder={t('student.techStackPlaceholder', 'React, Node.js, Redis, Docker, Tailwind')}
+                      className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.githubRepoUrlLabel', 'GitHub Repo URL')}</label>
+                      <input
+                        type="url"
+                        value={projectForm.repoUrl}
+                        onChange={(e) => setProjectForm({ ...projectForm, repoUrl: e.target.value })}
+                        placeholder="https://github.com/..."
+                        className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.liveUrlOptionalLabel', 'Live URL (optional)')}</label>
+                      <input
+                        type="url"
+                        value={projectForm.liveUrl}
+                        onChange={(e) => setProjectForm({ ...projectForm, liveUrl: e.target.value })}
+                        placeholder="https://..."
+                        className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-3 flex gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setAddProjectModal(false)}
+                      className="flex-1 rounded-xl border border-stone-200 py-2.5 text-xs font-semibold text-stone-600 hover:bg-stone-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="flex-1 rounded-xl bg-emerald-800 hover:bg-emerald-900 py-2.5 text-xs font-semibold text-white shadow-sm disabled:opacity-60"
+                    >
+                      {submitting ? 'Publishing...' : 'Add Project'}
+                    </button>
+                  </div>
+                </form>
+              </div>
             </div>
-          </div>
+          </ModalPortal>
         )}
 
         {/* ==================================================================== */}
         {/* MODAL: ADD ACHIEVEMENT                                               */}
         {/* ==================================================================== */}
         {addAchievementModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/60 backdrop-blur-xs">
-            <div className="relative w-full max-w-md rounded-3xl bg-white p-6 sm:p-8 shadow-2xl">
-              <button
-                onClick={() => setAddAchievementModal(false)}
-                className="absolute top-6 right-6 text-stone-400 hover:text-stone-700"
+          <ModalPortal
+            onClose={() => {
+              setAchievementFile(null);
+              setAddAchievementModal(false);
+            }}
+          >
+            <div
+              onClick={() => {
+                setAchievementFile(null);
+                setAddAchievementModal(false);
+              }}
+              className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="relative w-full max-w-md rounded-2xl bg-white p-5 sm:p-7 shadow-2xl max-h-[90dvh] overflow-y-auto"
               >
-                <X className="h-5 w-5" />
-              </button>
+                <button
+                  onClick={() => setAddAchievementModal(false)}
+                  className="absolute top-6 right-6 text-stone-400 hover:text-stone-700"
+                >
+                  <X className="h-5 w-5" />
+                </button>
 
-              <h3 className="text-base font-bold text-stone-900 pb-3 border-b border-stone-100">
-                Add Certification / Hackathon (+30 Arena XP)
-              </h3>
+                <h3 className="text-base font-bold text-stone-900 pb-3 border-b border-stone-100">
+                  Add Certification / Hackathon (+30 Arena XP)
+                </h3>
 
-              <form onSubmit={handleAddAchievement} className="mt-4 space-y-3.5 text-xs sm:text-sm">
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">Title *</label>
-                  <input
-                    type="text"
-                    required
-                    value={achievementForm.title}
-                    onChange={(e) => setAchievementForm({ ...achievementForm, title: e.target.value })}
-                    placeholder={t('student.awardTitlePlaceholder', 'e.g. Winner - Smart India Hackathon 2025')}
-                    className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.issuerOrgLabel', 'Issuer / Organization')}</label>
-                  <input
-                    type="text"
-                    value={achievementForm.issuer}
-                    onChange={(e) => setAchievementForm({ ...achievementForm, issuer: e.target.value })}
-                    placeholder={t('student.issuerOrgPlaceholder', 'e.g. AWS, HackerRank, College')}
-                    className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
+                <form onSubmit={handleAddAchievement} className="mt-4 space-y-3.5 text-xs sm:text-sm">
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.yearLabel', 'Year')}</label>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">Title *</label>
                     <input
                       type="text"
-                      value={achievementForm.year}
-                      onChange={(e) => setAchievementForm({ ...achievementForm, year: e.target.value })}
-                      placeholder="2025"
-                      className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
+                      required
+                      value={achievementForm.title}
+                      onChange={(e) => setAchievementForm({ ...achievementForm, title: e.target.value })}
+                      placeholder={t('student.awardTitlePlaceholder', 'e.g. Winner - Smart India Hackathon 2025')}
+                      className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
                     />
                   </div>
+
                   <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.credentialUrlLabel', 'Credential URL')}</label>
+                    <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.issuerOrgLabel', 'Issuer / Organization')}</label>
                     <input
-                      type="url"
-                      value={achievementForm.credentialUrl}
-                      onChange={(e) => setAchievementForm({ ...achievementForm, credentialUrl: e.target.value })}
-                      placeholder="https://..."
-                      className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
+                      type="text"
+                      value={achievementForm.issuer}
+                      onChange={(e) => setAchievementForm({ ...achievementForm, issuer: e.target.value })}
+                      placeholder={t('student.issuerOrgPlaceholder', 'e.g. AWS, HackerRank, College')}
+                      className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
                     />
                   </div>
-                </div>
 
-                <div>
-                  <FileDropzone
-                    compact
-                    file={achievementFile}
-                    accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/jpeg,image/png,image/webp"
-                    maxSizeMB={5}
-                    uploading={submitting}
-                    label={t('fileUpload.uploadCertificate', 'Upload Certificate File (Optional)')}
-                    onFileSelect={setAchievementFile}
-                    onRemove={() => setAchievementFile(null)}
-                  />
-                </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.yearLabel', 'Year')}</label>
+                      <input
+                        type="text"
+                        value={achievementForm.year}
+                        onChange={(e) => setAchievementForm({ ...achievementForm, year: e.target.value })}
+                        placeholder="2025"
+                        className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-stone-700 mb-1">{t('student.credentialUrlLabel', 'Credential URL')}</label>
+                      <input
+                        type="url"
+                        value={achievementForm.credentialUrl}
+                        onChange={(e) => setAchievementForm({ ...achievementForm, credentialUrl: e.target.value })}
+                        placeholder="https://..."
+                        className="w-full rounded-xl border border-stone-200 bg-stone-50 p-2 text-xs text-stone-800 focus:bg-white focus:outline-none focus:border-emerald-700"
+                      />
+                    </div>
+                  </div>
 
-                <div className="pt-3 flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAchievementFile(null);
-                      setAddAchievementModal(false);
-                    }}
-                    className="flex-1 rounded-xl border border-stone-200 py-2.5 text-xs font-semibold text-stone-600 hover:bg-stone-50"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="flex-1 rounded-xl bg-amber-500 hover:bg-amber-600 py-2.5 text-xs font-semibold text-stone-950 shadow-sm disabled:opacity-60"
-                  >
-                    {submitting ? 'Adding...' : 'Add (+30 XP)'}
-                  </button>
-                </div>
-              </form>
+                  <div>
+                    <FileDropzone
+                      compact
+                      file={achievementFile}
+                      accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                      maxSizeMB={5}
+                      uploading={submitting}
+                      label={t('fileUpload.uploadCertificate', 'Upload Certificate File (Optional)')}
+                      onFileSelect={setAchievementFile}
+                      onRemove={() => setAchievementFile(null)}
+                    />
+                  </div>
+
+                  <div className="pt-3 flex gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAchievementFile(null);
+                        setAddAchievementModal(false);
+                      }}
+                      className="flex-1 rounded-xl border border-stone-200 py-2.5 text-xs font-semibold text-stone-600 hover:bg-stone-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="flex-1 rounded-xl bg-amber-500 hover:bg-amber-600 py-2.5 text-xs font-semibold text-stone-950 shadow-sm disabled:opacity-60"
+                    >
+                      {submitting ? 'Adding...' : 'Add (+30 XP)'}
+                    </button>
+                  </div>
+                </form>
+              </div>
             </div>
-          </div>
+          </ModalPortal>
         )}
 
         {/* ==================================================================== */}
         {/* MODAL: VIEW PEER PORTFOLIO MODAL                                     */}
         {/* ==================================================================== */}
         {peerPortfolioModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/60 backdrop-blur-xs overflow-y-auto">
-            <div className="relative w-full max-w-2xl rounded-3xl bg-white p-6 sm:p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
-              <button
-                onClick={() => setPeerPortfolioModal(null)}
-                className="absolute top-6 right-6 text-stone-400 hover:text-stone-700"
+          <ModalPortal onClose={() => setPeerPortfolioModal(null)}>
+            <div
+              onClick={() => setPeerPortfolioModal(null)}
+              className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm overflow-y-auto"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="relative w-full max-w-2xl rounded-2xl bg-white p-5 sm:p-7 shadow-2xl max-h-[90dvh] overflow-y-auto"
               >
-                <X className="h-5 w-5" />
-              </button>
-
-              {/* Header */}
-              <div className="flex items-center gap-3 pb-4 border-b border-stone-100">
-                <div className="h-12 w-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg">
-                  {peerPortfolioModal.name?.charAt(0)?.toUpperCase()}
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-stone-900">{peerPortfolioModal.name}</h3>
-                  <p className="text-xs text-stone-500">
-                    {peerPortfolioModal.studentProfile?.college || 'University'} • {peerPortfolioModal.studentProfile?.degree}
-                  </p>
-                </div>
-              </div>
-
-              {/* Metrics */}
-              <div className="mt-4 grid grid-cols-3 gap-2.5 text-center">
-                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200/80">
-                  <span className="block text-base font-extrabold text-amber-800">
-                    #{peerPortfolioModal.rank}
-                  </span>
-                  <span className="text-[10px] text-amber-700 uppercase">{t('student.arenaRankLabel', 'Arena Rank')}</span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200/80">
-                  <span className="block text-base font-extrabold text-emerald-800">
-                    {peerPortfolioModal.studentProfile?.arenaScore || 0} XP
-                  </span>
-                  <span className="text-[10px] text-emerald-700 uppercase">{t('student.scoreLabel', 'Score')}</span>
-                </div>
-                <div className="p-2.5 rounded-xl bg-stone-50 border border-stone-200">
-                  <span className="block text-base font-extrabold text-stone-800">
-                    {(peerPortfolioModal.studentProfile?.endorsements || []).length}
-                  </span>
-                  <span className="text-[10px] text-stone-500 uppercase">{t('student.endorsedLabel', 'Endorsed')}</span>
-                </div>
-              </div>
-
-              {/* Headline & Skills */}
-              {peerPortfolioModal.studentProfile?.headline && (
-                <p className="mt-3 text-xs text-stone-600 italic">
-                  &ldquo;{peerPortfolioModal.studentProfile.headline}&rdquo;
-                </p>
-              )}
-
-              <div className="mt-3 flex flex-wrap gap-1">
-                {(peerPortfolioModal.studentProfile?.skills || []).map((sk, idx) => (
-                  <span key={idx} className="rounded-md bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700">
-                    {sk}
-                  </span>
-                ))}
-              </div>
-
-              {/* Coding Links */}
-              <div className="mt-4 pt-3 border-t border-stone-100 flex flex-wrap gap-2 text-xs">
-                {Boolean(
-                  peerPortfolioModal.studentProfile?.leetcode?.username ||
-                  peerPortfolioModal.studentProfile?.codingProfiles?.leetcodeUsername
-                ) && (
-                    <a
-                      href={`https://leetcode.com/u/${peerPortfolioModal.studentProfile?.leetcode?.username ||
-                        peerPortfolioModal.studentProfile?.codingProfiles?.leetcodeUsername
-                        }`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-1 font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg"
-                    >
-                      <Code2 className="h-3.5 w-3.5 text-amber-600" />
-                      <span>
-                        LeetCode: @
-                        {peerPortfolioModal.studentProfile?.leetcode?.username ||
-                          peerPortfolioModal.studentProfile?.codingProfiles?.leetcodeUsername}
-                      </span>
-                      {Boolean(
-                        peerPortfolioModal.studentProfile?.leetcode?.ownershipVerified ||
-                        peerPortfolioModal.studentProfile?.codingProfiles?.leetcodeVerified
-                      ) && (
-                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" title={t('student.verifiedOwnerTitle', 'Verified Owner')} />
-                        )}
-                    </a>
-                  )}
-                {Boolean(
-                  peerPortfolioModal.studentProfile?.github?.profileUrl ||
-                  peerPortfolioModal.studentProfile?.codingProfiles?.githubUrl
-                ) && (
-                    <a
-                      href={
-                        peerPortfolioModal.studentProfile?.github?.profileUrl ||
-                        peerPortfolioModal.studentProfile?.codingProfiles?.githubUrl
-                      }
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-1 font-semibold text-stone-800 bg-stone-100 px-2.5 py-1 rounded-lg"
-                    >
-                      <GithubIcon className="h-3.5 w-3.5" />
-                      <span>
-                        GitHub
-                        {peerPortfolioModal.studentProfile?.github?.username && (
-                          <span className="font-normal text-stone-600 ml-1">@{peerPortfolioModal.studentProfile.github.username}</span>
-                        )}
-                      </span>
-                      {Boolean(peerPortfolioModal.studentProfile?.github?.ownershipVerified) && (
-                        <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" title="Verified Owner" />
-                      )}
-                    </a>
-                  )}
-                {peerPortfolioModal.studentProfile?.codingProfiles?.linkedinUrl && (
-                  <a
-                    href={peerPortfolioModal.studentProfile.codingProfiles.linkedinUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-1 font-semibold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg"
-                  >
-                    <LinkedinIcon className="h-3.5 w-3.5" /> LinkedIn
-                  </a>
-                )}
-                {peerPortfolioModal.studentProfile?.codingProfiles?.resumeUrl && (
-                  <a
-                    href={peerPortfolioModal.studentProfile.codingProfiles.resumeUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg"
-                  >
-                    <FileText className="h-3.5 w-3.5" /> Resume
-                  </a>
-                )}
-              </div>
-
-              {/* Shipped Projects */}
-              <div className="mt-5 pt-3 border-t border-stone-100">
-                <h4 className="font-bold text-xs text-stone-800 mb-2">Shipped Projects ({(peerPortfolioModal.studentProfile?.projects || []).length})</h4>
-                <div className="space-y-2.5">
-                  {(peerPortfolioModal.studentProfile?.projects || []).map((proj) => (
-                    <div key={proj._id} className="p-3 rounded-2xl bg-stone-50 border border-stone-200">
-                      <div className="flex items-center justify-between">
-                        <h5 className="font-bold text-xs text-stone-900">{proj.title}</h5>
-                        <div className="flex gap-2 text-xs">
-                          {proj.repoUrl && (
-                            <a href={proj.repoUrl} target="_blank" rel="noopener noreferrer" className="text-stone-700 hover:underline">
-                              Repo
-                            </a>
-                          )}
-                          {proj.liveUrl && (
-                            <a href={proj.liveUrl} target="_blank" rel="noopener noreferrer" className="text-emerald-700 hover:underline">
-                              Demo
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                      {proj.description && <p className="text-[11px] text-stone-500 mt-1">{proj.description}</p>}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="mt-6 pt-3 border-t border-stone-100 text-right">
                 <button
                   onClick={() => setPeerPortfolioModal(null)}
-                  className="rounded-xl bg-stone-800 text-white text-xs font-semibold px-4 py-2 hover:bg-stone-900 transition"
+                  className="absolute top-6 right-6 text-stone-400 hover:text-stone-700"
                 >
-                  Close
+                  <X className="h-5 w-5" />
                 </button>
+
+                {/* Header */}
+                <div className="flex items-center gap-3 pb-4 border-b border-stone-100">
+                  <div className="h-12 w-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg">
+                    {peerPortfolioModal.name?.charAt(0)?.toUpperCase()}
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-stone-900">{peerPortfolioModal.name}</h3>
+                    <p className="text-xs text-stone-500">
+                      {peerPortfolioModal.studentProfile?.college || 'University'} • {peerPortfolioModal.studentProfile?.degree}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Metrics */}
+                <div className="mt-4 grid grid-cols-3 gap-2.5 text-center">
+                  <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200/80">
+                    <span className="block text-base font-extrabold text-amber-800">
+                      #{peerPortfolioModal.rank}
+                    </span>
+                    <span className="text-[10px] text-amber-700 uppercase">{t('student.arenaRankLabel', 'Arena Rank')}</span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200/80">
+                    <span className="block text-base font-extrabold text-emerald-800">
+                      {peerPortfolioModal.studentProfile?.arenaScore || 0} XP
+                    </span>
+                    <span className="text-[10px] text-emerald-700 uppercase">{t('student.scoreLabel', 'Score')}</span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-stone-50 border border-stone-200">
+                    <span className="block text-base font-extrabold text-stone-800">
+                      {(peerPortfolioModal.studentProfile?.endorsements || []).length}
+                    </span>
+                    <span className="text-[10px] text-stone-500 uppercase">{t('student.endorsedLabel', 'Endorsed')}</span>
+                  </div>
+                </div>
+
+                {/* Headline & Skills */}
+                {peerPortfolioModal.studentProfile?.headline && (
+                  <p className="mt-3 text-xs text-stone-600 italic">
+                    &ldquo;{peerPortfolioModal.studentProfile.headline}&rdquo;
+                  </p>
+                )}
+
+                <div className="mt-3 flex flex-wrap gap-1">
+                  {(peerPortfolioModal.studentProfile?.skills || []).map((sk, idx) => (
+                    <span key={idx} className="rounded-md bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700">
+                      {sk}
+                    </span>
+                  ))}
+                </div>
+
+                {/* Coding Links */}
+                <div className="mt-4 pt-3 border-t border-stone-100 flex flex-wrap gap-2 text-xs">
+                  {Boolean(
+                    peerPortfolioModal.studentProfile?.leetcode?.username ||
+                    peerPortfolioModal.studentProfile?.codingProfiles?.leetcodeUsername
+                  ) && (
+                      <a
+                        href={`https://leetcode.com/u/${peerPortfolioModal.studentProfile?.leetcode?.username ||
+                          peerPortfolioModal.studentProfile?.codingProfiles?.leetcodeUsername
+                          }`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg"
+                      >
+                        <Code2 className="h-3.5 w-3.5 text-amber-600" />
+                        <span>
+                          LeetCode: @
+                          {peerPortfolioModal.studentProfile?.leetcode?.username ||
+                            peerPortfolioModal.studentProfile?.codingProfiles?.leetcodeUsername}
+                        </span>
+                        {Boolean(
+                          peerPortfolioModal.studentProfile?.leetcode?.ownershipVerified ||
+                          peerPortfolioModal.studentProfile?.codingProfiles?.leetcodeVerified
+                        ) && (
+                            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" title={t('student.verifiedOwnerTitle', 'Verified Owner')} />
+                          )}
+                      </a>
+                    )}
+                  {Boolean(
+                    peerPortfolioModal.studentProfile?.github?.profileUrl ||
+                    peerPortfolioModal.studentProfile?.codingProfiles?.githubUrl
+                  ) && (
+                      <a
+                        href={
+                          peerPortfolioModal.studentProfile?.github?.profileUrl ||
+                          peerPortfolioModal.studentProfile?.codingProfiles?.githubUrl
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 font-semibold text-stone-800 bg-stone-100 px-2.5 py-1 rounded-lg"
+                      >
+                        <GithubIcon className="h-3.5 w-3.5" />
+                        <span>
+                          GitHub
+                          {peerPortfolioModal.studentProfile?.github?.username && (
+                            <span className="font-normal text-stone-600 ml-1">@{peerPortfolioModal.studentProfile.github.username}</span>
+                          )}
+                        </span>
+                        {Boolean(peerPortfolioModal.studentProfile?.github?.ownershipVerified) && (
+                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" title="Verified Owner" />
+                        )}
+                      </a>
+                    )}
+                  {peerPortfolioModal.studentProfile?.codingProfiles?.linkedinUrl && (
+                    <a
+                      href={peerPortfolioModal.studentProfile.codingProfiles.linkedinUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1 font-semibold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg"
+                    >
+                      <LinkedinIcon className="h-3.5 w-3.5" /> LinkedIn
+                    </a>
+                  )}
+                  {peerPortfolioModal.studentProfile?.codingProfiles?.resumeUrl && (
+                    <a
+                      href={peerPortfolioModal.studentProfile.codingProfiles.resumeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1 font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg"
+                    >
+                      <FileText className="h-3.5 w-3.5" /> Resume
+                    </a>
+                  )}
+                </div>
+
+                {/* Shipped Projects */}
+                <div className="mt-5 pt-3 border-t border-stone-100">
+                  <h4 className="font-bold text-xs text-stone-800 mb-2">Shipped Projects ({(peerPortfolioModal.studentProfile?.projects || []).length})</h4>
+                  <div className="space-y-2.5">
+                    {(peerPortfolioModal.studentProfile?.projects || []).map((proj) => (
+                      <div key={proj._id} className="p-3 rounded-2xl bg-stone-50 border border-stone-200">
+                        <div className="flex items-center justify-between">
+                          <h5 className="font-bold text-xs text-stone-900">{proj.title}</h5>
+                          <div className="flex gap-2 text-xs">
+                            {proj.repoUrl && (
+                              <a href={proj.repoUrl} target="_blank" rel="noopener noreferrer" className="text-stone-700 hover:underline">
+                                Repo
+                              </a>
+                            )}
+                            {proj.liveUrl && (
+                              <a href={proj.liveUrl} target="_blank" rel="noopener noreferrer" className="text-emerald-700 hover:underline">
+                                Demo
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                        {proj.description && <p className="text-[11px] text-stone-500 mt-1">{proj.description}</p>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-6 pt-3 border-t border-stone-100 text-right">
+                  <button
+                    onClick={() => setPeerPortfolioModal(null)}
+                    className="rounded-xl bg-stone-800 text-white text-xs font-semibold px-4 py-2 hover:bg-stone-900 transition"
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
+          </ModalPortal>
         )}
         {/* Read-Only Tamper-Proof Performance Scorecard Preview */}
         <PerformanceScorecardModal

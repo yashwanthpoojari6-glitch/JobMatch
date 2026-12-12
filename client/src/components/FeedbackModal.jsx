@@ -1,7 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import API from '../api/axios';
+import ModalPortal from './ModalPortal';
 import {
   X,
   MessageSquarePlus,
@@ -18,31 +18,21 @@ import {
 } from 'lucide-react';
 
 const CATEGORIES = [
-  { key: 'suggestion',   label: 'Suggestion',      icon: Lightbulb,    color: 'text-amber-600 bg-amber-50 border-amber-200' },
-  { key: 'bugReport',    label: 'Bug Report',      icon: Bug,          color: 'text-rose-600 bg-rose-50 border-rose-200' },
-  { key: 'appExperience',label: 'App Experience',  icon: Smartphone,   color: 'text-blue-600 bg-blue-50 border-blue-200' },
-  { key: 'safetyTrust',  label: 'Safety & Trust',  icon: ShieldAlert,  color: 'text-emerald-600 bg-emerald-50 border-emerald-200' },
-  { key: 'other',        label: 'Other',           icon: HelpCircle,   color: 'text-stone-600 bg-stone-50 border-stone-200' },
+  { key: 'suggestion', label: 'Suggestion', icon: Lightbulb, color: 'text-amber-600 bg-amber-50 border-amber-200' },
+  { key: 'bugReport', label: 'Bug Report', icon: Bug, color: 'text-rose-600 bg-rose-50 border-rose-200' },
+  { key: 'appExperience', label: 'App Experience', icon: Smartphone, color: 'text-blue-600 bg-blue-50 border-blue-200' },
+  { key: 'safetyTrust', label: 'Safety & Trust', icon: ShieldAlert, color: 'text-emerald-600 bg-emerald-50 border-emerald-200' },
+  { key: 'other', label: 'Other', icon: HelpCircle, color: 'text-stone-600 bg-stone-50 border-stone-200' },
 ];
 
 export default function FeedbackModal({ isOpen, onClose }) {
   const { t } = useTranslation();
   const [category, setCategory] = useState('Suggestion');
-  const [subject,  setSubject]  = useState('');
-  const [message,  setMessage]  = useState('');
-  const [loading,  setLoading]  = useState(false);
-  const [error,    setError]    = useState('');
+  const [subject, setSubject] = useState('');
+  const [message, setMessage] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [submitted, setSubmitted] = useState(false);
-
-  /* ── Lock body scroll while open ───────────────────────────────────── */
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
-    return () => { document.body.style.overflow = ''; };
-  }, [isOpen]);
 
   /* ── Escape key to close ────────────────────────────────────────────── */
   const handleClose = useCallback(() => {
@@ -55,20 +45,13 @@ export default function FeedbackModal({ isOpen, onClose }) {
     onClose();
   }, [loading, onClose]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKey = (e) => { if (e.key === 'Escape') handleClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, handleClose]);
-
   /* ── Submit handler ─────────────────────────────────────────────────── */
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
     if (!subject.trim()) { setError(t('feedback.errorSubject', 'Please provide a brief subject line.')); return; }
-    if (!message.trim()) { setError(t('feedback.errorMessage', 'Please enter your feedback message.'));   return; }
+    if (!message.trim()) { setError(t('feedback.errorMessage', 'Please enter your feedback message.')); return; }
 
     setLoading(true);
     try {
@@ -91,18 +74,16 @@ export default function FeedbackModal({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   /* ── Portal — escapes Navbar stacking context completely ────────────── */
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[9999] bg-stone-950/60 backdrop-blur-sm overflow-y-auto"
-      onClick={handleClose}
-    >
-      {/* Centering wrapper — stops backdrop click propagating into card */}
+  return (
+    <ModalPortal onClose={handleClose}>
       <div
-        className="min-h-full flex items-center justify-center p-4 sm:p-6"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-[9999] bg-stone-950/60 backdrop-blur-sm overflow-y-auto flex items-center justify-center p-3 sm:p-4"
+        onClick={handleClose}
       >
-        {/* ── Modal Card ─────────────────────────────────────────────── */}
-        <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-stone-200 flex flex-col max-h-[88vh] overflow-hidden">
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-stone-200 flex flex-col max-h-[90dvh] overflow-hidden"
+        >
 
           {/* ── SUCCESS STATE ─────────────────────────────────────────── */}
           {submitted ? (
@@ -171,11 +152,10 @@ export default function FeedbackModal({ isOpen, onClose }) {
                           key={label}
                           type="button"
                           onClick={() => setCategory(label)}
-                          className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-                            isSelected
+                          className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${isSelected
                               ? 'border-emerald-700 bg-emerald-50 text-emerald-900 font-semibold shadow-sm'
                               : 'border-stone-200 bg-[#F4F2ED] text-stone-600 hover:border-stone-300'
-                          }`}
+                            }`}
                         >
                           <Icon className="h-3.5 w-3.5" />
                           <span>{catTitle}</span>
@@ -264,7 +244,6 @@ export default function FeedbackModal({ isOpen, onClose }) {
 
         </div>
       </div>
-    </div>,
-    document.body
+    </ModalPortal>
   );
 }

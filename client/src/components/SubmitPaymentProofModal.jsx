@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import API from '../api/axios';
 import { resolveMediaUrl } from '../utils/mediaUrl';
 import FileDropzone from './FileDropzone';
+import ModalPortal from './ModalPortal';
 import { Receipt, IndianRupee, Loader2, X } from 'lucide-react';
 
 const PAYMENT_METHODS = ['upi', 'bank_transfer', 'cash', 'other'];
@@ -30,14 +31,6 @@ function SubmitPaymentProofModalContent({ dispute, onClose, onSubmitted, onNotif
   );
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState('');
-
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose?.();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
 
   const handleFileSelect = (file) => {
     setErr('');
@@ -95,38 +88,39 @@ function SubmitPaymentProofModalContent({ dispute, onClose, onSubmitted, onNotif
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-4 backdrop-blur-[2px]"
-      onClick={onClose}
-    >
-      <form
-        onSubmit={handleSubmit}
-        onClick={(e) => e.stopPropagation()}
-        className="w-[calc(100%-0.5rem)] max-w-lg max-h-[88dvh] overflow-y-auto rounded-2xl border border-slate-200/85 bg-white p-4 sm:p-6 shadow-2xl space-y-4 text-left"
+    <ModalPortal onClose={() => !submitting && onClose?.()}>
+      <div
+        className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-sm overflow-y-auto"
+        onClick={() => !submitting && onClose?.()}
       >
-        <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
-          <div className="flex items-start gap-2.5 min-w-0">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">
-              <Receipt className="h-4 w-4" />
+        <form
+          onSubmit={handleSubmit}
+          onClick={(e) => e.stopPropagation()}
+          className="relative w-full max-w-lg max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl border border-slate-200/85 bg-white shadow-2xl text-left"
+        >
+          <div className="shrink-0 flex items-start justify-between gap-2 border-b border-slate-100 px-4 sm:px-6 py-4">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <Receipt className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                  {t('dispute.proofModalTitle', 'Submit Payment Proof')}
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {t('dispute.proofModalSub', 'Upload a UPI/bank receipt or enter transaction details for Admin verification.')}
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
-                {t('dispute.proofModalTitle', 'Submit Payment Proof')}
-              </h3>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                {t('dispute.proofModalSub', 'Upload a UPI/bank receipt or enter transaction details for Admin verification.')}
-              </p>
-            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('common.close', 'Close')}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 shrink-0"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
 
         <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -249,8 +243,9 @@ function SubmitPaymentProofModalContent({ dispute, onClose, onSubmitted, onNotif
             {err}
           </div>
         )}
+          </div>
 
-        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+        <div className="shrink-0 flex justify-end gap-2 px-4 sm:px-6 py-3 border-t border-slate-100 bg-white">
           <button
             type="button"
             onClick={onClose}
@@ -271,8 +266,9 @@ function SubmitPaymentProofModalContent({ dispute, onClose, onSubmitted, onNotif
             </span>
           </button>
         </div>
-      </form>
-    </div>
+        </form>
+      </div>
+    </ModalPortal>
   );
 }
 

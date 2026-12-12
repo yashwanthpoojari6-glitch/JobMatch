@@ -1960,7 +1960,8 @@
       "employerCheckedInToast": "{{name}} {{job}} ಗಾಗಿ ಆರಂಭ PIN ಪರಿಶೀಲಿಸಿ ಚೆಕ್-ಇನ್ ಮಾಡಿದ್ದಾರೆ!",
       "employerCheckedOutToast": "{{name}} ಅಂತ್ಯ PIN ಪರಿಶೀಲಿಸಿದ್ದಾರೆ — {{job}} ಸುರಕ್ಷಿತವಾಗಿ ಮುಗಿದಿದೆ!",
       "employerPinRefreshedToast": "{{job}} ಗಾಗಿ ಹೊಸ ಶಿಫ್ಟ್ PIN ರಚಿಸಲಾಗಿದೆ."
-    }
+    },
+    "reportSubmittedToast": "ಸುರಕ್ಷತಾ ವರದಿಯನ್ನು ನಿರ್ವಾಹಕರಿಗೆ ಸಲ್ಲಿಸಲಾಗಿದೆ."
   },
   "landing": {
     "featureHyperlocalDesc": "ಲೈವ್ GPS ಅಂತರದೊಂದಿಗೆ ಹೋಮ್ ಕುಕ್‌ಗಳು, ಟೈಲರ್‌ಗಳು, ಆರೈಕೆದಾರರು, ಎಲೆಕ್ಟ್ರಿಷಿಯನ್‌ಗಳು ಮತ್ತು ಪ್ಲಂಬರ್‌ಗಳಿಗಾಗಿ ತಕ್ಷಣದ ಹೊಂದಾಣಿಕೆ."

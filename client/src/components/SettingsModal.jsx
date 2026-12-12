@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import API from '../api/axios';
 import { useAuth } from '../context/AuthContext';
+import ModalPortal from './ModalPortal';
 import DmPrivacyCard from './profiles/DmPrivacyCard';
 import { applyAppTheme } from '../utils/theme';
 import {
@@ -51,14 +51,6 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
   const [savedNotice, setSavedNotice] = useState('');
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   const handleThemeSelect = (nextTheme) => {
     setTheme(nextTheme);
     applyAppTheme(nextTheme);
@@ -97,16 +89,16 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
     ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(userEmail)}&su=${encodeURIComponent('JobMatch Portal Inquiry')}`
     : null;
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[9999] bg-slate-950/60 backdrop-blur-xs overflow-y-auto"
-      onClick={onClose}
-    >
+  return (
+    <ModalPortal onClose={onClose}>
       <div
-        className="min-h-full flex items-center justify-center p-4 sm:p-6"
-        onClick={(e) => e.stopPropagation()}
+        className="fixed inset-0 z-[9999] bg-slate-950/60 backdrop-blur-sm overflow-y-auto flex items-center justify-center p-3 sm:p-4"
+        onClick={onClose}
       >
-        <div className="relative w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh] animate-bento-in">
+        <div
+          className="relative w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90dvh] animate-bento-in"
+          onClick={(e) => e.stopPropagation()}
+        >
           {/* Top Emerald Accent Strip */}
           <div className="h-1 w-full bg-gradient-to-r from-[#10B981] via-[#16A34A] to-[#22C55E]" />
 
@@ -159,11 +151,10 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
                 <button
                   type="button"
                   onClick={() => handleThemeSelect('light')}
-                  className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition ${
-                    theme === 'light'
+                  className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition ${theme === 'light'
                       ? 'border-[#16A34A] bg-emerald-50/70 ring-2 ring-emerald-500/15'
                       : 'border-slate-200 bg-slate-50/60 hover:border-slate-300'
-                  }`}
+                    }`}
                 >
                   <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white border border-slate-200 text-amber-500 shadow-2xs shrink-0">
                     <Sun className="h-4 w-4" />
@@ -177,11 +168,10 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
                 <button
                   type="button"
                   onClick={() => handleThemeSelect('dark')}
-                  className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition ${
-                    theme === 'dark'
+                  className={`flex items-center gap-3 rounded-xl border p-3.5 text-left transition ${theme === 'dark'
                       ? 'border-[#16A34A] bg-emerald-50/70 ring-2 ring-emerald-500/15'
                       : 'border-slate-200 bg-slate-50/60 hover:border-slate-300'
-                  }`}
+                    }`}
                 >
                   <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-emerald-400 shadow-2xs shrink-0">
                     <Moon className="h-4 w-4" />
@@ -216,14 +206,12 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
                 <button
                   type="button"
                   onClick={() => setPrivacyMode((v) => !v)}
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${
-                    privacyMode ? 'bg-[#16A34A]' : 'bg-slate-300'
-                  }`}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${privacyMode ? 'bg-[#16A34A]' : 'bg-slate-300'
+                    }`}
                 >
                   <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
-                      privacyMode ? 'translate-x-6' : 'translate-x-1'
-                    }`}
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${privacyMode ? 'translate-x-6' : 'translate-x-1'
+                      }`}
                   />
                 </button>
               </div>
@@ -244,14 +232,12 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
                 <button
                   type="button"
                   onClick={() => setAllowDirectWhatsApp((v) => !v)}
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${
-                    allowDirectWhatsApp && !privacyMode ? 'bg-[#16A34A]' : 'bg-slate-300'
-                  }`}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${allowDirectWhatsApp && !privacyMode ? 'bg-[#16A34A]' : 'bg-slate-300'
+                    }`}
                 >
                   <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
-                      allowDirectWhatsApp && !privacyMode ? 'translate-x-6' : 'translate-x-1'
-                    }`}
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${allowDirectWhatsApp && !privacyMode ? 'translate-x-6' : 'translate-x-1'
+                      }`}
                   />
                 </button>
               </div>
@@ -272,14 +258,12 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
                 <button
                   type="button"
                   onClick={() => setAllowDirectEmail((v) => !v)}
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${
-                    allowDirectEmail && !privacyMode ? 'bg-[#16A34A]' : 'bg-slate-300'
-                  }`}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${allowDirectEmail && !privacyMode ? 'bg-[#16A34A]' : 'bg-slate-300'
+                    }`}
                 >
                   <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
-                      allowDirectEmail && !privacyMode ? 'translate-x-6' : 'translate-x-1'
-                    }`}
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${allowDirectEmail && !privacyMode ? 'translate-x-6' : 'translate-x-1'
+                      }`}
                   />
                 </button>
               </div>
@@ -300,14 +284,12 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
                 <button
                   type="button"
                   onClick={() => setEmailNotifications((v) => !v)}
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${
-                    emailNotifications ? 'bg-[#16A34A]' : 'bg-slate-300'
-                  }`}
+                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition ${emailNotifications ? 'bg-[#16A34A]' : 'bg-slate-300'
+                    }`}
                 >
                   <span
-                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
-                      emailNotifications ? 'translate-x-6' : 'translate-x-1'
-                    }`}
+                    className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${emailNotifications ? 'translate-x-6' : 'translate-x-1'
+                      }`}
                   />
                 </button>
               </div>
@@ -378,7 +360,6 @@ function SettingsModalBody({ user, updateUser, onClose, onGoToProfile }) {
           </div>
         </div>
       </div>
-    </div>,
-    document.body
+    </ModalPortal>
   );
 }
